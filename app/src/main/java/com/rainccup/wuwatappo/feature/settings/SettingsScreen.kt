@@ -1,0 +1,321 @@
+package com.rainccup.wuwatappo.feature.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rainccup.wuwatappo.BuildConfig
+import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
+import com.rainccup.wuwatappo.core.designsystem.component.KeyValueRow
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.SectionLabel
+import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
+import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
+import com.rainccup.wuwatappo.di.LocalAppContainer
+
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val container = LocalAppContainer.current
+    val resolver = container.assets
+    val session by container.sessionRepository.session.collectAsStateWithLifecycle()
+    var showPresets by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text(
+                stringResource(R.string.settings_title),
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            SectionLabel(stringResource(R.string.settings_account))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    KeyValueRow(stringResource(R.string.settings_account_name), state.me?.nickname.orEmpty())
+                    KeyValueRow(stringResource(R.string.settings_phone), maskedPhone(session?.account?.phone))
+                    KeyValueRow(
+                        stringResource(R.string.settings_server),
+                        session?.player?.serverId.orEmpty().ifBlank { state.me?.serverId.orEmpty() },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(R.string.settings_data))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    KeyValueRow(
+                        stringResource(R.string.bag_title),
+                        stringResource(R.string.settings_bag_count, state.bagCount),
+                    )
+                    KeyValueRow(
+                        stringResource(R.string.settings_sync_status),
+                        stringResource(if (state.online) R.string.settings_connected else R.string.settings_disconnected),
+                        if (state.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    KeyValueRow(
+                        stringResource(R.string.settings_server_time),
+                        formatClock(state.me?.let { container.tappoRepository.config.value?.serverTime } ?: 0),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(R.string.settings_actions))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    ToggleRow(
+                        stringResource(R.string.settings_dark_theme),
+                        state.darkTheme,
+                        viewModel::setDarkTheme,
+                    )
+                    ToggleRow(
+                        stringResource(R.string.settings_auto_claim),
+                        state.autoClaim,
+                        viewModel::setAutoClaim,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            ActionRow(stringResource(R.string.settings_refresh_data), viewModel::refresh)
+            ActionRow(stringResource(R.string.settings_presets)) {
+                viewModel.loadPresets()
+                showPresets = true
+            }
+            ActionRow(stringResource(R.string.settings_clear_cache), viewModel::clearImageCache)
+            if (!state.me?.roomNo.isNullOrBlank()) {
+                ActionRow(
+                    stringResource(R.string.settings_leave_room, state.me?.roomNo.orEmpty()),
+                    viewModel::leaveRoom,
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(R.string.settings_about))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    KeyValueRow(
+                        stringResource(R.string.settings_version),
+                        stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME),
+                    )
+                    KeyValueRow(
+                        stringResource(R.string.settings_original_version),
+                        stringResource(R.string.settings_original_version_value),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.settings_about_text),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(18.dp))
+            GhostButton(
+                text = stringResource(R.string.settings_logout),
+                onClick = viewModel::logout,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+
+        ToastMessage(
+            message = state.message,
+            onConsumed = viewModel::clearMessage,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+        )
+    }
+
+    if (showPresets) {
+        PresetsDialog(
+            presets = state.presets,
+            resolver = resolver,
+            onDismiss = { showPresets = false },
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun PresetsDialog(
+    presets: List<com.rainccup.wuwatappo.core.model.Preset>,
+    resolver: com.rainccup.wuwatappo.core.data.AssetResolver,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(18.dp),
+        ) {
+            Text(
+                stringResource(R.string.settings_presets_title),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(R.string.settings_presets_subtitle, presets.size),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                presets.forEach { preset ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RemoteImage(
+                            url = resolver.presetImageUrl(preset),
+                            fallbackUrl = resolver.fallbackForName(preset.characterName),
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            showPlaceholder = false,
+                            fallbackText = resolver.presetName(preset),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                resolver.presetName(preset) ?: stringResource(R.string.common_id_format, preset.presetId),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                stringResource(R.string.common_id_format, preset.presetId),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                            )
+                        }
+                        Text(
+                            "×${preset.emoteIds.size}",
+                            color = rarityColor("uncommon"),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+                if (presets.isEmpty()) {
+                    Text(
+                        stringResource(R.string.settings_presets_loading),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+private fun maskedPhone(phone: String?): String {
+    if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()
+    return phone.take(3) + "****" + phone.takeLast(4)
+}
+
+private fun formatClock(ms: Long): String {
+    if (ms <= 0) return "--:--"
+    val date = java.util.Date(ms)
+    val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    return format.format(date)
+}

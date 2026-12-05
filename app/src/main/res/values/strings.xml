@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wuwa Tappo</string>
+
+    <!-- common -->
+    <string name="common_close">关闭</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_apply">应用</string>
+    <string name="common_refresh">刷新</string>
+    <string name="common_loading">加载中…</string>
+    <string name="common_yes">是</string>
+    <string name="common_no">否</string>
+    <string name="common_id_format">#%1$d</string>
+    <string name="common_percent">%1$d%%</string>
+
+    <!-- login -->
+    <string name="login_brand">WUWA TAPPO</string>
+    <string name="login_subtitle">库洛账号登录</string>
+    <string name="login_phone_label">手机号</string>
+    <string name="login_phone_hint">请输入库洛账号手机号</string>
+    <string name="login_code_label">短信验证码</string>
+    <string name="login_code_hint">验证码</string>
+    <string name="login_send_code">获取验证码</string>
+    <string name="login_sending_code">发送中…</string>
+    <string name="login_resend_code">重新发送</string>
+    <string name="login_cooldown">%1$ds</string>
+    <string name="login_button">登录</string>
+    <string name="login_agreement">我已阅读并同意《免责声明》</string>
+    <string name="disclaimer_title">免责声明</string>
+    <string name="disclaimer_content">1. 本应用为《鸣潮》桌宠 Wuwa Tappo 的非官方 Android 移植版本，仅用于个人学习与交流，与库洛游戏（Kuro Games）无任何隶属或合作关系。\n\n2. 应用内角色、配饰、表情等素材版权归库洛游戏所有，本应用不主张任何所有权，也不得用于商业用途。\n\n3. 登录使用库洛官方账号接口，手机号与登录凭证仅保存在本机，不会上传至第三方服务器；请妥善保管设备。\n\n4. 使用第三方客户端可能存在账号风险，包括但不限于违反游戏用户协议导致的封禁或限制。是否使用由你自行决定并承担相应后果。\n\n5. 本应用按“现状”提供，不保证功能持续可用；因接口变更、网络中断、设备问题造成的损失，开发者不承担责任。\n\n6. 如果你不同意以上内容，请立即退出并卸载本应用。</string>
+    <string name="disclaimer_wait">请阅读 %1$d 秒</string>
+    <string name="disclaimer_ready">我已阅读并同意</string>
+    <string name="disclaimer_hint">阅读完成并确认后即可登录</string>
+    <string name="login_footer">本应用为个人移植版本，登录信息仅保存在本机。\n仅用于个人学习与交流，与库洛游戏（Kuro Games）无任何隶属或合作关系。</string>
+    <string name="login_error_phone">请输入 11 位手机号</string>
+    <string name="login_error_code">请输入短信验证码</string>
+    <string name="login_code_sent">验证码已发送</string>
+    <string name="login_expired">登录已过期，请重新登录</string>
+    <string name="login_retry_players">重试获取角色</string>
+    <string name="login_retry_login">重试登录</string>
+    <string name="login_players_title">选择角色</string>
+    <string name="login_players_subtitle">该账号下存在多个鸣潮角色</string>
+    <string name="login_player_pick">选择</string>
+    <string name="login_player_format">Lv.%1$d · UID %2$d</string>
+    <string name="login_welcome">欢迎回来，%1$s</string>
+    <string name="login_multiple_players">该账号有 %1$d 个角色，请选择</string>
+
+    <!-- home -->
+    <string name="home_switch_appearance">换装</string>
+    <string name="home_chests">宝箱</string>
+    <string name="home_auto_claim">自动开箱</string>
+    <string name="home_chest_left">左</string>
+    <string name="home_chest_right">右</string>
+    <string name="home_chest_ready">可开启</string>
+    <string name="home_available_clicks">%1$s</string>
+    <string name="home_tap">点 击</string>
+    <string name="home_tap_english">TAP</string>
+    <string name="home_total_clicks">累计点击</string>
+    <string name="home_consumed_clicks">已消耗</string>
+    <string name="home_chest_cost">单次消耗</string>
+    <string name="home_sync_online">同步中</string>
+    <string name="home_offline">离线</string>
+    <string name="home_refresh">刷新</string>
+    <string name="home_menu">菜单</string>
+    <string name="home_level">Lv.%1$d · UID %2$s</string>
+    <string name="home_player_loading">加载中…</string>
+
+    <!-- wardrobe -->
+    <string name="wardrobe_title">更换形象</string>
+    <string name="wardrobe_subtitle">角色和配饰来自背包</string>
+    <string name="wardrobe_presets">预设造型</string>
+    <string name="wardrobe_preview">预览</string>
+    <string name="wardrobe_tab_character">角色</string>
+    <string name="wardrobe_tab_accessory">配饰</string>
+    <string name="wardrobe_reset">恢复服务端</string>
+    <string name="wardrobe_reference">参考</string>
+    <string name="wardrobe_syncing">正在同步形象…</string>
+    <string name="wardrobe_synced">形象已同步到服务器</string>
+    <string name="wardrobe_sync_failed">同步失败，形象已保存在本机</string>
+    <string name="wardrobe_saved_local">形象已保存到本机</string>
+    <string name="wardrobe_reset_done">已恢复服务端形象</string>
+
+    <!-- bag -->
+    <string name="bag_title">背包</string>
+    <string name="bag_subtitle">共 %1$d 件藏品 · 可重复获得多件</string>
+    <string name="bag_synthesis_entry">合成</string>
+    <string name="bag_filter_all">全部</string>
+    <string name="bag_filter_character">角色</string>
+    <string name="bag_filter_accessory">配饰</string>
+    <string name="bag_filter_emote">表情</string>
+    <string name="bag_empty">还没有藏品，去开宝箱吧</string>
+    <string name="bag_loading">正在读取背包…</string>
+    <string name="bag_detail_owned">已拥有</string>
+    <string name="bag_detail_id">#%1$d · 编号 %2$s</string>
+    <string name="bag_detail_filename">%1$s</string>
+    <string name="bag_save_image">保存图片到相册</string>
+    <string name="bag_saving_image">正在保存…</string>
+    <string name="bag_saved_image">已保存到相册</string>
+    <string name="bag_save_failed">保存失败，请稍后重试</string>
+    <string name="bag_permission_denied">没有存储权限，无法保存图片</string>
+
+    <!-- atlas -->
+    <string name="atlas_title">图鉴</string>
+    <string name="atlas_summary">已收集 %1$d / %2$d</string>
+    <string name="atlas_owned">已拥有</string>
+    <string name="atlas_not_owned">尚未拥有</string>
+    <string name="atlas_loading">图鉴数据还没加载出来</string>
+    <string name="atlas_not_collected">未获得</string>
+
+    <!-- synthesis -->
+    <string name="synthesis_title">合成</string>
+    <string name="synthesis_subtitle">10 个同品类同稀有度 → 随机 1 个高一级同品类物品</string>
+    <string name="synthesis_available">可拿出 %1$d 个多余物品（共 %2$d 种）</string>
+    <string name="synthesis_hint">每个物品必须保留 1 个，只有大于1的部分能参与合成</string>
+    <string name="synthesis_auto_add">一键添加</string>
+    <string name="synthesis_undo">撤销</string>
+    <string name="synthesis_selected">已选 %1$d / 10</string>
+    <string name="synthesis_action">合成</string>
+    <string name="synthesis_success_title">合成成功</string>
+    <string name="synthesis_not_enough">该分类的多余物品只有 %1$d 个，凑不满 10 个</string>
+    <string name="synthesis_only_one">「%1$s」只剩 %2$d 个多余，不能再选</string>
+    <string name="synthesis_full">已经选满 10 个</string>
+    <string name="synthesis_held">持%1$d</string>
+
+    <!-- room -->
+    <string name="room_title">房间</string>
+    <string name="room_subtitle">和大家一起点击互动，房间里能看到彼此的角色外观</string>
+    <string name="room_stale">服务端记录你还在房间 %1$s</string>
+    <string name="room_stale_hint">不先退出这个房间，创建/加入会提示「User is still in a room」。</string>
+    <string name="room_leave_named">离开 %1$s</string>
+    <string name="room_create_title">创建房间</string>
+    <string name="room_create_desc">生成一个房间号，分享给朋友</string>
+    <string name="room_create_action">创建</string>
+    <string name="room_random_title">随机加入</string>
+    <string name="room_random_desc">进入一个还有空位的房间</string>
+    <string name="room_random_action">随机加入</string>
+    <string name="room_join_title">输入房间号</string>
+    <string name="room_code_hint">例如 AaBbCc123</string>
+    <string name="room_join_action">加入</string>
+    <string name="room_note">房间内点击会广播给同房间玩家；成员列表由 Socket 推送。</string>
+    <string name="room_number">房间 %1$s</string>
+    <string name="room_members_count">%1$d 人在房间 · %2$s</string>
+    <string name="room_copy_code">复制房间号</string>
+    <string name="room_leave">离开</string>
+    <string name="room_tap_title">点击互动</string>
+    <string name="room_tap_hint">房间内的点击会同步给所有成员</string>
+    <string name="room_tap_self">你 点了一下</string>
+    <string name="room_tap_other">%1$s 点了一下</string>
+    <string name="room_members_title">房间成员</string>
+    <string name="room_waiting_members">正在等待成员列表…</string>
+    <string name="room_player">玩家</string>
+    <string name="room_player_id">ID %1$d</string>
+    <string name="room_enter_code">请输入房间号</string>
+
+    <!-- settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_account">账号</string>
+    <string name="settings_phone">手机号</string>
+    <string name="settings_account_name">账号</string>
+    <string name="settings_server">服务器</string>
+    <string name="settings_data">数据</string>
+    <string name="settings_bag_count">%1$d 件</string>
+    <string name="settings_sync_status">实时同步</string>
+    <string name="settings_connected">已连接</string>
+    <string name="settings_disconnected">未连接</string>
+    <string name="settings_server_time">服务器时间</string>
+    <string name="settings_auto_claim">自动领取宝箱</string>
+    <string name="settings_dark_theme">深色模式</string>
+    <string name="settings_actions">操作</string>
+    <string name="settings_refresh_data">刷新账号数据</string>
+    <string name="settings_presets">造型预设</string>
+    <string name="settings_clear_cache">清除图片缓存</string>
+    <string name="settings_leave_room">退出房间 %1$s</string>
+    <string name="settings_logout">退出登录</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_version">版本</string>
+    <string name="settings_original_version">原始版本</string>
+    <string name="settings_version_value">%1$s</string>
+    <string name="settings_original_version_value">WuwaTappo 1.0.6 (Windows / Tauri)</string>
+    <string name="settings_about_text">本应用仅移植了点击、宝箱、背包、图鉴、合成、房间等核心玩法；桌面端的悬浮窗、窗口穿透、快捷键、宠物与交易所不在移动端实现。</string>
+    <string name="settings_presets_title">造型预设</string>
+    <string name="settings_presets_subtitle">游戏内保存的角色 / 配饰 / 表情组合（共 %1$d 套）</string>
+    <string name="settings_presets_loading">正在读取…</string>
+    <string name="settings_cache_cleared">图片缓存已清理</string>
+    <string name="settings_phone_masked">%1$s****%2$s</string>
+
+    <!-- toasts / errors -->
+    <string name="toast_code_sent">验证码已发送</string>
+    <string name="toast_chest_cooling">宝箱冷却中，请稍候</string>
+    <string name="toast_not_enough_clicks">点击不足 1000，继续点击吧</string>
+    <string name="toast_auto_on">已开启自动领取宝箱</string>
+    <string name="toast_auto_off">已关闭自动领取宝箱</string>
+    <string name="toast_code_empty">请输入短信验证码</string>
+    <string name="toast_room_code_empty">请输入房间号</string>
+    <string name="error_network">网络异常，请重试</string>
+    <string name="error_http">服务器返回 HTTP %1$d</string>
+    <string name="error_api">操作失败（code=%1$d）</string>
+    <string name="error_room_still_in">你还在房间里，正在尝试退出…</string>
+    <string name="error_players_empty">该账号下没有可用的鸣潮角色</string>
+    <string name="error_auth_code">登录失败：未拿到授权码</string>
+    <string name="error_access_token">登录失败：未拿到 access_token</string>
+    <string name="error_token_exchange">换取 token 失败</string>
+
+    <!-- image export -->
+    <string name="export_album_name">Wuwa_Tappo</string>
+
+    <!-- navigation -->
+    <string name="nav_home">首页</string>
+    <string name="nav_bag">背包</string>
+    <string name="nav_atlas">图鉴</string>
+    <string name="nav_room">房间</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- reward -->
+    <string name="reward_character">获得角色外观</string>
+    <string name="reward_accessory">获得配饰</string>
+    <string name="reward_emote">获得表情</string>
+    <string name="reward_default">开箱奖励</string>
+    <string name="reward_accept">收下</string>
+
+    <!-- rarity -->
+    <string name="rarity_common">普通</string>
+    <string name="rarity_uncommon">精良</string>
+    <string name="rarity_rare">稀有</string>
+    <string name="rarity_epic">史诗</string>
+    <string name="rarity_legendary">传说</string>
+    <string name="rarity_mythic">神话</string>
+</resources>

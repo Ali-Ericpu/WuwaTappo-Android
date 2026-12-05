@@ -1,0 +1,338 @@
+package com.rainccup.wuwatappo.feature.bag
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.ImageRepository
+import com.rainccup.wuwatappo.core.designsystem.component.Chip
+import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
+import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
+import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
+import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
+
+@Composable
+fun BagScreen(
+    viewModel: CollectionViewModel,
+    onOpenSynthesis: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val container = LocalAppContainer.current
+    val resolver = container.assets
+    var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
+    var selected by remember { mutableStateOf<BagItem?>(null) }
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) { viewModel.loadBag() }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val item = selected
+        if (granted && item != null) {
+            viewModel.exportImage(
+                url = resolver.bagImageUrl(item),
+                baseName = resolver.bagName(item).orEmpty().ifBlank { item.assetId.toString() },
+            )
+        }
+    }
+
+    val items = remember(state.bag, filter) {
+        val rarityOrder = mapOf(
+            "legendary" to 0,
+            "mythic" to 0,
+            "epic" to 1,
+            "rare" to 2,
+            "uncommon" to 3,
+            "common" to 4,
+        )
+        state.bag
+            .filter { filter == FILTER_ALL || it.assetType == filter }
+            .sortedWith(
+                compareBy<BagItem> { rarityOrder[it.rarity.lowercase()] ?: 5 }
+                    .thenByDescending { it.quantity }
+                    .thenBy { it.assetId }
+            )
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.bag_title),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        stringResource(R.string.bag_subtitle, state.bag.size),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                    )
+                }
+                Text(
+                    stringResource(R.string.common_refresh),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { viewModel.loadBag(force = true) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(R.string.bag_synthesis_entry),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable { onOpenSynthesis() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip(stringResource(R.string.bag_filter_all), filter == FILTER_ALL) { filter = FILTER_ALL }
+                Chip(stringResource(R.string.bag_filter_character), filter == TYPE_CHARACTER) { filter = TYPE_CHARACTER }
+                Chip(stringResource(R.string.bag_filter_accessory), filter == TYPE_ACCESSORY) { filter = TYPE_ACCESSORY }
+                Chip(stringResource(R.string.bag_filter_emote), filter == TYPE_EMOTE) { filter = TYPE_EMOTE }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            when {
+                state.bagLoading && state.bag.isEmpty() -> LoadingBar()
+                items.isEmpty() -> EmptyHint(stringResource(R.string.bag_empty))
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(items, key = { it.assetId }) { item ->
+                        BagCell(
+                            item = item,
+                            label = resolver.bagName(item) ?: stringResource(R.string.common_id_format, item.assetId),
+                            imageUrl = resolver.bagImageUrl(item),
+                            fallbackUrl = resolver.fallbackForBag(item),
+                        ) { selected = item }
+                    }
+                }
+            }
+        }
+
+        ToastMessage(
+            message = state.message,
+            onConsumed = viewModel::clearMessage,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+        )
+    }
+
+    selected?.let { item ->
+        BagDetailDialog(
+            item = item,
+            label = resolver.bagName(item) ?: stringResource(R.string.common_id_format, item.assetId),
+            imageUrl = resolver.bagImageUrl(item),
+            fallbackUrl = resolver.fallbackForBag(item),
+            saving = state.savingImage,
+            onSave = {
+                val needsPermission = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    ) != PackageManager.PERMISSION_GRANTED
+                if (needsPermission) {
+                    permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    viewModel.exportImage(
+                        url = resolver.bagImageUrl(item),
+                        baseName = resolver.bagName(item).orEmpty().ifBlank { item.assetId.toString() },
+                    )
+                }
+            },
+            onDismiss = { selected = null },
+        )
+    }
+}
+
+@Composable
+private fun BagCell(
+    item: BagItem,
+    label: String,
+    imageUrl: String?,
+    fallbackUrl: String?,
+    onClick: () -> Unit,
+) {
+    val rarity = rarityColor(item.rarity)
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, rarity.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.BottomEnd) {
+            RemoteImage(
+                url = imageUrl,
+                fallbackUrl = fallbackUrl,
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(10.dp),
+                showPlaceholder = imageUrl != null,
+                fallbackText = label,
+            )
+            ValueTag(
+                text = "×${item.quantity}",
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun BagDetailDialog(
+    item: BagItem,
+    label: String,
+    imageUrl: String?,
+    fallbackUrl: String?,
+    saving: Boolean,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val rarity = rarityColor(item.rarity)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.surface)
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surfaceVariant),
+            ) {
+                RemoteImage(
+                    url = imageUrl,
+                    fallbackUrl = fallbackUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(16.dp),
+                    showPlaceholder = imageUrl != null,
+                    fallbackText = label,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(label, color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.common_id_format, item.assetId),
+                color = colors.onSurfaceVariant,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ValueTag(
+                    stringResource(rarityLabelRes(item.rarity)),
+                    rarity,
+                )
+                ValueTag("×${item.quantity}", colors.primary)
+            }
+            Spacer(Modifier.height(14.dp))
+            GoldButton(
+                text = stringResource(R.string.bag_save_image),
+                onClick = onSave,
+                modifier = Modifier.fillMaxWidth(),
+                loading = saving,
+            )
+            Spacer(Modifier.height(8.dp))
+            GhostButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+private const val FILTER_ALL = "all"
+private const val TYPE_CHARACTER = "character_skin"
+private const val TYPE_ACCESSORY = "accessory"
+private const val TYPE_EMOTE = "emote"

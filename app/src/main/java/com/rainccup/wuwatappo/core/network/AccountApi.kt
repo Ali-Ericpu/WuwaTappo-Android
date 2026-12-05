@@ -1,0 +1,36 @@
+package com.rainccup.wuwatappo.core.network
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import retrofit2.http.Body
+import retrofit2.http.POST
+
+@Serializable
+data class PlayerQueryRequest(
+    val cuid: String,
+    @SerialName("is_domestic") val isDomestic: Int,
+    val accessToken: String,
+    val cname: String,
+)
+
+@Serializable
+data class AuthLoginRequest(
+    val cuid: String,
+    val puid: String,
+    val channelId: Int,
+    val userid: String,
+    val cname: String,
+    val accessToken: String,
+    val source: String,
+    val playerId: Long,
+    val serverId: String,
+    @SerialName("is_domestic") val isDomestic: Int,
+)
+
+interface AccountApi {
+    @POST("api/auth/player/query")
+    suspend fun playerQuery(@Body body: PlayerQueryRequest): ApiEnvelope<PlayerQueryDataDto>
+
+    @POST("api/auth/login")
+    suspend fun login(@Body body: AuthLoginRequest): ApiEnvelope<LoginTokenDto>
+}

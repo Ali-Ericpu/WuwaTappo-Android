@@ -1,0 +1,429 @@
+package com.rainccup.wuwatappo.feature.synthesis
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.component.Chip
+import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
+import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
+import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
+import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.SynthesisRules
+import com.rainccup.wuwatappo.core.ui.asText
+import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
+
+@Composable
+fun SynthesisScreen(
+    viewModel: CollectionViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val resolver = LocalAppContainer.current.assets
+    var type by rememberSaveable { mutableStateOf(TYPE_CHARACTER) }
+    var rarity by rememberSaveable { mutableStateOf("common") }
+    var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var hint by remember { mutableStateOf<Int?>(null) }
+    var hintArgs by remember { mutableStateOf<List<Any>>(emptyList()) }
+
+    LaunchedEffect(Unit) { viewModel.loadBag() }
+
+    val items = remember(state.bag, type, rarity) {
+        state.bag.filter { it.assetType == type && it.rarity.lowercase() == rarity }
+    }
+    val available = remember(items) { SynthesisRules.availableTotal(items) }
+    val autoFill = {
+        val filled = SynthesisRules.autoFill(items)
+        selected = filled
+        if (filled.size < SynthesisRules.NEED) {
+            hint = R.string.synthesis_not_enough
+            hintArgs = listOf(filled.size)
+        } else {
+            hint = null
+        }
+    }
+
+    LaunchedEffect(state.synthesisResult) {
+        if (state.synthesisResult != null) selected = emptyList()
+    }
+    LaunchedEffect(type, rarity) {
+        selected = emptyList()
+        hint = null
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_back),
+                        contentDescription = stringResource(R.string.common_close),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.synthesis_title),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        stringResource(R.string.synthesis_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip(stringResource(R.string.bag_filter_character), type == TYPE_CHARACTER) { type = TYPE_CHARACTER }
+                Chip(stringResource(R.string.bag_filter_accessory), type == TYPE_ACCESSORY) { type = TYPE_ACCESSORY }
+                Chip(stringResource(R.string.bag_filter_emote), type == TYPE_EMOTE) { type = TYPE_EMOTE }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("common", "uncommon", "rare", "epic").forEach { value ->
+                    Chip(
+                        stringResource(
+                            when (value) {
+                                "uncommon" -> R.string.rarity_uncommon
+                                "rare" -> R.string.rarity_rare
+                                "epic" -> R.string.rarity_epic
+                                else -> R.string.rarity_common
+                            }
+                        ),
+                        rarity == value,
+                    ) { rarity = value }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.synthesis_available, available, items.size),
+                        color = if (available >= SynthesisRules.NEED) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        fontSize = 11.sp,
+                    )
+                    Text(
+                        stringResource(R.string.synthesis_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                    )
+                }
+                GhostButton(
+                    stringResource(R.string.synthesis_auto_add),
+                    onClick = autoFill,
+                    modifier = Modifier.height(36.dp),
+                    enabled = available > 0,
+                )
+            }
+
+            hint?.let { resId ->
+                Text(
+                    stringResource(resId, *hintArgs.toTypedArray()),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            if (items.isEmpty()) {
+                EmptyHint(stringResource(R.string.bag_empty))
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(items, key = { it.assetId }) { item ->
+                        val picked = SynthesisRules.count(selected, item.assetId)
+                        SynthCell(
+                            item = item,
+                            label = resolver.bagName(item)
+                                ?: stringResource(R.string.common_id_format, item.assetId),
+                            imageUrl = resolver.bagImageUrl(item),
+                            fallbackUrl = resolver.fallbackForBag(item),
+                            picked = picked,
+                            extra = SynthesisRules.extra(item),
+                            onClick = {
+                                when {
+                                    picked >= SynthesisRules.extra(item) -> {
+                                        hint = R.string.synthesis_only_one
+                                        hintArgs = listOf(resolver.bagName(item).orEmpty(), SynthesisRules.extra(item))
+                                    }
+
+                                    selected.size >= SynthesisRules.NEED -> {
+                                        hint = R.string.synthesis_full
+                                        hintArgs = emptyList()
+                                    }
+
+                                    else -> {
+                                        selected = selected + item.assetId
+                                        hint = null
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.synthesis_selected, selected.size),
+                    color = if (selected.size == SynthesisRules.NEED) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (selected.isNotEmpty()) {
+                    GhostButton(
+                        stringResource(R.string.synthesis_undo),
+                        onClick = { selected = selected.dropLast(1) },
+                        modifier = Modifier.height(44.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                }
+                GoldButton(
+                    text = stringResource(R.string.synthesis_action),
+                    onClick = { viewModel.synthesize(selected) },
+                    enabled = selected.size == SynthesisRules.NEED,
+                    loading = state.synthesisBusy,
+                    modifier = Modifier.height(44.dp),
+                )
+            }
+        }
+
+        ToastMessage(
+            message = state.message,
+            onConsumed = viewModel::clearMessage,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+        )
+    }
+
+    state.synthesisResult?.let { result ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = viewModel::dismissSynthesisResult) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.synthesis_success_title),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    RemoteImage(
+                        url = resolver.imageUrlByName(result.assetName),
+                        fallbackUrl = resolver.fallbackForName(result.assetName),
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(16.dp),
+                        fallbackText = resolver.rewardName(result.assetType, result.assetName),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    resolver.rewardName(result.assetType, result.assetName)
+                        ?: stringResource(R.string.common_id_format, result.assetId),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                GoldButton(
+                    stringResource(R.string.common_close),
+                    viewModel::dismissSynthesisResult,
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SynthCell(
+    item: BagItem,
+    label: String,
+    imageUrl: String?,
+    fallbackUrl: String?,
+    picked: Int,
+    extra: Int,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val rarity = rarityColor(item.rarity)
+    val enabled = extra > 0
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surface)
+            .border(
+                if (picked > 0) 2.dp else 1.dp,
+                if (picked > 0) colors.primary else rarity.copy(alpha = if (enabled) 0.45f else 0.2f),
+                RoundedCornerShape(12.dp),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(4.dp),
+    ) {
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                RemoteImage(
+                    url = imageUrl,
+                    fallbackUrl = fallbackUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(8.dp),
+                    showPlaceholder = false,
+                    fallbackText = label,
+                )
+                Text(
+                    stringResource(R.string.synthesis_held, item.quantity),
+                    color = colors.onSurfaceVariant,
+                    fontSize = 8.sp,
+                    modifier = Modifier.padding(2.dp),
+                )
+            }
+            Text(
+                label,
+                color = colors.onSurface,
+                fontSize = 9.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp, start = 1.dp),
+            )
+        }
+        if (picked > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(3.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "×$picked",
+                    color = colors.onPrimary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+private const val TYPE_CHARACTER = "character_skin"
+private const val TYPE_ACCESSORY = "accessory"
+private const val TYPE_EMOTE = "emote"

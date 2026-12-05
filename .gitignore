@@ -1,0 +1,23 @@
+# Gradle / build
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Raw captures (contain tokens, phone numbers)
+capture/
+
+# API documentation (not tracked)
+docs/API-MAP.md
+
+# Build artifacts
+*.apk

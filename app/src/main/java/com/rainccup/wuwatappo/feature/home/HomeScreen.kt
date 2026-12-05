@@ -1,0 +1,418 @@
+package com.rainccup.wuwatappo.feature.home
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
+import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
+import com.rainccup.wuwatappo.di.LocalAppContainer
+import kotlinx.coroutines.launch
+
+@Composable
+fun HomeScreen(viewModel: HomeViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val container = LocalAppContainer.current
+    val resolver = container.assets
+    val me = state.me
+    val session by container.sessionRepository.session.collectAsStateWithLifecycle()
+    var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var nextParticleId by remember { mutableLongStateOf(0L) }
+    var wardrobeVisible by remember { mutableStateOf(false) }
+
+    val characterName = state.appearance?.characterName ?: me?.characterName
+    val accessoryName = state.appearance?.accessoryName ?: me?.accessoryName
+    val characterUrl = resolver.imageUrlByName(characterName)
+    val accessoryUrl = resolver.imageUrlByName(accessoryName)
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 10.dp),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AvatarImage(
+                    url = session?.player?.headPhoto,
+                    nickname = me?.nickname.orEmpty(),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        me?.nickname ?: stringResource(R.string.home_player_loading),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.home_level,
+                            session?.player?.level ?: 0,
+                            me?.playerId ?: session?.player?.playerId?.toString().orEmpty(),
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (state.online) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    stringResource(if (state.online) R.string.home_sync_online else R.string.home_offline),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                )
+            }
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(352.dp)
+                    .padding(horizontal = 8.dp),
+            ) {
+                AppearanceOverlay(
+                    characterUrl = characterUrl,
+                    accessoryUrl = accessoryUrl,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 6.dp),
+                )
+                Text(
+                    stringResource(R.string.home_switch_appearance),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 10.dp, end = 12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable {
+                            viewModel.loadPresets()
+                            wardrobeVisible = true
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.home_chests),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                )
+                Spacer(Modifier.width(10.dp))
+                CooldownBubble(
+                    unlockAt = me?.leftChest ?: 0,
+                    now = state.now,
+                    onClick = { viewModel.openChest("left") },
+                )
+                Spacer(Modifier.width(8.dp))
+                CooldownBubble(
+                    unlockAt = me?.rightChest ?: 0,
+                    now = state.now,
+                    onClick = { viewModel.openChest("right") },
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.home_auto_claim),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                )
+                Spacer(Modifier.width(2.dp))
+                Switch(
+                    checked = state.autoClaim,
+                    onCheckedChange = viewModel::toggleAutoClaim,
+                    modifier = Modifier.scale(0.7f),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                )
+            }
+
+            CountBanner(
+                clicks = formatNumber(state.availableClicks),
+                onRefresh = viewModel::refresh,
+            )
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(140.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                TapButton(
+                    modifier = Modifier.offset(y = (-6).dp),
+                    onTap = {
+                        nextParticleId += 1
+                        particles = particles + nextParticleId
+                        viewModel.tap()
+                    },
+                )
+                particles.forEach { id ->
+                    key(id) {
+                        FloatingParticle(seed = id, onFinished = { particles = particles - id })
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                StatBlock(
+                    stringResource(R.string.home_total_clicks),
+                    formatNumber(state.clicks),
+                    MaterialTheme.colorScheme.onBackground,
+                    Modifier.weight(1f),
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+                StatBlock(
+                    stringResource(R.string.home_consumed_clicks),
+                    formatNumber(state.consume),
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    Modifier.weight(1f),
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+                StatBlock(
+                    stringResource(R.string.home_chest_cost),
+                    "1000",
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    Modifier.weight(0.8f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+
+        ToastMessage(
+            message = state.message,
+            onConsumed = viewModel::clearMessage,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+        )
+    }
+
+    if (wardrobeVisible) {
+        WardrobeDialog(
+            bag = state.bag,
+            presets = state.presets,
+            resolver = resolver,
+            characterName = characterName,
+            accessoryName = accessoryName,
+            onApply = viewModel::applyAppearance,
+            onApplyPreset = viewModel::applyPreset,
+            onReset = viewModel::resetAppearance,
+            onLoadPresets = viewModel::loadPresets,
+            onDismiss = { wardrobeVisible = false },
+        )
+    }
+
+    state.reward?.let { reward ->
+        RewardDialog(
+            title = stringResource(
+                when (reward.assetType) {
+                    "character_skin" -> R.string.reward_character
+                    "accessory" -> R.string.reward_accessory
+                    "emote" -> R.string.reward_emote
+                    else -> R.string.reward_default
+                }
+            ),
+            name = resolver.rewardName(reward.assetType, reward.assetName)
+                ?: stringResource(R.string.common_id_format, reward.assetId),
+            rarity = reward.rarity,
+            imageUrl = resolver.imageUrlByName(reward.assetName),
+            fallbackUrl = resolver.fallbackForName(reward.assetName),
+            onDismiss = viewModel::dismissReward,
+        )
+    }
+}
+
+@Composable
+private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit) {
+    val scale = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(104.dp)
+            .scale(scale.value)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.95f),
+                        MaterialTheme.colorScheme.primary,
+                    )
+                )
+            )
+            .border(3.dp, MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .clickable(interactionSource = interaction, indication = null) {
+                onTap()
+                scope.launch {
+                    scale.snapTo(0.93f)
+                    scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.home_tap),
+                color = MaterialTheme.colorScheme.onPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(R.string.home_tap_english),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
+                fontSize = 10.sp,
+                letterSpacing = 3.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RewardDialog(
+    title: String,
+    name: String,
+    rarity: String,
+    imageUrl: String?,
+    fallbackUrl: String?,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.surface)
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(title, color = colors.onSurfaceVariant, fontSize = 12.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surfaceVariant),
+            ) {
+                RemoteImage(
+                    url = imageUrl,
+                    fallbackUrl = fallbackUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(16.dp),
+                    showPlaceholder = imageUrl != null,
+                    fallbackText = name,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(name, color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            ValueTag(
+                text = stringResource(
+                    com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes(rarity)
+                ),
+                color = com.rainccup.wuwatappo.core.designsystem.theme.rarityColor(rarity),
+            )
+            Spacer(Modifier.height(16.dp))
+            com.rainccup.wuwatappo.core.designsystem.component.GoldButton(
+                text = stringResource(R.string.reward_accept),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}

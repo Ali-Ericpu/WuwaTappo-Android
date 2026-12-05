@@ -1,0 +1,125 @@
+package com.rainccup.wuwatappo.core.model
+
+class ApiException(val code: Int, override val message: String) : Exception(message)
+
+data class Player(
+    val playerId: Long,
+    val playerName: String,
+    val serverId: String,
+    val level: Int,
+    val headPhoto: String,
+)
+
+data class SdkAccount(
+    val uid: Long,
+    val cuid: String,
+    val cname: String,
+    val phone: String,
+    val accessToken: String,
+)
+
+data class Session(
+    val token: String,
+    val expireTime: Long,
+    val player: Player,
+    val account: SdkAccount,
+)
+
+data class Me(
+    val id: Long,
+    val cuid: String,
+    val nickname: String,
+    val totalClickCount: Long,
+    val totalClickConsume: Long,
+    val characterId: Long?,
+    val characterName: String?,
+    val accessoryId: Long?,
+    val accessoryName: String?,
+    val leftChest: Long,
+    val rightChest: Long,
+    val roleId: String,
+    val playerId: String,
+    val serverId: String,
+    val roomNo: String,
+)
+
+data class ActivityConfig(
+    val serverTime: Long,
+    val assetsHost: String,
+    val assetsJsonTs: Long,
+)
+
+data class BagItem(
+    val assetId: Long,
+    val assetName: String,
+    val assetType: String,
+    val quantity: Int,
+    val rarity: String,
+    val roleId: String,
+    val assetCode: String,
+)
+
+data class AtlasItem(
+    val assetId: Long,
+    val assetName: String,
+    val assetCode: String,
+    val assetType: String,
+    val rarity: String,
+) {
+    val baseType: String
+        get() = when {
+            assetType.startsWith("character") -> "character_skin"
+            assetType.startsWith("accessory") -> "accessory"
+            assetType.startsWith("emote") -> "emote"
+            else -> assetType.removeSuffix("_atlas")
+        }
+}
+
+data class Preset(
+    val presetId: Long,
+    val characterAssetId: Long,
+    val characterName: String,
+    val accessoryAssetId: Long,
+    val accessoryName: String,
+    val emoteIds: List<Long>,
+)
+
+data class SynthesisResult(
+    val assetId: Long,
+    val assetName: String,
+    val assetType: String,
+    val rarity: String,
+)
+
+data class ChestResult(
+    val assetId: Long,
+    val assetName: String,
+    val assetType: String,
+    val rarity: String,
+    val clickConsume: Int,
+    val leftNextTime: Long,
+    val rightNextTime: Long,
+)
+
+data class RoomMember(
+    val userId: Long,
+    val nickname: String,
+    val characterAssetId: Long,
+    val accessoryAssetId: Long,
+)
+
+data class RoomState(
+    val roomNo: String = "",
+    val memberCount: Int = 0,
+    val members: List<RoomMember> = emptyList(),
+    val busy: Boolean = false,
+    val lastTapBy: String = "",
+)
+
+data class Appearance(
+    val characterId: Long,
+    val characterName: String,
+    val accessoryId: Long,
+    val accessoryName: String,
+    val emoteIds: List<Long>,
+)
