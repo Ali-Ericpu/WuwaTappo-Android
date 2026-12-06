@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.rainccup.wuwatappo.AppViewModel
+import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
 import com.rainccup.wuwatappo.core.data.AssetResolver
@@ -45,6 +46,7 @@ val appModule = module {
     single { CacheRepository(get()) }
     single { SettingsRepository(get()) }
     single { AppearanceRepository(get()) }
+    single { AppearanceRandomizer(get(), get(), get(), get()) }
     single {
         SessionRepository(
             dataStore = get(),
@@ -93,6 +95,7 @@ val appModule = module {
             socket = get(),
             imageLoader = get(),
             context = androidContext(),
+            randomizer = get(),
         )
     }
     viewModel {

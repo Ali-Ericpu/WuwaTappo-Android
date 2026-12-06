@@ -69,7 +69,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
 
     val characterName = state.appearance?.characterName ?: me?.characterName
     val accessoryName = state.appearance?.accessoryName ?: me?.accessoryName
-    val characterUrl = resolver.imageUrlByName(characterName)
+    val characterUrl = resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName)
     val accessoryUrl = resolver.imageUrlByName(accessoryName)
 
     Box(Modifier.fillMaxSize()) {

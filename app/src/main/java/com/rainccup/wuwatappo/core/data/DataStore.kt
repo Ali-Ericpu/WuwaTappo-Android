@@ -28,6 +28,10 @@ object PrefKeys {
     val darkTheme = booleanPreferencesKey("dark_theme")
     val autoClaim = booleanPreferencesKey("auto_claim")
     val overlayEnabled = booleanPreferencesKey("overlay_enabled")
+    val randomCharacter = booleanPreferencesKey("random_character")
+    val randomAccessory = booleanPreferencesKey("random_accessory")
+    val randomScope = stringPreferencesKey("random_scope")
+    val alwaysShowChest = booleanPreferencesKey("always_show_chest")
 
     val assetsTs = longPreferencesKey("assets_ts")
     val dictTs = longPreferencesKey("dict_ts")

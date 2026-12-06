@@ -32,6 +32,7 @@ data class OverlayUiState(
     val consume: Long = 0,
     val online: Boolean = false,
     val autoClaim: Boolean = false,
+    val alwaysShowChest: Boolean = false,
     val darkTheme: Boolean = false,
     val now: Long = System.currentTimeMillis(),
 ) {
@@ -97,6 +98,9 @@ class OverlayViewModel(
         }
         viewModelScope.launch {
             settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
         }
         viewModelScope.launch {
             socket.status.collect { status ->
@@ -196,7 +200,7 @@ class OverlayViewModel(
         val accessoryName = appearance?.accessoryName ?: current.me?.accessoryName
         state.update {
             it.copy(
-                characterUrl = resolver.imageUrlByName(characterName),
+                characterUrl = resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName),
                 accessoryUrl = resolver.imageUrlByName(accessoryName),
             )
         }

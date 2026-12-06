@@ -1,0 +1,139 @@
+package com.rainccup.wuwatappo.core.data
+
+import com.rainccup.wuwatappo.core.model.Appearance
+import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.Preset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+data class PickedAsset(val id: Long, val name: String)
+
+object AppearancePicker {
+    fun characterFromBag(bag: List<BagItem>, random: Random = Random.Default): PickedAsset? =
+        bag.filter { it.assetType.startsWith("character") && it.quantity > 0 }
+            .randomOrNull(random)
+            ?.let { PickedAsset(it.assetId, it.assetName) }
+
+    fun accessoryFromBag(bag: List<BagItem>, random: Random = Random.Default): PickedAsset? =
+        bag.filter { it.assetType.startsWith("accessory") && it.quantity > 0 }
+            .randomOrNull(random)
+            ?.let { PickedAsset(it.assetId, it.assetName) }
+
+    fun characterFromPresets(presets: List<Preset>, random: Random = Random.Default): PickedAsset? =
+        presets.filter { it.characterAssetId > 0 }
+            .randomOrNull(random)
+            ?.let { PickedAsset(it.characterAssetId, it.characterName) }
+
+    fun accessoryFromPresets(presets: List<Preset>, random: Random = Random.Default): PickedAsset? =
+        presets.filter { it.accessoryAssetId > 0 }
+            .randomOrNull(random)
+            ?.let { PickedAsset(it.accessoryAssetId, it.accessoryName) }
+}
+
+/**
+ * 按设置每 30 分钟随机更换一次桌面角色/配件，来源可选背包或造型预设。
+ */
+class AppearanceRandomizer(
+    private val tappo: TappoRepository,
+    private val appearanceRepository: AppearanceRepository,
+    private val settings: SettingsRepository,
+    private val resolver: AssetResolver,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        scope.launch {
+            while (isActive) {
+                delay(INTERVAL_MS)
+                runCatching { randomizeNow() }
+            }
+        }
+    }
+
+    suspend fun randomizeNow() {
+        val randomCharacter = settings.randomCharacter.first()
+        val randomAccessory = settings.randomAccessory.first()
+        if (!randomCharacter && !randomAccessory) return
+        val me = tappo.me.value ?: return
+        val source = settings.randomScope.first()
+        val presets = if (source == SettingsRepository.SCOPE_PRESETS) {
+            runCatching { tappo.refreshPresets() }.getOrNull().orEmpty()
+        } else {
+            emptyList()
+        }
+        val bag = runCatching { tappo.refreshBag() }.getOrDefault(emptyList())
+        val current = appearanceRepository.appearance(me.id).first()
+        val emoteIds = current?.emoteIds ?: emptyList()
+        val validBag = bag.filter { resolver.imageUrlByName(it.assetName) != null }
+        val validPresets = presets.filter { resolver.imageUrlByName(it.characterName) != null }
+        val validAccessoryPresets = presets.filter { resolver.imageUrlByName(it.accessoryName) != null }
+
+        var character = PickedAsset(
+            current?.characterId ?: me.characterId ?: 0,
+            current?.characterName ?: me.characterName.orEmpty(),
+        )
+        var characterChanged = false
+        if (randomCharacter) {
+            val picked = when {
+                source == SettingsRepository.SCOPE_PRESETS ->
+                    AppearancePicker.characterFromPresets(validPresets)
+                        ?: AppearancePicker.characterFromBag(validBag)
+                else ->
+                    AppearancePicker.characterFromBag(validBag)
+                        ?: AppearancePicker.characterFromPresets(validPresets)
+            }
+            if (picked != null) {
+                character = picked
+                characterChanged = true
+            }
+        }
+
+        var accessory = PickedAsset(
+            current?.accessoryId ?: me.accessoryId ?: 0,
+            current?.accessoryName ?: me.accessoryName.orEmpty(),
+        )
+        var accessoryChanged = false
+        if (randomAccessory) {
+            val picked = when {
+                source == SettingsRepository.SCOPE_PRESETS ->
+                    AppearancePicker.accessoryFromPresets(validAccessoryPresets)
+                        ?: AppearancePicker.accessoryFromBag(validBag)
+                else ->
+                    AppearancePicker.accessoryFromBag(validBag)
+                        ?: AppearancePicker.accessoryFromPresets(validAccessoryPresets)
+            }
+            if (picked != null) {
+                accessory = picked
+                accessoryChanged = true
+            }
+        }
+        if (!characterChanged && !accessoryChanged) return
+        if (character.id == 0L) return
+
+        val appearance = Appearance(
+            characterId = character.id,
+            characterName = character.name,
+            accessoryId = accessory.id,
+            accessoryName = accessory.name,
+            emoteIds = emoteIds,
+        )
+        appearanceRepository.save(me.id, appearance)
+        runCatching {
+            tappo.updateAppearance(
+                characterId = appearance.characterId,
+                accessoryId = appearance.accessoryId,
+                emoteIds = appearance.emoteIds,
+            )
+        }
+    }
+
+    private companion object {
+        const val INTERVAL_MS = 30 * 60 * 1000L
+    }
+}

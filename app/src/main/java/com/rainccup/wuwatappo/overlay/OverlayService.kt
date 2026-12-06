@@ -223,8 +223,8 @@ class OverlayService : Service() {
     private companion object {
         const val CHANNEL_ID = "overlay"
         const val NOTIFICATION_ID = 7
-        const val WIDTH_DP = 200
-        const val HEIGHT_DP = 300
+        const val WIDTH_DP = 240
+        const val HEIGHT_DP = 280
         const val ACTION_STOP = "com.rainccup.wuwatappo.action.STOP_OVERLAY"
     }
 }

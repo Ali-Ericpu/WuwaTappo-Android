@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.KeyValueRow
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
@@ -129,20 +130,10 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             }
 
             Spacer(Modifier.height(18.dp))
-            SectionLabel(stringResource(R.string.settings_actions))
+            SectionLabel(stringResource(R.string.settings_overlay))
             Spacer(Modifier.height(8.dp))
             SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    ToggleRow(
-                        stringResource(R.string.settings_dark_theme),
-                        state.darkTheme,
-                        viewModel::setDarkTheme,
-                    )
-                    ToggleRow(
-                        stringResource(R.string.settings_auto_claim),
-                        state.autoClaim,
-                        viewModel::setAutoClaim,
-                    )
                     ToggleRow(
                         label = stringResource(R.string.settings_overlay),
                         subtitle = stringResource(R.string.settings_overlay_desc),
@@ -159,6 +150,68 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 )
                             }
                         },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.settings_random_title),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                    )
+                    ToggleRow(
+                        label = stringResource(R.string.settings_random_character),
+                        subtitle = stringResource(R.string.settings_random_character_desc),
+                        checked = state.randomCharacter,
+                        onChange = viewModel::setRandomCharacter,
+                    )
+                    ToggleRow(
+                        label = stringResource(R.string.settings_random_accessory),
+                        subtitle = stringResource(R.string.settings_random_accessory_desc),
+                        checked = state.randomAccessory,
+                        onChange = viewModel::setRandomAccessory,
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_random_scope),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Chip(
+                            stringResource(R.string.settings_random_scope_bag),
+                            state.randomScope == "bag",
+                        ) { viewModel.setRandomScope("bag") }
+                        Spacer(Modifier.width(6.dp))
+                        Chip(
+                            stringResource(R.string.settings_random_scope_presets),
+                            state.randomScope == "presets",
+                        ) { viewModel.setRandomScope("presets") }
+                    }
+                    ToggleRow(
+                        label = stringResource(R.string.settings_always_show_chest),
+                        subtitle = stringResource(R.string.settings_always_show_chest_desc),
+                        checked = state.alwaysShowChest,
+                        onChange = viewModel::setAlwaysShowChest,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(R.string.settings_actions))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    ToggleRow(
+                        stringResource(R.string.settings_dark_theme),
+                        state.darkTheme,
+                        viewModel::setDarkTheme,
+                    )
+                    ToggleRow(
+                        stringResource(R.string.settings_auto_claim),
+                        state.autoClaim,
+                        viewModel::setAutoClaim,
                     )
                 }
             }

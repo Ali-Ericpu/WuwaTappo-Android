@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -33,6 +34,10 @@ data class SettingsUiState(
     val autoClaim: Boolean = false,
     val darkTheme: Boolean = false,
     val overlayEnabled: Boolean = false,
+    val randomCharacter: Boolean = false,
+    val randomAccessory: Boolean = false,
+    val randomScope: String = "bag",
+    val alwaysShowChest: Boolean = false,
     val busy: Boolean = false,
     val message: UiMessage? = null,
 )
@@ -44,6 +49,7 @@ class SettingsViewModel(
     private val socket: ClickSocket,
     private val imageLoader: ImageLoader,
     private val context: Context,
+    private val randomizer: AppearanceRandomizer,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState>
@@ -72,6 +78,18 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             settings.overlayEnabled.collect { enabled -> state.update { it.copy(overlayEnabled = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.randomCharacter.collect { enabled -> state.update { it.copy(randomCharacter = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.randomAccessory.collect { enabled -> state.update { it.copy(randomAccessory = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.randomScope.collect { scope -> state.update { it.copy(randomScope = scope) } }
+        }
+        viewModelScope.launch {
+            settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
         }
     }
 
@@ -102,6 +120,28 @@ class SettingsViewModel(
                 .onFailure { postMessage(it) }
             state.update { it.copy(presetsLoading = false) }
         }
+    }
+
+    fun setRandomCharacter(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setRandomCharacter(enabled)
+            if (enabled) randomizer.randomizeNow()
+        }
+    }
+
+    fun setRandomAccessory(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setRandomAccessory(enabled)
+            if (enabled) randomizer.randomizeNow()
+        }
+    }
+
+    fun setRandomScope(scope: String) {
+        viewModelScope.launch { settings.setRandomScope(scope) }
+    }
+
+    fun setAlwaysShowChest(enabled: Boolean) {
+        viewModelScope.launch { settings.setAlwaysShowChest(enabled) }
     }
 
     fun startOverlay() {

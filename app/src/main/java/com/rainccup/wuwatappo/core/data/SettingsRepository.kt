@@ -14,6 +14,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val overlayEnabled: Flow<Boolean> = dataStore.data.map { it[PrefKeys.overlayEnabled] ?: false }
 
+    val randomCharacter: Flow<Boolean> = dataStore.data.map { it[PrefKeys.randomCharacter] ?: false }
+
+    val randomAccessory: Flow<Boolean> = dataStore.data.map { it[PrefKeys.randomAccessory] ?: false }
+
+    val randomScope: Flow<String> = dataStore.data.map { it[PrefKeys.randomScope] ?: SCOPE_BAG }
+
+    val alwaysShowChest: Flow<Boolean> = dataStore.data.map { it[PrefKeys.alwaysShowChest] ?: false }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -24,5 +32,26 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setOverlayEnabled(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.overlayEnabled] = enabled }
+    }
+
+    suspend fun setRandomCharacter(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.randomCharacter] = enabled }
+    }
+
+    suspend fun setRandomAccessory(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.randomAccessory] = enabled }
+    }
+
+    suspend fun setRandomScope(scope: String) {
+        dataStore.edit { it[PrefKeys.randomScope] = scope }
+    }
+
+    suspend fun setAlwaysShowChest(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.alwaysShowChest] = enabled }
+    }
+
+    companion object {
+        const val SCOPE_BAG = "bag"
+        const val SCOPE_PRESETS = "presets"
     }
 }
