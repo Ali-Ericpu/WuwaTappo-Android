@@ -27,6 +27,7 @@ object PrefKeys {
 
     val darkTheme = booleanPreferencesKey("dark_theme")
     val autoClaim = booleanPreferencesKey("auto_claim")
+    val overlayEnabled = booleanPreferencesKey("overlay_enabled")
 
     val assetsTs = longPreferencesKey("assets_ts")
     val dictTs = longPreferencesKey("dict_ts")

@@ -1,5 +1,9 @@
 package com.rainccup.wuwatappo.feature.settings
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
@@ -10,6 +14,7 @@ import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
+import com.rainccup.wuwatappo.overlay.OverlayService
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +32,7 @@ data class SettingsUiState(
     val online: Boolean = false,
     val autoClaim: Boolean = false,
     val darkTheme: Boolean = false,
+    val overlayEnabled: Boolean = false,
     val busy: Boolean = false,
     val message: UiMessage? = null,
 )
@@ -37,6 +43,7 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     private val socket: ClickSocket,
     private val imageLoader: ImageLoader,
+    private val context: Context,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState>
@@ -62,6 +69,9 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.overlayEnabled.collect { enabled -> state.update { it.copy(overlayEnabled = enabled) } }
         }
     }
 
@@ -92,6 +102,17 @@ class SettingsViewModel(
                 .onFailure { postMessage(it) }
             state.update { it.copy(presetsLoading = false) }
         }
+    }
+
+    fun startOverlay() {
+        if (!Settings.canDrawOverlays(context)) return
+        ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+        viewModelScope.launch { settings.setOverlayEnabled(true) }
+    }
+
+    fun stopOverlay() {
+        context.stopService(Intent(context, OverlayService::class.java))
+        viewModelScope.launch { settings.setOverlayEnabled(false) }
     }
 
     fun clearImageCache() {

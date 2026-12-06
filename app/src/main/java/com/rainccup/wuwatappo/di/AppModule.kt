@@ -92,6 +92,7 @@ val appModule = module {
             settings = get(),
             socket = get(),
             imageLoader = get(),
+            context = androidContext(),
         )
     }
     viewModel {

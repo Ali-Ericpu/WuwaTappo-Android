@@ -1,5 +1,13 @@
 package com.rainccup.wuwatappo.feature.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,6 +67,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val session by sessionRepository.session.collectAsStateWithLifecycle()
     val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     var showPresets by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            viewModel.startOverlay()
+        } else {
+            Toast.makeText(context, R.string.settings_overlay_permission_denied, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -124,6 +142,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         stringResource(R.string.settings_auto_claim),
                         state.autoClaim,
                         viewModel::setAutoClaim,
+                    )
+                    ToggleRow(
+                        label = stringResource(R.string.settings_overlay),
+                        subtitle = stringResource(R.string.settings_overlay_desc),
+                        checked = state.overlayEnabled,
+                        onChange = { checked ->
+                            when {
+                                !checked -> viewModel.stopOverlay()
+                                Settings.canDrawOverlays(context) -> viewModel.startOverlay()
+                                else -> overlayPermissionLauncher.launch(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    )
+                                )
+                            }
+                        },
                     )
                 }
             }
@@ -192,14 +227,24 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    subtitle: String? = null,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+            if (subtitle != null) {
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onChange,

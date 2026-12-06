@@ -1,11 +1,15 @@
 package com.rainccup.wuwatappo
 
+import android.content.Intent
 import android.graphics.Color
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -14,7 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.core.designsystem.theme.WuwaTheme
+import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.navigation.WuwaNavHost
+import com.rainccup.wuwatappo.overlay.OverlayService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatform.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +36,15 @@ class MainActivity : ComponentActivity() {
         )
         val initialTab = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_TAB) else null
 
+        lifecycleScope.launch {
+            val overlayEnabled = getKoin().get<SettingsRepository>().overlayEnabled.first()
+            if (overlayEnabled && Settings.canDrawOverlays(this@MainActivity)) {
+                ContextCompat.startForegroundService(
+                    this@MainActivity,
+                    Intent(this@MainActivity, OverlayService::class.java),
+                )
+            }
+        }
         setContent {
             val appViewModel: AppViewModel = koinViewModel()
             val darkTheme by appViewModel.darkTheme.collectAsStateWithLifecycle(initialValue = false)

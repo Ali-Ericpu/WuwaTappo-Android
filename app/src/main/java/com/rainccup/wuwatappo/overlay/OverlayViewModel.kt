@@ -1,0 +1,219 @@
+package com.rainccup.wuwatappo.overlay
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.rainccup.wuwatappo.core.data.AppearanceRepository
+import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.NameRepository
+import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.data.SettingsRepository
+import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.model.Appearance
+import com.rainccup.wuwatappo.core.model.Me
+import com.rainccup.wuwatappo.core.network.ClickSocket
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+
+data class OverlayUiState(
+    val me: Me? = null,
+    val characterUrl: String? = null,
+    val accessoryUrl: String? = null,
+    val clicks: Long = 0,
+    val consume: Long = 0,
+    val online: Boolean = false,
+    val autoClaim: Boolean = false,
+    val darkTheme: Boolean = false,
+    val now: Long = System.currentTimeMillis(),
+) {
+    val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
+}
+
+class OverlayViewModel(
+    private val repository: TappoRepository,
+    private val sessionRepository: SessionRepository,
+    private val settings: SettingsRepository,
+    private val appearanceRepository: AppearanceRepository,
+    private val catalog: AssetCatalogRepository,
+    private val names: NameRepository,
+    private val resolver: AssetResolver,
+    private val socket: ClickSocket,
+) : ViewModel() {
+
+    val state: StateFlow<OverlayUiState>
+        field = MutableStateFlow(OverlayUiState())
+
+    val closeEvents: SharedFlow<Unit>
+        field = MutableSharedFlow(extraBufferCapacity = 1)
+
+    private var appearanceJob: Job? = null
+    private var appearance: Appearance? = null
+    private var lastReportedClicks = 0L
+    private var lastReportAt = 0L
+    private var lastOpenAt = 0L
+    private var lastOpenFailureAt = 0L
+    private var openInFlight = false
+
+    init {
+        viewModelScope.launch {
+            sessionRepository.ready.first { it }
+            if (sessionRepository.session.value == null) {
+                closeEvents.emit(Unit)
+                return@launch
+            }
+            bootstrap()
+        }
+        viewModelScope.launch {
+            sessionRepository.ready.first { it }
+            sessionRepository.session.collect { session ->
+                if (session == null) closeEvents.emit(Unit)
+            }
+        }
+        viewModelScope.launch {
+            repository.me.collect { me ->
+                if (me == null) return@collect
+                state.update {
+                    it.copy(
+                        me = me,
+                        clicks = maxOf(it.clicks, me.totalClickCount),
+                        consume = maxOf(it.consume, me.totalClickConsume),
+                    )
+                }
+                updateUrls()
+                if (appearanceJob == null) observeAppearance(me.id)
+            }
+        }
+        viewModelScope.launch {
+            settings.autoClaim.collect { enabled -> state.update { it.copy(autoClaim = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
+        }
+        viewModelScope.launch {
+            socket.status.collect { status ->
+                state.update { it.copy(online = status == ClickSocket.Status.Online) }
+            }
+        }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(1_000.milliseconds)
+                val now = System.currentTimeMillis()
+                state.update { it.copy(now = now) }
+                val current = state.value
+                if (current.clicks > lastReportedClicks && now - lastReportAt >= 1_200) {
+                    lastReportAt = now
+                    lastReportedClicks = current.clicks
+                    socket.report(current.clicks)
+                }
+                if (current.autoClaim && now - lastOpenFailureAt > 30_000) {
+                    val place = nextChest(current.me, now, current.availableClicks)
+                    if (place != null) openChest(place)
+                }
+            }
+        }
+    }
+
+    fun tap() {
+        state.update { it.copy(clicks = it.clicks + 1) }
+    }
+
+    fun openChest(place: String) {
+        val current = state.value
+        if (openInFlight) return
+        val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
+        if (chestAt > current.now) return
+        if (current.availableClicks < CHEST_COST) return
+        openInFlight = true
+        viewModelScope.launch {
+            runCatching { repository.openChest(place, current.clicks) }
+                .onSuccess { result ->
+                    openInFlight = false
+                    lastOpenAt = System.currentTimeMillis()
+                    val me = state.value.me
+                    val fallback = lastOpenAt + 30 * 60 * 1000
+                    val updated = me?.copy(
+                        leftChest = when {
+                            result.leftNextTime > 0 -> result.leftNextTime
+                            place == PLACE_LEFT -> fallback
+                            else -> me.leftChest
+                        },
+                        rightChest = when {
+                            result.rightNextTime > 0 -> result.rightNextTime
+                            place == PLACE_RIGHT -> fallback
+                            else -> me.rightChest
+                        },
+                        totalClickConsume = me.totalClickConsume + result.clickConsume,
+                    )
+                    state.update {
+                        it.copy(
+                            me = updated,
+                            consume = it.consume + result.clickConsume,
+                        )
+                    }
+                    socket.report(state.value.clicks)
+                    runCatching { repository.refreshMe() }
+                    runCatching { repository.refreshBag() }
+                }
+                .onFailure {
+                    openInFlight = false
+                    lastOpenFailureAt = System.currentTimeMillis()
+                }
+        }
+    }
+
+    private suspend fun bootstrap() {
+        val me = runCatching { repository.refreshMe() }.getOrNull() ?: return
+        socket.start(me.id)
+        val config = runCatching { repository.refreshConfig() }.getOrNull()
+        if (config != null) {
+            runCatching { catalog.ensure(config.assetsHost, config.assetsJsonTs) }
+            runCatching { names.ensure(config.assetsHost, config.assetsJsonTs) }
+            updateUrls()
+        }
+    }
+
+    private fun observeAppearance(userId: Long) {
+        appearanceJob = viewModelScope.launch {
+            appearanceRepository.appearance(userId).collect { local ->
+                appearance = local
+                updateUrls()
+            }
+        }
+    }
+
+    private fun updateUrls() {
+        val current = state.value
+        val characterName = appearance?.characterName ?: current.me?.characterName
+        val accessoryName = appearance?.accessoryName ?: current.me?.accessoryName
+        state.update {
+            it.copy(
+                characterUrl = resolver.imageUrlByName(characterName),
+                accessoryUrl = resolver.imageUrlByName(accessoryName),
+            )
+        }
+    }
+
+    private fun nextChest(me: Me?, now: Long, available: Long): String? {
+        if (me == null || available < CHEST_COST) return null
+        return when {
+            me.leftChest <= now -> PLACE_LEFT
+            me.rightChest <= now -> PLACE_RIGHT
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val CHEST_COST = 1_000L
+        const val PLACE_LEFT = "left"
+        const val PLACE_RIGHT = "right"
+    }
+}

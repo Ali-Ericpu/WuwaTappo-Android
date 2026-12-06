@@ -12,11 +12,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val autoClaim: Flow<Boolean> = dataStore.data.map { it[PrefKeys.autoClaim] ?: false }
 
+    val overlayEnabled: Flow<Boolean> = dataStore.data.map { it[PrefKeys.overlayEnabled] ?: false }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
 
     suspend fun setAutoClaim(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.autoClaim] = enabled }
+    }
+
+    suspend fun setOverlayEnabled(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.overlayEnabled] = enabled }
     }
 }
