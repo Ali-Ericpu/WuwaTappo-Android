@@ -1,5 +1,8 @@
 package com.rainccup.wuwatappo.overlay
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,44 +28,51 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.SharedFlow
+import kotlin.random.Random
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.feature.home.CharacterStage
-import com.rainccup.wuwatappo.feature.home.FloatingParticle
 import com.rainccup.wuwatappo.feature.home.formatDuration
 import com.rainccup.wuwatappo.feature.home.formatNumber
+import org.koin.compose.koinInject
 
 @Composable
 fun OverlayScreen(
     state: OverlayUiState,
     tapEvents: SharedFlow<Unit>,
+    emoteEvents: SharedFlow<Long>,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onChest: (String) -> Unit,
 ) {
-    var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var nextParticleId by remember { mutableLongStateOf(0L) }
     var tapPulse by remember { mutableIntStateOf(0) }
+    var emotes by remember { mutableStateOf<List<EmoteBurst>>(emptyList()) }
+    var nextEmoteSeed by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(tapEvents) {
-        tapEvents.collect {
-            nextParticleId += 1
-            particles = particles + nextParticleId
-            tapPulse += 1
+        tapEvents.collect { tapPulse += 1 }
+    }
+    LaunchedEffect(emoteEvents) {
+        emoteEvents.collect { emoteId ->
+            nextEmoteSeed += 1
+            emotes = emotes + EmoteBurst(emoteId, nextEmoteSeed)
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -131,16 +142,17 @@ fun OverlayScreen(
                 }
             }
 
-            particles.forEach { id ->
-                key(id) {
+            emotes.forEach { burst ->
+                key(burst.seed) {
                     Box(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 34.dp),
                     ) {
-                        FloatingParticle(
-                            seed = id,
-                            onFinished = { particles = particles - id },
+                        FloatingEmote(
+                            emoteId = burst.emoteId,
+                            seed = burst.seed,
+                            onFinished = { emotes = emotes - burst },
                         )
                     }
                 }
@@ -149,7 +161,7 @@ fun OverlayScreen(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(colors.surface.copy(alpha = 0.92f))
+                        .background(colors.surface)
                         .border(1.dp, colors.outline, CircleShape)
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                         .align(Alignment.BottomCenter),
@@ -169,6 +181,41 @@ fun OverlayScreen(
     }
 }
 
+private data class EmoteBurst(val emoteId: Long, val seed: Long)
+
+@Composable
+private fun FloatingEmote(
+    emoteId: Long,
+    seed: Long,
+    onFinished: () -> Unit,
+) {
+    val resolver = koinInject<AssetResolver>()
+    val anim = remember { Animatable(0f) }
+    val random = remember(seed) { Random(seed) }
+    // 最小悬浮窗宽度 160dp，72dp 表情左右最多偏移 40dp，保证不越界。
+    val dx = remember(seed) { random.nextInt(-40, 41).toFloat() }
+    val rise = remember(seed) { random.nextInt(90, 150).toFloat() }
+    val start = remember(seed) { random.nextInt(-55, -20).toFloat() }
+    LaunchedEffect(Unit) {
+        anim.animateTo(1f, tween(durationMillis = 1_250, easing = LinearEasing))
+        onFinished()
+    }
+    RemoteImage(
+        url = resolver.emoteAtlasImageUrl(emoteId) ?: resolver.rewardImageUrl(emoteId, null),
+        modifier = Modifier
+            .size(64.dp)
+            .offset {
+                IntOffset(
+                    x = dx.dp.roundToPx(),
+                    y = (start - anim.value * rise).dp.roundToPx(),
+                )
+            }
+            .alpha((1f - anim.value * 0.85f).coerceIn(0f, 1f)),
+        showPlaceholder = false,
+        showBackground = false,
+    )
+}
+
 @Composable
 private fun ChestBubble(
     unlockAt: Long,
@@ -181,7 +228,7 @@ private fun ChestBubble(
         Modifier
             .size(46.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(colors.surface.copy(alpha = 0.92f))
+            .background(colors.surface)
             .border(1.dp, if (ready) colors.primary else colors.outline, RoundedCornerShape(15.dp))
             .clickable(enabled = ready, onClick = onClick),
         contentAlignment = Alignment.Center,

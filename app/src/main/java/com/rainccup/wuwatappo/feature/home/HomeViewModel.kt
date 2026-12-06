@@ -205,6 +205,7 @@ class HomeViewModel(
         characterName: String?,
         accessoryId: Long?,
         accessoryName: String?,
+        emoteIds: List<Long> = emptyList(),
     ) {
         val me = state.value.me ?: return
         val resolvedCharacterId = characterId ?: me.characterId ?: return
@@ -215,7 +216,7 @@ class HomeViewModel(
             characterName = characterName ?: me.characterName.orEmpty(),
             accessoryId = resolvedAccessoryId,
             accessoryName = accessoryName ?: me.accessoryName.orEmpty(),
-            emoteIds = state.value.appearance?.emoteIds ?: emptyList(),
+            emoteIds = emoteIds.take(5),
         )
         viewModelScope.launch { appearanceRepository.save(me.id, appearance) }
         state.update { it.copy(appearance = appearance) }

@@ -202,6 +202,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         value = state.overlayOpacity,
                         range = 0.2f..1f,
                     ) { viewModel.setOverlayOpacity(it) }
+                    SliderRow(
+                        label = stringResource(R.string.settings_emote_chance),
+                        valueText = "${(state.emoteChance * 100).roundToInt()}%",
+                        value = state.emoteChance,
+                        range = 0f..1f,
+                    ) { viewModel.setEmoteChance(it) }
                     ToggleRow(
                         label = stringResource(R.string.settings_overlay_touch_through),
                         subtitle = stringResource(R.string.settings_overlay_touch_through_desc),

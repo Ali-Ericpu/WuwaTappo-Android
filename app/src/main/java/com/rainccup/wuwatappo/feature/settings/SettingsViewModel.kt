@@ -40,6 +40,7 @@ data class SettingsUiState(
     val overlayHeightDp: Int = 280,
     val overlayOpacity: Float = 1f,
     val overlayTouchThrough: Boolean = false,
+    val emoteChance: Float = 0.30f,
     val screenClickListen: Boolean = false,
     val rootInputEnabled: Boolean = false,
     val rootInputStatus: RootInputListener.Status = RootInputListener.Status.Idle,
@@ -102,6 +103,9 @@ class SettingsViewModel(
             settings.overlayTouchThrough.collect { enabled ->
                 state.update { it.copy(overlayTouchThrough = enabled) }
             }
+        }
+        viewModelScope.launch {
+            settings.emoteChance.collect { chance -> state.update { it.copy(emoteChance = chance) } }
         }
         viewModelScope.launch {
             settings.screenClickListen.collect { enabled ->
@@ -233,6 +237,10 @@ class SettingsViewModel(
 
     fun setOverlayTouchThrough(enabled: Boolean) {
         viewModelScope.launch { settings.setOverlayTouchThrough(enabled) }
+    }
+
+    fun setEmoteChance(chance: Float) {
+        viewModelScope.launch { settings.setEmoteChance(chance) }
     }
 
     fun resetOverlayPosition() {

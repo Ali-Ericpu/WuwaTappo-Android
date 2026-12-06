@@ -43,6 +43,7 @@ object PrefKeys {
     val overlayTouchThrough = booleanPreferencesKey("overlay_touch_through")
     val screenClickListen = booleanPreferencesKey("screen_click_listen")
     val rootInput = booleanPreferencesKey("root_input")
+    val emoteChance = floatPreferencesKey("emote_chance")
     val lootHistory = stringPreferencesKey("loot_history")
 
     val assetsTs = longPreferencesKey("assets_ts")

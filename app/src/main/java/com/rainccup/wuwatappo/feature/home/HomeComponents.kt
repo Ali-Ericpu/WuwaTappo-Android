@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,20 +20,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,22 +49,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.model.ArtLayer
-import com.rainccup.wuwatappo.core.model.CharacterArt
-import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import coil3.SingletonImageLoader
-import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
-import kotlin.math.max
-import kotlin.math.min
+import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.model.ArtLayer
+import com.rainccup.wuwatappo.core.model.CharacterArt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun CooldownBubble(
@@ -105,7 +104,7 @@ private const val ACCESSORY_DROP_FRACTION = 0.04f
 /**
  * 用桌面端的分层素材绘制角色。
  *
- * 待机 = body1+head1；点击 = body3+head1；眨眼仅替换 head2。
+ * 待机 = body1+head1；点击交替使用 body2(左手)/body3(右手)；眨眼仅替换 head2。
  * 头部必须画在身体之前，手/身体才能压住头发边缘。
  */
 @Composable
@@ -131,7 +130,7 @@ internal fun CharacterStage(
             ?: resolver.imageUrlByName(accessoryName)?.let { ArtLayer(it) }
     }
 
-    val frames by produceState(initialValue = emptyList<LoadedFrame>(), art) {
+    val frames by produceState(initialValue = emptyList(), art) {
         value = coroutineScope {
             art?.frames.orEmpty().map { frame ->
                 val body = async { frame.body?.let { layer -> loadLayer(context, layer) } }
@@ -148,20 +147,23 @@ internal fun CharacterStage(
     }
 
     var tapActive by remember(art) { mutableStateOf(false) }
+    var tapSide by remember(art) { mutableIntStateOf(0) }
     var blinking by remember(art) { mutableStateOf(false) }
 
     LaunchedEffect(tapPulse) {
         if (tapPulse == 0 || frames.size < 2) return@LaunchedEffect
+        // 每次点击交替左手(body2)/右手(body3)，不要同时绘制两份身体。
+        tapSide = 1 - tapSide
         tapActive = true
-        delay(TAP_FRAME_MILLIS)
+        delay(TAP_FRAME_MILLIS.milliseconds)
         tapActive = false
     }
     LaunchedEffect(frames.size) {
         if (frames.size < 2) return@LaunchedEffect
         while (isActive) {
-            delay(BLINK_INTERVAL_MILLIS)
+            delay(BLINK_INTERVAL_MILLIS.milliseconds)
             blinking = true
-            delay(BLINK_DURATION_MILLIS)
+            delay(BLINK_DURATION_MILLIS.milliseconds)
             blinking = false
         }
     }
@@ -203,9 +205,15 @@ internal fun CharacterStage(
         val tap = frames.getOrNull(2) ?: idle
         val base = if (tapActive) tap else idle
         val head = if (blinking) frames.getOrNull(1)?.head ?: base?.head else base?.head
-        val body = base?.body
+        // body2 是左手，body3 是右手；每次只绘制其中一只，下一次点击切换。
+        val tapBody = if (tapSide == 0) {
+            frames.getOrNull(1)?.body ?: frames.getOrNull(2)?.body
+        } else {
+            frames.getOrNull(2)?.body ?: frames.getOrNull(1)?.body
+        }
         val characterLayers = when {
-            head != null && body != null -> listOf(head, body)
+            tapActive && head != null && tapBody != null -> listOf(head, tapBody)
+            head != null && base?.body != null -> listOf(head, base.body)
             base != null -> base.layers
             else -> listOfNotNull(full)
         }
@@ -257,7 +265,12 @@ internal fun FloatingParticle(seed: Long, onFinished: () -> Unit) {
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
-            .offset(x = dx.dp, y = (start - anim.value * rise).dp)
+            .offset {
+                IntOffset(
+                    x = dx.dp.roundToPx(),
+                    y = (start - anim.value * rise).dp.roundToPx(),
+                )
+            }
             .alpha((1f - anim.value * 0.95f).coerceIn(0f, 1f)),
     )
 }

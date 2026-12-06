@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 data class OverlayUiState(
@@ -42,6 +43,7 @@ data class OverlayUiState(
     val darkTheme: Boolean = false,
     val reward: ChestResult? = null,
     val opacity: Float = 1f,
+    val emoteIds: List<Long> = emptyList(),
     val now: Long = System.currentTimeMillis(),
 ) {
     val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
@@ -64,6 +66,9 @@ class OverlayViewModel(
 
     val tapEvents = clickCounter.tapEvents
 
+    private val emoteEventFlow = MutableSharedFlow<Long>(extraBufferCapacity = 64)
+    val emoteEvents: SharedFlow<Long> = emoteEventFlow
+
     val closeEvents: SharedFlow<Unit>
         field = MutableSharedFlow(extraBufferCapacity = 1)
 
@@ -73,6 +78,9 @@ class OverlayViewModel(
     private var lastOpenFailureAt = 0L
     private var openInFlight = false
     private var rewardJob: Job? = null
+
+    @Volatile
+    private var emoteChance = 0.30f
 
     init {
         viewModelScope.launch {
@@ -121,6 +129,13 @@ class OverlayViewModel(
         }
         viewModelScope.launch {
             settings.overlayOpacity.collect { opacity -> state.update { it.copy(opacity = opacity) } }
+        }
+        viewModelScope.launch {
+            settings.emoteChance.collect { chance -> emoteChance = chance }
+        }
+        viewModelScope.launch {
+            // 表情由全局点击触发，不只是悬浮窗自身被点击。
+            clickCounter.tapEvents.collect { maybeShowEmote() }
         }
         viewModelScope.launch {
             socket.status.collect { status ->
@@ -233,8 +248,19 @@ class OverlayViewModel(
                 characterName = characterName,
                 accessoryId = accessoryId,
                 accessoryName = accessoryName,
+                emoteIds = appearance?.emoteIds.orEmpty(),
             )
         }
+    }
+
+    /**
+     * 悬浮窗的点击反馈用已装备表情替代 +1，概率由设置控制。
+     */
+    private fun maybeShowEmote() {
+        val ids = state.value.emoteIds
+        if (ids.isEmpty() || Random.nextFloat() >= emoteChance) return
+        val picked = ids[Random.nextInt(ids.size)]
+        emoteEventFlow.tryEmit(picked)
     }
 
     /**

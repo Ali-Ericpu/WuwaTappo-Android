@@ -72,6 +72,12 @@
     <string name="wardrobe_presets">预设造型</string>
     <string name="wardrobe_preview">预览</string>
     <string name="wardrobe_tab_character">角色</string>
+    <string name="wardrobe_tab_emote">表情</string>
+    <string name="wardrobe_preset_server_hint">来自服务端，共 6 槽</string>
+    <string name="wardrobe_preset_empty">空槽 %1$d</string>
+    <string name="wardrobe_emote_slots">表情槽位 %1$d/%2$d</string>
+    <string name="wardrobe_emote_rule">只显示阿布或当前角色的表情，最多装备 5 个</string>
+    <string name="wardrobe_emote_empty">当前角色没有可用表情</string>
     <string name="wardrobe_tab_accessory">配饰</string>
     <string name="wardrobe_reset">恢复服务端</string>
     <string name="wardrobe_reference">参考</string>
@@ -101,6 +107,9 @@
     <string name="bag_permission_denied">没有存储权限，无法保存图片</string>
 
     <!-- atlas -->
+    <string name="atlas_save_album">保存到相册</string>
+    <string name="atlas_filter_character">角色</string>
+    <string name="atlas_filter_series">系列</string>
     <string name="atlas_title">图鉴</string>
     <string name="atlas_summary">已收集 %1$d / %2$d</string>
     <string name="atlas_owned">已拥有</string>
@@ -185,6 +194,7 @@
     <string name="settings_overlay_width">宽度</string>
     <string name="settings_overlay_height">高度</string>
     <string name="settings_overlay_opacity">透明度</string>
+    <string name="settings_emote_chance">表情发送概率</string>
     <string name="settings_overlay_touch_through">触摸穿透</string>
     <string name="settings_overlay_touch_through_desc">开启后触摸会穿透悬浮窗，可从通知重置位置或关闭</string>
     <string name="settings_overlay_move">移动悬浮窗</string>

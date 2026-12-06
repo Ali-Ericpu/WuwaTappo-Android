@@ -11,7 +11,7 @@
 | --- | --- |
 | 登录 | 账号短信登录、多角色选择、token 持久化、过期自动回登录页 |
 | 首页 | 点击 +1、宝箱倒计时/自动领取、点击同步 Socket、在线状态、点击统计 |
-| 换装 | 角色/配饰从背包选择，同步到服务器；支持游戏内造型预设 |
+| 换装 | 角色/配饰/表情从背包选择；5 个表情槽； 6 个预设槽；同步到服务器 |
 | 背包 | 藏品分类/稀有度排序、中文名、图片加载重试、**保存图片到相册** |
 | 图鉴 | 全量图鉴、已收集统计、未获得遮罩 |
 | 合成 | 10 个同品类同稀有度合成高一级，每个物品至少保留 1 个，支持一键添加/撤销 |
@@ -130,25 +130,22 @@ adb shell am start -n com.rainccup.wuwatappo/.MainActivity --es dsh_tab BAG
 
 ## 页面
 
-| 首页（亮色，默认） | 背包 |
+| 首页（亮色，默认） | 首页（深色模式） |
 | --- | --- |
-| ![首页亮色](docs/screenshots/home.png) | ![背包](docs/screenshots/bag.png) |
+| ![首页亮色](docs/screenshots/home.png) | ![首页深色](docs/screenshots/home-dark.png)|
 
-| 图鉴 | 合成 |
+| 背包 | 合成 |
 | --- | --- |
-| ![图鉴](docs/screenshots/atlas.png) | ![合成](docs/screenshots/synthesis.png) |
+| ![背包](docs/screenshots/bag.png) | ![合成](docs/screenshots/synthesis.png) |
 
-| 换装 | 房间 |
+| 换装 | 图鉴 |
 | --- | --- |
-| ![换装](docs/screenshots/wardrobe.png) | ![房间](docs/screenshots/room.png) |
+| ![换装](docs/screenshots/wardrobe.png) | ![图鉴](docs/screenshots/atlas.png) |
 
 | 房间 | 设置 |
 | --- | --- |
 | ![房间](docs/screenshots/room.png) | ![设置](docs/screenshots/settings.png) |
 
-| 首页（深色模式） |
-| --- |
-| ![首页深色](docs/screenshots/home-dark.png) |
 
 ## 断网恢复
 

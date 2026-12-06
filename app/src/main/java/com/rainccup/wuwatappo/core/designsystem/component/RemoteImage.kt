@@ -35,6 +35,7 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Fit,
     shape: Shape = RoundedCornerShape(12.dp),
     showPlaceholder: Boolean = true,
+    showBackground: Boolean = true,
     fallbackText: String? = null,
     fallbackUrl: String? = null,
 ) {
@@ -52,8 +53,11 @@ fun RemoteImage(
         mutableStateOf(currentUrl == null)
     }
 
+    val framed = modifier.clip(shape).let { base ->
+        if (showBackground) base.background(MaterialTheme.colorScheme.surfaceVariant) else base
+    }
     Box(
-        modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = framed,
         contentAlignment = Alignment.Center,
     ) {
         if (failed || currentUrl == null) {

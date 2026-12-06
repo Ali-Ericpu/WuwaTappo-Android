@@ -130,6 +130,7 @@ class OverlayService : Service() {
                     OverlayScreen(
                         state = state,
                         tapEvents = viewModel.tapEvents,
+                        emoteEvents = viewModel.emoteEvents,
                         onTap = viewModel::tap,
                         onDrag = ::dragBy,
                         onDragEnd = ::onDragEnd,

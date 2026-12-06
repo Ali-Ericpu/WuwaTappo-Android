@@ -3,6 +3,8 @@ package com.rainccup.wuwatappo.feature.atlas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,15 +57,32 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resolver = koinInject<AssetResolver>()
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
+    var seriesFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
+    var roleFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selected by remember { mutableStateOf<AtlasItem?>(null) }
 
     LaunchedEffect(Unit) { viewModel.loadAtlas() }
+    LaunchedEffect(filter) {
+        if (filter != TYPE_CHARACTER) seriesFilter = FILTER_ALL
+    }
 
+    val seriesOptions = remember(state.atlas) {
+        state.atlas.filter { it.baseType == TYPE_CHARACTER }
+            .map { it.assetCode }
+            .filter { it in SERIES_CODES }
+            .distinct()
+            .sorted()
+    }
+    val roleOptions = remember(state.atlas) {
+        state.atlas.mapNotNull { it.roleCode() }.distinct().sorted()
+    }
     val ownedNames = remember(state.bag) { state.bag.map { it.assetName.lowercase() }.toSet() }
-    val items = remember(state.atlas, filter, ownedNames) {
+    val items = remember(state.atlas, filter, seriesFilter, roleFilter, ownedNames) {
         val rarityOrder = mapOf("epic" to 0, "rare" to 1, "uncommon" to 2, "common" to 3)
         state.atlas
             .filter { filter == FILTER_ALL || it.baseType == filter }
+            .filter { seriesFilter == FILTER_ALL || (it.baseType == TYPE_CHARACTER && it.assetCode == seriesFilter) }
+            .filter { roleFilter == FILTER_ALL || it.roleCode() == roleFilter }
             .sortedWith(
                 compareByDescending<AtlasItem> { it.assetName.lowercase() in ownedNames }
                     .thenBy { rarityOrder[it.rarity.lowercase()] ?: 4 }
@@ -73,6 +93,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
         items.count { it.assetName.lowercase() in ownedNames }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -120,6 +141,25 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             Chip(stringResource(R.string.bag_filter_emote), filter == TYPE_EMOTE) { filter = TYPE_EMOTE }
         }
 
+        if (filter == TYPE_CHARACTER) {
+            FilterRow(
+                label = stringResource(R.string.atlas_filter_series),
+                allLabel = stringResource(R.string.bag_filter_all),
+                selected = seriesFilter,
+                options = seriesOptions,
+                optionLabel = { seriesLabel(it) },
+                onSelect = { seriesFilter = it },
+            )
+        }
+        FilterRow(
+            label = stringResource(R.string.atlas_filter_character),
+            allLabel = stringResource(R.string.bag_filter_all),
+            selected = roleFilter,
+            options = roleOptions,
+            optionLabel = { role -> resolver.characterNameForRole(role) ?: role },
+            onSelect = { roleFilter = it },
+        )
+
         Spacer(Modifier.height(14.dp))
 
         when {
@@ -148,6 +188,15 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
         }
     }
 
+        ToastMessage(
+            message = state.message,
+            onConsumed = viewModel::clearMessage,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp),
+        )
+    }
+
     selected?.let { item ->
         val owned = item.assetName.lowercase() in ownedNames
         AtlasDetail(
@@ -156,6 +205,8 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             imageUrl = resolver.atlasImageUrl(item),
             fallbackUrl = resolver.fallbackForName(item.assetName),
             owned = owned,
+            saving = state.savingImage,
+            onSave = { viewModel.exportImage(resolver.atlasImageUrl(item), "atlas_${item.assetId}") },
             onDismiss = { selected = null },
         )
     }
@@ -224,6 +275,8 @@ private fun AtlasDetail(
     imageUrl: String?,
     fallbackUrl: String?,
     owned: Boolean,
+    saving: Boolean,
+    onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -266,7 +319,20 @@ private fun AtlasDetail(
                 fontSize = 11.sp,
             )
             Spacer(Modifier.height(14.dp))
-            GoldButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoldButton(
+                    text = stringResource(R.string.atlas_save_album),
+                    onClick = onSave,
+                    modifier = Modifier.weight(1f),
+                    enabled = !saving,
+                )
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
         }
     }
 }
@@ -275,3 +341,44 @@ private const val FILTER_ALL = "all"
 private const val TYPE_CHARACTER = "character_skin"
 private const val TYPE_ACCESSORY = "accessory"
 private const val TYPE_EMOTE = "emote"
+
+@Composable
+private fun FilterRow(
+    label: String,
+    allLabel: String,
+    selected: String,
+    options: List<String>,
+    optionLabel: (String) -> String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+        Chip(allLabel, selected == FILTER_ALL) { onSelect(FILTER_ALL) }
+        options.forEach { option ->
+            Chip(optionLabel(option), selected == option) { onSelect(option) }
+        }
+    }
+}
+
+private fun seriesLabel(code: String): String = when (code) {
+    "1001" -> "经典"
+    "1002" -> "团团团团转"
+    "1003" -> "ARE"
+    "1004" -> "CHUBBY"
+    "1005" -> "像素"
+    else -> "Miratsu"
+}
+
+private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
+
+private fun AtlasItem.roleCode(): String? =
+    ROLE_REGEX.find(assetName)?.groupValues?.getOrNull(1)
+
+private val SERIES_CODES = setOf("1001", "1002", "1003", "1004", "1005", "1006")

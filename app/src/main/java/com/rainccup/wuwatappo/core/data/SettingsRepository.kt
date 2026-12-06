@@ -45,6 +45,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /** 可选实验功能：用 root getevent 读取原始触摸，替代无障碍/手动点击。 */
     val rootInput: Flow<Boolean> = dataStore.data.map { it[PrefKeys.rootInput] ?: false }
 
+    /** 悬浮窗点击时弹出已装备表情的概率，0..1。 */
+    val emoteChance: Flow<Float> = dataStore.data.map {
+        (it[PrefKeys.emoteChance] ?: DEFAULT_EMOTE_CHANCE).coerceIn(0f, 1f)
+    }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -114,6 +119,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PrefKeys.rootInput] = enabled }
     }
 
+    suspend fun setEmoteChance(chance: Float) {
+        dataStore.edit { it[PrefKeys.emoteChance] = chance.coerceIn(0f, 1f) }
+    }
+
     companion object {
         const val SCOPE_BAG = "bag"
         const val SCOPE_PRESETS = "presets"
@@ -123,5 +132,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         const val MAX_OVERLAY_WIDTH_DP = 360
         const val MIN_OVERLAY_HEIGHT_DP = 200
         const val MAX_OVERLAY_HEIGHT_DP = 460
+        const val DEFAULT_EMOTE_CHANCE = 0.30f
     }
 }

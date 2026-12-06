@@ -18,6 +18,8 @@ class AssetResolver(
 
     fun characterName(assetName: String?): String? = names.presetName(assetName)
 
+    fun characterNameForRole(role: String?): String? = names.characterNameForRole(role)
+
     fun accessoryName(assetName: String?): String? = names.accessoryName(assetName)
 
     fun rewardName(assetType: String, assetName: String?): String? =
@@ -38,6 +40,8 @@ class AssetResolver(
 
     fun rewardImageUrl(assetId: Long, name: String?): String? =
         catalog.rewardImageUrl(assetId, name)
+
+    fun emoteAtlasImageUrl(assetId: Long): String? = catalog.emoteAtlasImageUrl(assetId)
 
     fun fallbackForName(name: String?): String? = catalog.characterFallback(name)
 

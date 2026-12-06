@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
@@ -32,6 +33,7 @@ class AssetCatalogRepository(
     private var accessoriesById: Map<Long, ArtLayer> = emptyMap()
     private var thumbs: Map<String, String> = emptyMap()
     private var thumbsById: Map<Long, String> = emptyMap()
+    private var emoteAtlasById: Map<Long, String> = emptyMap()
     private var bundledLoaded = false
     private var loaded = false
 
@@ -88,6 +90,9 @@ class AssetCatalogRepository(
     fun rewardImageUrl(assetId: Long, name: String?): String? =
         thumbsById[assetId] ?: thumbUrl(name)
 
+    /** 表情弹幕使用 emote_atlas 素材；服务端的 emote 与 emote_atlas 通过 height_light_id 关联。 */
+    fun emoteAtlasImageUrl(assetId: Long): String? = emoteAtlasById[assetId]
+
     fun characterArt(id: Long?, name: String? = null): CharacterArt? =
         id?.let { charactersById[it] } ?: name?.let { characters[it.lowercase()] }
 
@@ -121,6 +126,7 @@ class AssetCatalogRepository(
         val accessoryIdMap = if (merge) HashMap(accessoriesById) else HashMap()
         val thumbMap = if (merge) HashMap(thumbs) else HashMap()
         val thumbIdMap = if (merge) HashMap(thumbsById) else HashMap()
+        val emoteAtlasMap = if (merge) HashMap(emoteAtlasById) else HashMap()
 
         root["character_skin"]?.jsonObject?.forEach { (assetId, element) ->
             val entry = element as? JsonObject ?: return@forEach
@@ -173,6 +179,13 @@ class AssetCatalogRepository(
             thumbMap.putIfAbsent(name, layer.url)
         }
 
+        root["emote_atlas"]?.jsonObject?.forEach { (_, element) ->
+            val entry = element as? JsonObject ?: return@forEach
+            val layer = layer(entry) ?: return@forEach
+            val sourceId = entry["height_light_id"]?.jsonPrimitive?.longOrNull ?: return@forEach
+            emoteAtlasMap[sourceId] = layer.url
+        }
+
         listOf("character_skin_atlas", "accessory_atlas", "emote_atlas").forEach { section ->
             root[section]?.jsonObject?.forEach { (assetId, element) ->
                 val entry = element as? JsonObject ?: return@forEach
@@ -190,6 +203,7 @@ class AssetCatalogRepository(
         accessoriesById = accessoryIdMap
         thumbs = thumbMap
         thumbsById = thumbIdMap
+        emoteAtlasById = emoteAtlasMap
     }
 
     private fun layer(entry: JsonObject?): ArtLayer? {

@@ -62,6 +62,8 @@ class NameRepository(
 
     fun presetName(characterName: String?): String? = characters[roleFromName(characterName)]
 
+    fun characterNameForRole(role: String?): String? = role?.let { characters[it] }
+
     fun accessoryName(assetName: String?): String? {
         val key = assetName.orEmpty().substringBeforeLast('.').removePrefix("accessory_")
         return accessories[key]

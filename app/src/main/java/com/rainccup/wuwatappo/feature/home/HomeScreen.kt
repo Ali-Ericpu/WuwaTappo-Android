@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -235,7 +236,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 TapButton(
-                    modifier = Modifier.offset(y = (-6).dp),
+                    modifier = Modifier.offset { IntOffset(0, (-6).dp.roundToPx()) },
                     onTap = viewModel::tap,
                 )
                 particles.forEach { id ->
@@ -303,7 +304,10 @@ fun HomeScreen(viewModel: HomeViewModel) {
             characterName = characterName,
             accessoryId = accessoryId,
             accessoryName = accessoryName,
-            onApply = viewModel::applyAppearance,
+            emoteIds = state.appearance?.emoteIds.orEmpty(),
+            onApply = { cid, cname, aid, aname, emoteIds ->
+                viewModel.applyAppearance(cid, cname, aid, aname, emoteIds)
+            },
             onApplyPreset = viewModel::applyPreset,
             onReset = viewModel::resetAppearance,
             onLoadPresets = viewModel::loadPresets,
