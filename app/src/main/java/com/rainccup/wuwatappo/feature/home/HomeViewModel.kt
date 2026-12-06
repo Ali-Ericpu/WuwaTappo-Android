@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.ClickCounter
+import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.ChestResult
+import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
@@ -48,11 +50,14 @@ class HomeViewModel(
     private val settings: SettingsRepository,
     private val appearanceRepository: AppearanceRepository,
     private val clickCounter: ClickCounter,
+    private val lootHistory: LootHistoryRepository,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState>
         field = MutableStateFlow(HomeUiState())
+
+    val tapEvents = clickCounter.tapEvents
 
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
@@ -141,6 +146,17 @@ class HomeViewModel(
             runCatching { repository.openChest(place, current.clicks) }
                 .onSuccess { result ->
                     lastOpenAt = System.currentTimeMillis()
+                    viewModelScope.launch {
+                        lootHistory.add(
+                            LootRecord(
+                                assetId = result.assetId,
+                                assetName = result.assetName,
+                                assetType = result.assetType,
+                                rarity = result.rarity,
+                                createdAt = lastOpenAt,
+                            )
+                        )
+                    }
                     val me = state.value.me
                     val fallback = lastOpenAt + 30 * 60 * 1000
                     val updated = me?.copy(
@@ -228,13 +244,19 @@ class HomeViewModel(
     }
 
     fun refresh() {
+        if (state.value.busy) return
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
+            var failed = false
             runCatching { repository.refreshMe() }
-                .onFailure { postMessage(it) }
+                .onFailure {
+                    failed = true
+                    postMessage(it)
+                }
             runCatching { repository.refreshBag() }
             pendingSync?.let { pushAppearance(it) }
             state.update { it.copy(busy = false) }
+            if (!failed) postMessage(R.string.home_refreshed)
         }
     }
 

@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.core.data
 
 import android.content.Context
+import android.util.Log
 import com.rainccup.wuwatappo.core.model.ArtLayer
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
@@ -52,7 +53,8 @@ class AssetCatalogRepository(
             context.assets.open("appearance_asset.json").bufferedReader().use { reader ->
                 parse(reader.readText(), merge = false)
             }
-        }
+            Log.i(TAG, "bundled catalog loaded: ${charactersById.size} characters")
+        }.onFailure { Log.e(TAG, "bundled catalog load failed", it) }
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
@@ -68,6 +70,7 @@ class AssetCatalogRepository(
             parse(text, merge = true)
             runCatching { cacheFile.writeText(text) }
             cache.setAssetsTs(assetsJsonTs)
+            Log.i(TAG, "remote catalog merged: ${charactersById.size} characters")
         }
     }
 
@@ -210,6 +213,7 @@ class AssetCatalogRepository(
         url?.substringAfterLast('/')?.substringBefore('?')?.lowercase()?.takeIf { it.isNotBlank() }
 
     private companion object {
+        const val TAG = "AssetCatalog"
         const val ASSETS_BASE = "https://mc-wuwatappo.kurogames-global.com/"
         val ROLE_REGEX = Regex("role_(\\d{4})_")
     }

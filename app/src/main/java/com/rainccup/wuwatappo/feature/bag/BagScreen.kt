@@ -17,20 +17,24 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
@@ -56,8 +61,12 @@ import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import org.koin.compose.koinInject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
 @Composable
@@ -69,6 +78,7 @@ fun BagScreen(
     val resolver = koinInject<AssetResolver>()
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selected by remember { mutableStateOf<BagItem?>(null) }
+    var showLoot by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.loadBag() }
@@ -128,6 +138,15 @@ fun BagScreen(
                         fontSize = 11.sp,
                     )
                 }
+                Text(
+                    stringResource(R.string.bag_loot_history),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showLoot = true }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
                 Text(
                     stringResource(R.string.common_refresh),
                     color = MaterialTheme.colorScheme.primary,
@@ -196,6 +215,15 @@ fun BagScreen(
         )
     }
 
+    if (showLoot) {
+        LootHistoryDialog(
+            records = state.loot,
+            resolver = resolver,
+            onClear = viewModel::clearLoot,
+            onDismiss = { showLoot = false },
+        )
+    }
+
     selected?.let { item ->
         BagDetailDialog(
             item = item,
@@ -219,6 +247,122 @@ fun BagScreen(
                 }
             },
             onDismiss = { selected = null },
+        )
+    }
+}
+
+@Composable
+private fun LootHistoryDialog(
+    records: List<LootRecord>,
+    resolver: AssetResolver,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val formatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(16.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.loot_history_title),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (records.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.loot_history_clear),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onClear)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (records.isEmpty()) {
+                EmptyHint(stringResource(R.string.loot_history_empty))
+            } else {
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    itemsIndexed(
+                        records,
+                        key = { index, record -> "$index-${record.assetId}-${record.createdAt}" },
+                    ) { _, record ->
+                        LootRow(record, resolver, formatter)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = stringResource(R.string.common_close),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LootRow(
+    record: LootRecord,
+    resolver: AssetResolver,
+    formatter: SimpleDateFormat,
+) {
+    val type = when {
+        record.assetType.startsWith("character") -> stringResource(R.string.loot_type_character)
+        record.assetType.startsWith("accessory") -> stringResource(R.string.loot_type_accessory)
+        record.assetType.startsWith("emote") -> stringResource(R.string.loot_type_emote)
+        else -> stringResource(R.string.loot_type_other)
+    }
+    val accent = rarityColor(record.rarity)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            RemoteImage(
+                url = resolver.rewardImageUrl(record.assetId, record.assetName),
+                fallbackUrl = resolver.fallbackForName(record.assetName),
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(10.dp),
+                fallbackText = resolver.rewardName(record.assetType, record.assetName),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                resolver.rewardName(record.assetType, record.assetName) ?: record.assetName,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "$type · ${stringResource(rarityLabelRes(record.rarity))}",
+                color = accent,
+                fontSize = 10.sp,
+            )
+        }
+        Text(
+            formatter.format(Date(record.createdAt)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
         )
     }
 }

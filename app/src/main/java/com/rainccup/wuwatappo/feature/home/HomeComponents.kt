@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,6 +102,12 @@ private const val BLINK_INTERVAL_MILLIS = 5_000L
 private const val BLINK_DURATION_MILLIS = 120L
 private const val ACCESSORY_DROP_FRACTION = 0.04f
 
+/**
+ * 用桌面端的分层素材绘制角色。
+ *
+ * 待机 = body1+head1；点击 = body3+head1；眨眼仅替换 head2。
+ * 头部必须画在身体之前，手/身体才能压住头发边缘。
+ */
 @Composable
 internal fun CharacterStage(
     modifier: Modifier = Modifier,
@@ -316,7 +323,7 @@ internal fun RefreshIcon(modifier: Modifier = Modifier, tint: Color) {
 }
 
 @Composable
-internal fun CountBanner(clicks: String, onRefresh: () -> Unit) {
+internal fun CountBanner(clicks: String, refreshing: Boolean, onRefresh: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -338,10 +345,18 @@ internal fun CountBanner(clicks: String, onRefresh: () -> Unit) {
             Modifier
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onRefresh() }
+                .clickable(enabled = !refreshing) { onRefresh() }
                 .padding(7.dp),
         ) {
-            RefreshIcon(Modifier.size(15.dp), MaterialTheme.colorScheme.primary)
+            if (refreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                RefreshIcon(Modifier.size(15.dp), MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }

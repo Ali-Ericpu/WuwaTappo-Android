@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.ImageExportRepository
+import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.core.ui.UiMessage
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 data class CollectionUiState(
     val bag: List<BagItem> = emptyList(),
     val atlas: List<AtlasItem> = emptyList(),
+    val loot: List<LootRecord> = emptyList(),
     val presets: List<Preset> = emptyList(),
     val bagLoading: Boolean = false,
     val atlasLoading: Boolean = false,
@@ -32,6 +35,7 @@ data class CollectionUiState(
 class CollectionViewModel(
     private val repository: TappoRepository,
     private val exporter: ImageExportRepository,
+    private val lootHistory: LootHistoryRepository,
 ) : ViewModel() {
 
     val state: StateFlow<CollectionUiState>
@@ -46,6 +50,9 @@ class CollectionViewModel(
         }
         viewModelScope.launch {
             repository.presets.collect { presets -> state.update { it.copy(presets = presets) } }
+        }
+        viewModelScope.launch {
+            lootHistory.records.collect { loot -> state.update { it.copy(loot = loot) } }
         }
     }
 
@@ -112,6 +119,10 @@ class CollectionViewModel(
             state.update { it.copy(savingImage = false) }
             postMessage(if (saved) R.string.bag_saved_image else R.string.bag_save_failed)
         }
+    }
+
+    fun clearLoot() {
+        viewModelScope.launch { lootHistory.clear() }
     }
 
     fun clearMessage() {

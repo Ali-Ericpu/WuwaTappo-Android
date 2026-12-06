@@ -2,7 +2,7 @@
 
 《鸣潮》桌宠 **Wuwa Tappo** 的 Android 原生重写版本：登录、点击/宝箱、背包、图鉴、合成、房间联机、换装全部可用。
 
-- 版本：**1.0.6**（versionCode 1）
+- 版本：**1.0.6**（versionCode 1000）
 - 目标版本：compileSdk 37.1 / minSdk 26 / targetSdk 37
 
 ## 功能
@@ -17,6 +17,8 @@
 | 合成 | 10 个同品类同稀有度合成高一级，每个物品至少保留 1 个，支持一键添加/撤销 |
 | 房间 | 创建/随机加入/房间号加入、成员列表、点击广播、残留房间自动退出重试 |
 | 设置 | 深色模式、自动开箱、刷新数据、造型预设、清缓存、退出房间/登录 |
+| 悬浮窗 | 角色/宝箱/点击计数悬浮在其他应用上，可拖出屏幕、调尺寸/透明度/触摸穿透、重置位置 |
+| 掉落记录 | 开箱获得角色/配饰/表情时记录名称、分类、稀有度，可在背包右上角查看 |
 
 亮色为默认主题，深色模式在「设置 → 深色模式」切换。
 
@@ -25,8 +27,10 @@
 - **UI**：Jetpack Compose + Material 3（`compose-bom 2026.12.00`），单 Activity
 - **导航**：`androidx.navigation3`（1.3.0-alpha02）`NavDisplay` + `@Serializable` 类型安全路由
 - **网络**：Retrofit 3 + `converter-kotlinx-serialization`；Socket.IO 帧通过 OkHttp WebSocket 手写解析
+- **依赖注入**：Koin 4（`koin-android` / `koin-androidx-compose`）
+- **持久化**：Preferences DataStore（会话、设置、悬浮窗参数、掉落记录）
+- **图片**：Coil 3（OkHttp fetcher，内存/磁盘缓存）
 - **序列化**：kotlinx.serialization（请求/响应 DTO）
-- **图片**：OkHttp + LruCache + 磁盘缓存，失败重试与 atlas 目录回退
 - **架构**：model / network / data / designsystem / feature / navigation，仓库暴露 `StateFlow`，ViewModel 产出 UiState，Compose 单向消费
 
 ## 目录结构
@@ -36,8 +40,10 @@ app/src/main/java/com/rainccup/wuwatappo/
 ├── MainActivity.kt          # edge-to-edge、主题、入口
 ├── AppViewModel.kt          # 会话引导、Socket 启动、主题开关
 ├── WuwaApp.kt               # Application + 容器初始化
-├── di/AppContainer.kt       # 手动依赖注入
+├── di/AppModule.kt          # Koin 依赖注入
 ├── navigation/              # Route（NavKey）、NavDisplay、底部导航
+├── accessibility/           # 可选的全局点击监听服务
+├── overlay/                 # 悬浮窗 Service/ViewModel/Compose UI
 ├── core/
 │   ├── model/               # 领域模型、ApiException、合成规则
 │   ├── network/             # Retrofit 接口、DTO、OkHttp、Socket.IO
@@ -57,7 +63,7 @@ app/src/main/java/com/rainccup/wuwatappo/
 
 ## 构建
 
-环境：JDK 21+、Android SDK Platform 37.1。
+环境：JDK 25（Gradle 运行）与 Android SDK Platform 37.1。
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -69,6 +75,49 @@ app/src/main/java/com/rainccup/wuwatappo/
 ```bash
 adb install -r -d WuwaTappo-Android-1.0.6-debug.apk
 ```
+
+## 悬浮窗与权限
+
+- 首次开启悬浮窗需要在系统设置中授予「显示在其他应用上层」权限
+- 设置页可调整悬浮窗宽高、透明度、触摸穿透，并可一键重置位置
+- 悬浮窗允许拖出屏幕；触摸穿透开启后请从通知栏的「重置位置」或「关闭悬浮窗」恢复操作
+- 应用图标已替换为秧秧主题的圆形图标
+- 设置页「GitHub 仓库」可跳转当前项目主页
+- 应用界面在前台时，悬浮窗会自动变为不可触摸，避免遮挡首页刷新、底栏等控件；回到桌面/其他应用后恢复交互
+- 在设置页或通知栏点「移动悬浮窗」，会进入 15 秒编辑模式，此时可在应用内拖动悬浮窗；超时后自动恢复穿透
+- 「监听屏幕点击」是可选项，需要在系统无障碍设置中启用 Wuwa Tappo。Android 没有公开的全局原始触摸接口，此功能只能统计其他应用里可点击控件产生的 `TYPE_VIEW_CLICKED` 事件，不能统计游戏内的原始触摸
+- 悬浮窗与首页共用同一个点击计数，并通过同一条 Socket 上报
+
+## 外部点击增强方案
+
+无障碍服务只能统计 `TYPE_VIEW_CLICKED`，无法覆盖游戏内原始触摸。如果需要更完整的全局点击统计，可以考虑：
+
+- **Root / KernelSU**：用 `getevent` 或常驻守护进程读取 `/dev/input/event*`，统计 `EV_KEY/BTN_TOUCH` 或 `ABS_MT_TRACKING_ID` 的按下事件；这是最接近“真实屏幕点击”的方案
+- **LSPosed**：Java hook 无法可靠拦截 native InputDispatcher；hook 每个应用或 system_server 的输入链路版本兼容性差，不建议作为通用方案
+- **Shizuku**：可通过特权 shell 执行 `getevent`，本质仍是 root/ADB 输入监听，需要单独权限与进程管理
+
+当前 APK 已内置可选的 **Root 输入监听（实验性）**：设置 → 辅助功能开启后会请求 root，执行 `su -c getevent -lt` 读取原始触摸；运行期间自动暂停无障碍/手动计数，避免重复。没有 root 授权或启动失败时回退到普通计数。
+
+Root 监听计数也会触发首页/悬浮窗的点击动画；手动和无障碍点击在 Root 模式运行时自动暂停。Root 路径会依次尝试 Magisk 31 的 `/debug_ramdisk/su`、`/product/bin/su`、`/system/bin/su` 和 PATH 中的 `su`；如果之前出现 `Cannot run program "su": EACCES`，请更新到包含绝对路径回退的版本。首次请求应在 Magisk 中授予 Wuwa Tappo root 权限。
+
+真正的 KernelSU 模块方案（常驻 daemon + socket/ContentProvider）仍更适合长期后台使用，但需要额外的模块工程。
+
+## 掉落记录
+
+开箱成功后，应用和悬浮窗都会写入一条掉落记录（物品名、分类、稀有度、时间），悬浮窗会短暂展示获得的物品图片。记录保存在 DataStore 中，最多保留 100 条，可从背包右上角「掉落记录」查看或清空。
+
+## 自动打包
+
+仓库包含 `.github/workflows/android.yml`：
+
+- 推送 `v*` tag 或手动触发
+- 使用 JDK 25 + Android SDK 37.1 构建 **signed release APK**
+- 签名从 GitHub Secrets 读取，不提交 keystore：
+  - `KEYSTORE_BASE64`：keystore 的 Base64
+  - `KEYSTORE_PASSWORD`
+  - `KEY_ALIAS`
+  - `KEY_PASSWORD`
+- tag 构建完成后会自动创建/更新对应 GitHub Release 并上传 APK 与 mapping
 
 ## 开发调试
 
@@ -109,6 +158,10 @@ adb shell am start -n com.rainccup.wuwatappo/.MainActivity --es dsh_tab BAG
 
 ## 说明
 
-- 桌面端的悬浮窗、窗口穿透暂未实现
-- 部分新皮肤（如 `1006` 系列）官方素材库没有立绘，会用同角色其他皮肤作参考图并标「参考」，完全无图的条目显示带名字的占位卡
-- 本应用为个人移植，登录信息仅保存在本机
+- 本应用为《鸣潮》桌宠 Wuwa Tappo 的非官方 Android 移植版本，仅用于个人学习与交流，与库洛游戏（Kuro Games）无任何隶属或合作关系。
+- 应用内角色、配饰、表情等素材版权归库洛游戏所有，本应用不主张任何所有权，也不得用于商业用途。
+- 登录手机号与登录凭证仅保存在本机，不会上传至第三方服务器；请妥善保管设备。
+- 使用第三方客户端可能存在账号风险，包括但不限于违反游戏用户协议导致的封禁或限制。是否使用由你自行决定并承担相应后果。
+- 本应用按“现状”提供，不保证功能持续可用；因接口变更、网络中断、设备问题造成的损失，开发者不承担责任。
+- 如果你不同意以上内容，请立即退出并卸载本应用。
+- 桌面端悬浮窗的核心能力已移植；Android 端没有键盘/鼠标全局钩子，屏幕点击统计依赖无障碍服务，且游戏内原始触摸通常无法计数。

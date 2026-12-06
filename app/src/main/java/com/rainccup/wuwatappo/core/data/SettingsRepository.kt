@@ -24,6 +24,27 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val showClickCount: Flow<Boolean> = dataStore.data.map { it[PrefKeys.showClickCount] ?: true }
 
+    /** 悬浮窗位置；null 表示使用默认右上角位置。 */
+    val overlayPosition: Flow<Pair<Int, Int>?> = dataStore.data.map { preferences ->
+        val x = preferences[PrefKeys.overlayX]
+        val y = preferences[PrefKeys.overlayY]
+        if (x == null || y == null) null else x to y
+    }
+
+    val overlaySize: Flow<Pair<Int, Int>> = dataStore.data.map { preferences ->
+        (preferences[PrefKeys.overlayWidthDp] ?: DEFAULT_OVERLAY_WIDTH_DP) to
+            (preferences[PrefKeys.overlayHeightDp] ?: DEFAULT_OVERLAY_HEIGHT_DP)
+    }
+
+    val overlayOpacity: Flow<Float> = dataStore.data.map { it[PrefKeys.overlayOpacity] ?: 1f }
+
+    val overlayTouchThrough: Flow<Boolean> = dataStore.data.map { it[PrefKeys.overlayTouchThrough] ?: false }
+
+    val screenClickListen: Flow<Boolean> = dataStore.data.map { it[PrefKeys.screenClickListen] ?: false }
+
+    /** 可选实验功能：用 root getevent 读取原始触摸，替代无障碍/手动点击。 */
+    val rootInput: Flow<Boolean> = dataStore.data.map { it[PrefKeys.rootInput] ?: false }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -56,8 +77,51 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PrefKeys.showClickCount] = enabled }
     }
 
+    suspend fun setOverlayPosition(x: Int, y: Int) {
+        dataStore.edit {
+            it[PrefKeys.overlayX] = x
+            it[PrefKeys.overlayY] = y
+        }
+    }
+
+    suspend fun resetOverlayPosition() {
+        dataStore.edit {
+            it.remove(PrefKeys.overlayX)
+            it.remove(PrefKeys.overlayY)
+        }
+    }
+
+    suspend fun setOverlaySize(widthDp: Int, heightDp: Int) {
+        dataStore.edit {
+            it[PrefKeys.overlayWidthDp] = widthDp
+            it[PrefKeys.overlayHeightDp] = heightDp
+        }
+    }
+
+    suspend fun setOverlayOpacity(opacity: Float) {
+        dataStore.edit { it[PrefKeys.overlayOpacity] = opacity.coerceIn(0.2f, 1f) }
+    }
+
+    suspend fun setOverlayTouchThrough(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.overlayTouchThrough] = enabled }
+    }
+
+    suspend fun setScreenClickListen(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.screenClickListen] = enabled }
+    }
+
+    suspend fun setRootInput(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.rootInput] = enabled }
+    }
+
     companion object {
         const val SCOPE_BAG = "bag"
         const val SCOPE_PRESETS = "presets"
+        const val DEFAULT_OVERLAY_WIDTH_DP = 240
+        const val DEFAULT_OVERLAY_HEIGHT_DP = 280
+        const val MIN_OVERLAY_WIDTH_DP = 160
+        const val MAX_OVERLAY_WIDTH_DP = 360
+        const val MIN_OVERLAY_HEIGHT_DP = 200
+        const val MAX_OVERLAY_HEIGHT_DP = 460
     }
 }

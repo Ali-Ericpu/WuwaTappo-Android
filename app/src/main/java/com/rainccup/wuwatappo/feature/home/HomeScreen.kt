@@ -29,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,6 +69,14 @@ fun HomeScreen(viewModel: HomeViewModel) {
     var nextParticleId by remember { mutableLongStateOf(0L) }
     var tapPulse by remember { mutableIntStateOf(0) }
     var wardrobeVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.tapEvents.collect {
+            nextParticleId += 1
+            particles = particles + nextParticleId
+            tapPulse += 1
+        }
+    }
 
     val characterId = state.appearance?.characterId ?: me?.characterId
     val characterName = state.appearance?.characterName ?: me?.characterName
@@ -215,6 +224,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
 
             CountBanner(
                 clicks = formatNumber(state.availableClicks),
+                refreshing = state.busy,
                 onRefresh = viewModel::refresh,
             )
 
@@ -226,12 +236,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             ) {
                 TapButton(
                     modifier = Modifier.offset(y = (-6).dp),
-                    onTap = {
-                        nextParticleId += 1
-                        particles = particles + nextParticleId
-                        tapPulse += 1
-                        viewModel.tap()
-                    },
+                    onTap = viewModel::tap,
                 )
                 particles.forEach { id ->
                     key(id) {

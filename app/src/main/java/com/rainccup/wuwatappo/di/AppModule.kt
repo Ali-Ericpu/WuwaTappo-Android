@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.rainccup.wuwatappo.AppViewModel
+import com.rainccup.wuwatappo.core.data.AppForegroundState
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
@@ -14,8 +15,10 @@ import com.rainccup.wuwatappo.core.data.CacheRepository
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.DeviceIdentity
 import com.rainccup.wuwatappo.core.data.ImageExportRepository
+import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionHolder
+import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -35,6 +38,7 @@ val appModule = module {
     single<DataStore<Preferences>> { androidContext().wuwaDataStore }
     single { DeviceIdentity(androidContext()) }
     single { SessionHolder() }
+    single { AppForegroundState() }
 
     single { NetworkModule(get(), get()) }
     single { get<NetworkModule>().json }
@@ -63,8 +67,10 @@ val appModule = module {
     single { NameRepository(androidContext(), get(), get(), get()) }
     single { AssetResolver(get(), get()) }
     single { ImageExportRepository(androidContext(), get()) }
+    single { LootHistoryRepository(get(), get()) }
     single { ClickSocket(get(), get(), get()) }
     single { ClickCounter(get()) }
+    single { RootInputListener(get(), get()) }
     single {
         ImageLoader.Builder(androidContext())
             .components {
@@ -85,10 +91,11 @@ val appModule = module {
             settings = get(),
             appearanceRepository = get(),
             clickCounter = get(),
+            lootHistory = get(),
             socket = get(),
         )
     }
-    viewModel { CollectionViewModel(get(), get()) }
+    viewModel { CollectionViewModel(get(), get(), get()) }
     viewModel { RoomViewModel(get(), get()) }
     viewModel {
         SettingsViewModel(
@@ -99,6 +106,7 @@ val appModule = module {
             imageLoader = get(),
             context = androidContext(),
             randomizer = get(),
+            rootInput = get(),
         )
     }
     viewModel {

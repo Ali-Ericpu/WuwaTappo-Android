@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -33,6 +35,15 @@ object PrefKeys {
     val randomScope = stringPreferencesKey("random_scope")
     val alwaysShowChest = booleanPreferencesKey("always_show_chest")
     val showClickCount = booleanPreferencesKey("show_click_count")
+    val overlayX = intPreferencesKey("overlay_x")
+    val overlayY = intPreferencesKey("overlay_y")
+    val overlayWidthDp = intPreferencesKey("overlay_width_dp")
+    val overlayHeightDp = intPreferencesKey("overlay_height_dp")
+    val overlayOpacity = floatPreferencesKey("overlay_opacity")
+    val overlayTouchThrough = booleanPreferencesKey("overlay_touch_through")
+    val screenClickListen = booleanPreferencesKey("screen_click_listen")
+    val rootInput = booleanPreferencesKey("root_input")
+    val lootHistory = stringPreferencesKey("loot_history")
 
     val assetsTs = longPreferencesKey("assets_ts")
     val dictTs = longPreferencesKey("dict_ts")

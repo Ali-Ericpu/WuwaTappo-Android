@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
@@ -105,7 +107,11 @@ fun GoldButton(
                 strokeWidth = 2.dp,
             )
         } else {
-            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -208,28 +214,40 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun KeyValueRow(key: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+fun KeyValueRow(
+    key: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueFontSize: TextUnit = 13.sp,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
     Row(
-        Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(key, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        Text(value, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = valueColor, fontSize = valueFontSize, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 fun EmptyHint(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+    Box(modifier
+        .fillMaxWidth()
+        .padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     }
 }
 
 @Composable
-fun ChestArt(modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.primary, dim: Boolean = false) {
+fun ChestArt(
+    modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    dim: Boolean = false
+) {
     Canvas(modifier) {
         val width = size.width
         val height = size.height
@@ -263,7 +281,12 @@ fun ChestArt(modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorS
             val lidTop = height * 0.27f
             moveTo(left, bodyTop)
             lineTo(left, lidTop + height * 0.05f)
-            quadraticTo(left + bodyWidth * 0.5f, lidTop - height * 0.05f, left + bodyWidth, lidTop + height * 0.05f)
+            quadraticTo(
+                left + bodyWidth * 0.5f,
+                lidTop - height * 0.05f,
+                left + bodyWidth,
+                lidTop + height * 0.05f
+            )
             lineTo(left + bodyWidth, bodyTop)
             close()
         }
@@ -306,7 +329,9 @@ fun ValueTag(text: String, color: Color = MaterialTheme.colorScheme.primary) {
 @Composable
 fun FallbackArt(text: String?, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().padding(6.dp),
+        modifier
+            .fillMaxSize()
+            .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -325,7 +350,9 @@ fun FallbackArt(text: String?, modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingBar() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier
+        .fillMaxWidth()
+        .padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
     }
 }
@@ -333,7 +360,12 @@ fun LoadingBar() {
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null) {
     Column {
-        Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold
+        )
         if (subtitle != null) {
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }

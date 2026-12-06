@@ -1,5 +1,7 @@
 package com.rainccup.wuwatappo.core.model
 
+import kotlinx.serialization.Serializable
+
 class ApiException(val code: Int, override val message: String) : Exception(message)
 
 data class Player(
@@ -122,4 +124,17 @@ data class Appearance(
     val accessoryId: Long,
     val accessoryName: String,
     val emoteIds: List<Long>,
+)
+
+
+/**
+ * 一次宝箱掉落记录，持久化用于「掉落记录」页面展示。
+ */
+@Serializable
+data class LootRecord(
+    val assetId: Long,
+    val assetName: String,
+    val assetType: String,
+    val rarity: String,
+    val createdAt: Long,
 )

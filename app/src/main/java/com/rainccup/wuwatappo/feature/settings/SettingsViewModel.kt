@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
+import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.core.net.toUri
 
 data class SettingsUiState(
     val me: Me? = null,
@@ -34,6 +36,13 @@ data class SettingsUiState(
     val autoClaim: Boolean = false,
     val darkTheme: Boolean = false,
     val overlayEnabled: Boolean = false,
+    val overlayWidthDp: Int = 240,
+    val overlayHeightDp: Int = 280,
+    val overlayOpacity: Float = 1f,
+    val overlayTouchThrough: Boolean = false,
+    val screenClickListen: Boolean = false,
+    val rootInputEnabled: Boolean = false,
+    val rootInputStatus: RootInputListener.Status = RootInputListener.Status.Idle,
     val randomCharacter: Boolean = false,
     val randomAccessory: Boolean = false,
     val randomScope: String = "bag",
@@ -51,6 +60,7 @@ class SettingsViewModel(
     private val imageLoader: ImageLoader,
     private val context: Context,
     private val randomizer: AppearanceRandomizer,
+    private val rootInput: RootInputListener,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState>
@@ -79,6 +89,32 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             settings.overlayEnabled.collect { enabled -> state.update { it.copy(overlayEnabled = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.overlaySize.collect { (width, height) ->
+                state.update { it.copy(overlayWidthDp = width, overlayHeightDp = height) }
+            }
+        }
+        viewModelScope.launch {
+            settings.overlayOpacity.collect { opacity -> state.update { it.copy(overlayOpacity = opacity) } }
+        }
+        viewModelScope.launch {
+            settings.overlayTouchThrough.collect { enabled ->
+                state.update { it.copy(overlayTouchThrough = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.screenClickListen.collect { enabled ->
+                state.update { it.copy(screenClickListen = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.rootInput.collect { enabled ->
+                state.update { it.copy(rootInputEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            rootInput.status.collect { status -> state.update { it.copy(rootInputStatus = status) } }
         }
         viewModelScope.launch {
             settings.randomCharacter.collect { enabled ->
@@ -173,6 +209,58 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setShowClickCount(enabled) }
     }
 
+    fun setOverlayWidth(widthDp: Int) {
+        viewModelScope.launch {
+            settings.setOverlaySize(
+                widthDp.coerceIn(SettingsRepository.MIN_OVERLAY_WIDTH_DP, SettingsRepository.MAX_OVERLAY_WIDTH_DP),
+                state.value.overlayHeightDp,
+            )
+        }
+    }
+
+    fun setOverlayHeight(heightDp: Int) {
+        viewModelScope.launch {
+            settings.setOverlaySize(
+                state.value.overlayWidthDp,
+                heightDp.coerceIn(SettingsRepository.MIN_OVERLAY_HEIGHT_DP, SettingsRepository.MAX_OVERLAY_HEIGHT_DP),
+            )
+        }
+    }
+
+    fun setOverlayOpacity(opacity: Float) {
+        viewModelScope.launch { settings.setOverlayOpacity(opacity) }
+    }
+
+    fun setOverlayTouchThrough(enabled: Boolean) {
+        viewModelScope.launch { settings.setOverlayTouchThrough(enabled) }
+    }
+
+    fun resetOverlayPosition() {
+        viewModelScope.launch { settings.resetOverlayPosition() }
+    }
+
+    /**
+     * 应用前台时悬浮窗默认触摸穿透；进入 15 秒编辑模式后可在应用内拖动。
+     */
+    fun enterOverlayEditMode() {
+        if (!Settings.canDrawOverlays(context)) return
+        ContextCompat.startForegroundService(
+            context,
+            Intent(context, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT),
+        )
+    }
+
+    fun setScreenClickListen(enabled: Boolean) {
+        viewModelScope.launch { settings.setScreenClickListen(enabled) }
+    }
+
+    fun setRootInput(enabled: Boolean) {
+        viewModelScope.launch {
+            if (enabled) settings.setScreenClickListen(false)
+            settings.setRootInput(enabled)
+        }
+    }
+
     fun startOverlay() {
         if (!Settings.canDrawOverlays(context)) return
         ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
@@ -192,6 +280,12 @@ class SettingsViewModel(
             }
             postMessage(R.string.settings_cache_cleared)
         }
+    }
+
+    fun openGithub() {
+        val intent = Intent(Intent.ACTION_VIEW, GITHUB_URL.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
     }
 
     fun leaveRoom() {
@@ -221,3 +315,5 @@ class SettingsViewModel(
         state.update { it.copy(message = error.toUiMessage()) }
     }
 }
+
+private const val GITHUB_URL = "https://github.com/Ali-Ericpu/WuwaTappo-Android"

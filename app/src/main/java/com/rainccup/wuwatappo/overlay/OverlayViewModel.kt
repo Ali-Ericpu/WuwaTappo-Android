@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
 import com.rainccup.wuwatappo.core.data.ClickCounter
+import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.Appearance
+import com.rainccup.wuwatappo.core.model.ChestResult
+import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.Job
@@ -37,6 +40,8 @@ data class OverlayUiState(
     val alwaysShowChest: Boolean = false,
     val showClickCount: Boolean = true,
     val darkTheme: Boolean = false,
+    val reward: ChestResult? = null,
+    val opacity: Float = 1f,
     val now: Long = System.currentTimeMillis(),
 ) {
     val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
@@ -50,11 +55,14 @@ class OverlayViewModel(
     private val catalog: AssetCatalogRepository,
     private val names: NameRepository,
     private val clickCounter: ClickCounter,
+    private val lootHistory: LootHistoryRepository,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
     val state: StateFlow<OverlayUiState>
         field = MutableStateFlow(OverlayUiState())
+
+    val tapEvents = clickCounter.tapEvents
 
     val closeEvents: SharedFlow<Unit>
         field = MutableSharedFlow(extraBufferCapacity = 1)
@@ -64,6 +72,7 @@ class OverlayViewModel(
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
     private var openInFlight = false
+    private var rewardJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -111,6 +120,9 @@ class OverlayViewModel(
             settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
         }
         viewModelScope.launch {
+            settings.overlayOpacity.collect { opacity -> state.update { it.copy(opacity = opacity) } }
+        }
+        viewModelScope.launch {
             socket.status.collect { status ->
                 state.update { it.copy(online = status == ClickSocket.Status.Online) }
             }
@@ -146,6 +158,18 @@ class OverlayViewModel(
                 .onSuccess { result ->
                     openInFlight = false
                     lastOpenAt = System.currentTimeMillis()
+                    showReward(result)
+                    viewModelScope.launch {
+                        lootHistory.add(
+                            LootRecord(
+                                assetId = result.assetId,
+                                assetName = result.assetName,
+                                assetType = result.assetType,
+                                rarity = result.rarity,
+                                createdAt = lastOpenAt,
+                            )
+                        )
+                    }
                     val me = state.value.me
                     val fallback = lastOpenAt + 30 * 60 * 1000
                     val updated = me?.copy(
@@ -213,6 +237,18 @@ class OverlayViewModel(
         }
     }
 
+    /**
+     * 随机展示开箱结果，2.5 秒后自动收起，不阻塞悬浮窗其他交互。
+     */
+    private fun showReward(result: ChestResult) {
+        state.update { it.copy(reward = result) }
+        rewardJob?.cancel()
+        rewardJob = viewModelScope.launch {
+            delay(REWARD_DURATION_MILLIS)
+            state.update { it.copy(reward = null) }
+        }
+    }
+
     private fun nextChest(me: Me?, now: Long, available: Long): String? {
         if (me == null || available < CHEST_COST) return null
         return when {
@@ -226,5 +262,6 @@ class OverlayViewModel(
         const val CHEST_COST = 1_000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
+        const val REWARD_DURATION_MILLIS = 2_500L
     }
 }

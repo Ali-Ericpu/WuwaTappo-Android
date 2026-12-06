@@ -1,9 +1,14 @@
 package com.rainccup.wuwatappo.feature.settings
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,9 +29,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,12 +47,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.RootInputListener
+import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
@@ -68,6 +81,17 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     var showPresets by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var accessibilityActive by remember { mutableStateOf(isClickAccessibilityEnabled(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                accessibilityActive = isClickAccessibilityEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val accessoryRandomEnabled = !(state.randomCharacter && state.randomScope == "presets")
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -75,7 +99,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         if (Settings.canDrawOverlays(context)) {
             viewModel.startOverlay()
         } else {
-            Toast.makeText(context, R.string.settings_overlay_permission_denied, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.settings_overlay_permission_denied, Toast.LENGTH_SHORT)
+                .show()
         }
     }
 
@@ -99,11 +124,18 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             Spacer(Modifier.height(8.dp))
             SurfaceCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                    KeyValueRow(stringResource(R.string.settings_account_name), state.me?.nickname.orEmpty())
-                    KeyValueRow(stringResource(R.string.settings_phone), maskedPhone(session?.account?.phone))
+                    KeyValueRow(
+                        stringResource(R.string.settings_account_name),
+                        state.me?.nickname.orEmpty()
+                    )
+                    KeyValueRow(
+                        stringResource(R.string.settings_phone),
+                        maskedPhone(session?.account?.phone)
+                    )
                     KeyValueRow(
                         stringResource(R.string.settings_server),
-                        session?.player?.serverId.orEmpty().ifBlank { state.me?.serverId.orEmpty() },
+                        session?.player?.serverId.orEmpty()
+                            .ifBlank { state.me?.serverId.orEmpty() },
                     )
                 }
             }
@@ -120,7 +152,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     KeyValueRow(
                         stringResource(R.string.settings_sync_status),
                         stringResource(if (state.online) R.string.settings_connected else R.string.settings_disconnected),
-                        if (state.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        valueColor = if (state.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     KeyValueRow(
                         stringResource(R.string.settings_server_time),
@@ -151,6 +183,41 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             }
                         },
                     )
+                    Spacer(Modifier.height(4.dp))
+                    SliderRow(
+                        label = stringResource(R.string.settings_overlay_width),
+                        valueText = "${state.overlayWidthDp}dp",
+                        value = state.overlayWidthDp.toFloat(),
+                        range = SettingsRepository.MIN_OVERLAY_WIDTH_DP.toFloat()..SettingsRepository.MAX_OVERLAY_WIDTH_DP.toFloat(),
+                    ) { viewModel.setOverlayWidth((it / 10f).roundToInt() * 10) }
+                    SliderRow(
+                        label = stringResource(R.string.settings_overlay_height),
+                        valueText = "${state.overlayHeightDp}dp",
+                        value = state.overlayHeightDp.toFloat(),
+                        range = SettingsRepository.MIN_OVERLAY_HEIGHT_DP.toFloat()..SettingsRepository.MAX_OVERLAY_HEIGHT_DP.toFloat(),
+                    ) { viewModel.setOverlayHeight((it / 10f).roundToInt() * 10) }
+                    SliderRow(
+                        label = stringResource(R.string.settings_overlay_opacity),
+                        valueText = "${(state.overlayOpacity * 100).roundToInt()}%",
+                        value = state.overlayOpacity,
+                        range = 0.2f..1f,
+                    ) { viewModel.setOverlayOpacity(it) }
+                    ToggleRow(
+                        label = stringResource(R.string.settings_overlay_touch_through),
+                        subtitle = stringResource(R.string.settings_overlay_touch_through_desc),
+                        checked = state.overlayTouchThrough,
+                        onChange = viewModel::setOverlayTouchThrough,
+                    )
+                    if (state.overlayEnabled) {
+                        ActionRow(
+                            stringResource(R.string.settings_overlay_move),
+                            viewModel::enterOverlayEditMode
+                        )
+                    }
+                    ActionRow(
+                        stringResource(R.string.settings_overlay_reset),
+                        viewModel::resetOverlayPosition
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.settings_random_title),
@@ -175,7 +242,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         onChange = viewModel::setRandomAccessory,
                     )
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -205,6 +274,45 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         subtitle = stringResource(R.string.settings_always_show_chest_desc),
                         checked = state.alwaysShowChest,
                         onChange = viewModel::setAlwaysShowChest,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(R.string.settings_screen_click_section))
+            Spacer(Modifier.height(8.dp))
+            SurfaceCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    ToggleRow(
+                        label = stringResource(R.string.settings_root_input),
+                        subtitle = when (state.rootInputStatus) {
+                            RootInputListener.Status.Starting -> stringResource(R.string.settings_root_starting)
+                            RootInputListener.Status.Running -> stringResource(R.string.settings_root_running)
+                            RootInputListener.Status.Error -> stringResource(R.string.settings_root_error)
+                            RootInputListener.Status.Idle -> stringResource(R.string.settings_root_input_desc)
+                        },
+                        checked = state.rootInputEnabled,
+                        onChange = viewModel::setRootInput,
+                    )
+                    ToggleRow(
+                        label = stringResource(R.string.settings_screen_click),
+                        subtitle = if (accessibilityActive) {
+                            stringResource(R.string.settings_screen_click_desc)
+                        } else {
+                            stringResource(R.string.settings_screen_click_permission)
+                        },
+                        checked = state.screenClickListen && accessibilityActive,
+                        onChange = { enabled ->
+                            viewModel.setScreenClickListen(enabled)
+                            if (enabled) {
+                                Toast.makeText(
+                                    context,
+                                    R.string.settings_screen_click_permission,
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        },
                     )
                 }
             }
@@ -254,6 +362,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         stringResource(R.string.settings_original_version),
                         stringResource(R.string.settings_original_version_value),
                     )
+                    KeyValueRow(
+                        key = stringResource(R.string.settings_github),
+                        value = "›",
+                        valueFontSize = 16.sp,
+                        valueColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable { viewModel.openGithub() }
+                    )
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -286,6 +401,53 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             presets = state.presets,
             resolver = resolver,
             onDismiss = { showPresets = false },
+        )
+    }
+}
+
+private fun isClickAccessibilityEnabled(context: Context): Boolean {
+    val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false
+    return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        .any { info ->
+            val serviceInfo = info.resolveInfo.serviceInfo
+            serviceInfo.packageName == context.packageName &&
+                    serviceInfo.name.endsWith("ClickAccessibilityService")
+        }
+}
+
+@Composable
+private fun SliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    val sliderState = rememberSliderState(
+        value = value.coerceIn(range.start, range.endInclusive),
+        trackRange = range
+    )
+    LaunchedEffect(value) {
+        sliderState.value = value.coerceIn(range.start, range.endInclusive)
+    }
+    Column(Modifier
+        .fillMaxWidth()
+        .padding(vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(valueText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = { newValue ->
+                sliderState.value = newValue
+                onChange(newValue)
+            }
         )
     }
 }
@@ -341,7 +503,12 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f)
+        )
         Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
     }
 }
@@ -395,7 +562,8 @@ private fun PresetsDialog(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                resolver.presetName(preset) ?: stringResource(R.string.common_id_format, preset.presetId),
+                                resolver.presetName(preset)
+                                    ?: stringResource(R.string.common_id_format, preset.presetId),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
                             )

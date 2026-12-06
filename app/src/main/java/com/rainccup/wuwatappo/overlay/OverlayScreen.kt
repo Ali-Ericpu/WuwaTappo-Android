@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,8 +29,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -44,13 +47,23 @@ import com.rainccup.wuwatappo.feature.home.formatNumber
 @Composable
 fun OverlayScreen(
     state: OverlayUiState,
+    tapEvents: SharedFlow<Unit>,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
     onChest: (String) -> Unit,
 ) {
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
     var tapPulse by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(tapEvents) {
+        tapEvents.collect {
+            nextParticleId += 1
+            particles = particles + nextParticleId
+            tapPulse += 1
+        }
+    }
     val colors = MaterialTheme.colorScheme
     val leftReady = (state.me?.leftChest ?: 0) <= state.now
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
@@ -58,8 +71,12 @@ fun OverlayScreen(
     Box(
         Modifier
             .wrapContentSize()
+            .alpha(state.opacity.coerceIn(0.2f, 1f))
             .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
+                detectDragGestures(
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragEnd,
+                ) { change, dragAmount ->
                     change.consume()
                     onDrag(dragAmount.x, dragAmount.y)
                 }
@@ -75,12 +92,7 @@ fun OverlayScreen(
                     .fillMaxSize()
                     .padding(bottom = 8.dp)
                     .pointerInput(Unit) {
-                        detectTapGestures {
-                            nextParticleId += 1
-                            particles = particles + nextParticleId
-                            tapPulse += 1
-                            onTap()
-                        }
+                        detectTapGestures { onTap() }
                     },
                 contentAlignment = Alignment.BottomCenter,
             ) {
