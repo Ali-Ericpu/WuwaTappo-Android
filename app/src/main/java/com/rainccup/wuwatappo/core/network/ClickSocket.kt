@@ -1,6 +1,6 @@
 package com.rainccup.wuwatappo.core.network
 
-import com.rainccup.wuwatappo.core.data.SessionStore
+import com.rainccup.wuwatappo.core.data.SessionHolder
 import com.rainccup.wuwatappo.core.model.RoomMember
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +29,7 @@ import kotlin.coroutines.resume
 
 class ClickSocket(
     private val client: OkHttpClient,
-    private val store: SessionStore,
+    private val holder: SessionHolder,
     private val json: Json,
 ) {
     enum class Status { Offline, Connecting, Online }
@@ -115,7 +115,7 @@ class ClickSocket(
     }
 
     private suspend fun connectOnce() {
-        val token = store.token ?: return
+        val token = holder.token ?: return
         val url = "wss://api-mc-wuwatappo.kurogames-global.com/socket.io/" +
             "?token=$token&rm=$userId&EIO=3&transport=websocket"
         val request = Request.Builder()

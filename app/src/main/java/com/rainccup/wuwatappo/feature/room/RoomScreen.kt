@@ -45,7 +45,9 @@ import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.model.RoomMember
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.TappoRepository
+import org.koin.compose.koinInject
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ClipEntry
@@ -57,8 +59,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun RoomScreen(viewModel: RoomViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val container = LocalAppContainer.current
-    val resolver = container.assets
+    val resolver = koinInject<AssetResolver>()
+    val bag by koinInject<TappoRepository>().bag.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     var code by rememberSaveable { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
@@ -229,7 +231,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                                 MemberCard(
                                     member = member,
                                     imageUrl = resolver.imageUrlByName(
-                                        container.tappoRepository.bag.collectAsState().value
+                                        bag
                                             .firstOrNull { it.assetId == member.characterAssetId }
                                             ?.assetName
                                     ),

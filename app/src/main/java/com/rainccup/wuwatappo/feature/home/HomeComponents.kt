@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -46,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -86,12 +90,12 @@ internal fun CharacterStage(
     accessoryUrl: String?,
     modifier: Modifier = Modifier,
 ) {
-    val images = LocalAppContainer.current.images
-    val character by produceState(initialValue = characterUrl?.let(images::cached), characterUrl) {
-        value = characterUrl?.let { images.cached(it) ?: images.load(it) }
+    val context = LocalContext.current
+    val character by produceState<Bitmap?>(initialValue = null, characterUrl) {
+        value = characterUrl?.let { loadBitmap(context, it) }
     }
-    val accessory by produceState(initialValue = accessoryUrl?.let(images::cached), accessoryUrl) {
-        value = accessoryUrl?.let { images.cached(it) ?: images.load(it) }
+    val accessory by produceState<Bitmap?>(initialValue = null, accessoryUrl) {
+        value = accessoryUrl?.let { loadBitmap(context, it) }
     }
     val characterBounds = remember(character) { character?.let(::opaqueBounds) }
     val accessoryBounds = remember(accessory) { accessory?.let(::opaqueBounds) }
@@ -289,6 +293,17 @@ internal fun formatNumber(value: Long): String {
             if (count % 3 == 0 && index != 0) append(',')
         }
     }.reversed()
+}
+
+private suspend fun loadBitmap(context: android.content.Context, url: String): Bitmap? {
+    val loader = SingletonImageLoader.get(context)
+    val result = loader.execute(ImageRequest.Builder(context).data(url).build())
+    val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return null
+    return if (bitmap.config == Bitmap.Config.HARDWARE) {
+        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+    } else {
+        bitmap
+    }
 }
 
 private fun opaqueBounds(bitmap: Bitmap): IntArray? {

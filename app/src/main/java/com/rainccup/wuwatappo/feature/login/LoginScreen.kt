@@ -56,8 +56,12 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var phone by rememberSaveable { mutableStateOf(viewModel.initialPhone) }
+    var phone by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    val lastPhone by viewModel.lastPhone.collectAsStateWithLifecycle()
+    LaunchedEffect(lastPhone) {
+        if (phone.isBlank()) phone = lastPhone
+    }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var hasReadDisclaimer by rememberSaveable { mutableStateOf(false) }
     var showDisclaimer by rememberSaveable { mutableStateOf(false) }

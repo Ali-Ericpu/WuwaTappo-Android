@@ -45,13 +45,14 @@ import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.AtlasItem
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
 @Composable
 fun AtlasScreen(viewModel: CollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val resolver = LocalAppContainer.current.assets
+    val resolver = koinInject<AssetResolver>()
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selected by remember { mutableStateOf<AtlasItem?>(null) }
 

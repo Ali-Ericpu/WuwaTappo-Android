@@ -46,14 +46,18 @@ import com.rainccup.wuwatappo.core.designsystem.component.SectionLabel
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.data.TappoRepository
+import org.koin.compose.koinInject
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val container = LocalAppContainer.current
-    val resolver = container.assets
-    val session by container.sessionRepository.session.collectAsStateWithLifecycle()
+    val resolver = koinInject<AssetResolver>()
+    val sessionRepository = koinInject<SessionRepository>()
+    val session by sessionRepository.session.collectAsStateWithLifecycle()
+    val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     var showPresets by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
@@ -101,7 +105,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                     KeyValueRow(
                         stringResource(R.string.settings_server_time),
-                        formatClock(state.me?.let { container.tappoRepository.config.value?.serverTime } ?: 0),
+                        formatClock(state.me?.let { config?.serverTime } ?: 0),
                     )
                 }
             }

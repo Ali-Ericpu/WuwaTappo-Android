@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.core.network
 
-import com.rainccup.wuwatappo.core.data.SessionStore
+import com.rainccup.wuwatappo.core.data.DeviceIdentity
+import com.rainccup.wuwatappo.core.data.SessionHolder
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -9,7 +10,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
 
-class NetworkModule(private val store: SessionStore) {
+class NetworkModule(
+    private val device: DeviceIdentity,
+    private val holder: SessionHolder,
+) {
 
     val json: Json = Json {
         ignoreUnknownKeys = true
@@ -24,13 +28,19 @@ class NetworkModule(private val store: SessionStore) {
             .header("Referer", "http://tauri.localhost/")
             .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6")
             .header("kr-ver", "1.9.0")
-            .header("x-blm-cid", store.cid)
-            .header("x-blm-frid", store.newFrid())
+            .header("x-blm-cid", device.cid)
+            .header("x-blm-frid", newFrid())
             .apply {
-                store.token?.let { header("Authorization", "Bearer $it") }
+                holder.token?.let { header("Authorization", "Bearer $it") }
             }
             .build()
         chain.proceed(request)
+    }
+
+    private fun newFrid(): String {
+        val chars = "0123456789abcdef"
+        val random = java.security.SecureRandom()
+        return buildString { repeat(32) { append(chars[random.nextInt(chars.length)]) } }
     }
 
     val client: OkHttpClient = OkHttpClient.Builder()

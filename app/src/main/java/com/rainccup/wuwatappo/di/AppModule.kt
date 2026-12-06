@@ -1,0 +1,107 @@
+package com.rainccup.wuwatappo.di
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import coil3.ImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.rainccup.wuwatappo.AppViewModel
+import com.rainccup.wuwatappo.core.data.AppearanceRepository
+import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.CacheRepository
+import com.rainccup.wuwatappo.core.data.DeviceIdentity
+import com.rainccup.wuwatappo.core.data.ImageExportRepository
+import com.rainccup.wuwatappo.core.data.NameRepository
+import com.rainccup.wuwatappo.core.data.SessionHolder
+import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.data.SettingsRepository
+import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.data.wuwaDataStore
+import com.rainccup.wuwatappo.core.network.ClickSocket
+import com.rainccup.wuwatappo.core.network.NetworkModule
+import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
+import com.rainccup.wuwatappo.feature.home.HomeViewModel
+import com.rainccup.wuwatappo.feature.login.LoginViewModel
+import com.rainccup.wuwatappo.feature.room.RoomViewModel
+import com.rainccup.wuwatappo.feature.settings.SettingsViewModel
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+val appModule = module {
+    single<DataStore<Preferences>> { androidContext().wuwaDataStore }
+    single { DeviceIdentity(androidContext()) }
+    single { SessionHolder() }
+
+    single { NetworkModule(get(), get()) }
+    single { get<NetworkModule>().json }
+    single { get<NetworkModule>().client }
+    single { get<NetworkModule>().socketClient }
+    single { get<NetworkModule>().tappo }
+    single { get<NetworkModule>().account }
+    single { get<NetworkModule>().sdk }
+
+    single { CacheRepository(get()) }
+    single { SettingsRepository(get()) }
+    single { AppearanceRepository(get()) }
+    single {
+        SessionRepository(
+            dataStore = get(),
+            holder = get(),
+            device = get(),
+            sdkApi = get(),
+            accountApi = get(),
+            json = get(),
+        )
+    }
+    single { TappoRepository(get(), get()) { get<SessionRepository>().logout() } }
+    single { AssetCatalogRepository(androidContext(), get(), get(), get()) }
+    single { NameRepository(androidContext(), get(), get(), get()) }
+    single { AssetResolver(get(), get()) }
+    single { ImageExportRepository(androidContext(), get()) }
+    single { ClickSocket(get(), get(), get()) }
+    single {
+        ImageLoader.Builder(androidContext())
+            .components {
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = { get<NetworkModule>().client },
+                    )
+                )
+            }
+            .crossfade(true)
+            .build()
+    }
+
+    viewModel { LoginViewModel(get()) }
+    viewModel {
+        HomeViewModel(
+            repository = get(),
+            settings = get(),
+            appearanceRepository = get(),
+            socket = get(),
+        )
+    }
+    viewModel { CollectionViewModel(get(), get()) }
+    viewModel { RoomViewModel(get(), get()) }
+    viewModel {
+        SettingsViewModel(
+            repository = get(),
+            sessionRepository = get(),
+            settings = get(),
+            socket = get(),
+            imageLoader = get(),
+        )
+    }
+    viewModel {
+        AppViewModel(
+            sessionRepository = get(),
+            settings = get(),
+            tappo = get(),
+            catalog = get(),
+            names = get(),
+            socket = get(),
+        )
+    }
+}

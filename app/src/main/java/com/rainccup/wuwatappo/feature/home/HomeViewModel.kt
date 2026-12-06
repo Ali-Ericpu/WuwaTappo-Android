@@ -2,10 +2,8 @@ package com.rainccup.wuwatappo.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.data.SessionStore
+import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.ApiException
@@ -17,12 +15,11 @@ import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
-import com.rainccup.wuwatappo.di.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,18 +45,19 @@ data class HomeUiState(
 class HomeViewModel(
     private val repository: TappoRepository,
     private val settings: SettingsRepository,
-    private val store: SessionStore,
+    private val appearanceRepository: AppearanceRepository,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
-    private val uiState = MutableStateFlow(HomeUiState())
-    val state: StateFlow<HomeUiState> = uiState.asStateFlow()
+    val state: StateFlow<HomeUiState>
+        field = MutableStateFlow(HomeUiState())
 
     private var lastReportedClicks = 0L
     private var lastReportAt = 0L
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
     private var ticker: Job? = null
+    private var appearanceJob: Job? = null
     private var pendingSync: Appearance? = null
     private var syncInFlight = false
 
@@ -67,17 +65,15 @@ class HomeViewModel(
         viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) return@collect
-                uiState.update { current ->
+                state.update { current ->
                     current.copy(
                         me = me,
                         clicks = maxOf(current.clicks, me.totalClickCount),
                         consume = maxOf(current.consume, me.totalClickConsume),
                     )
                 }
-                val local = uiState.value.appearance ?: store.loadAppearance(me.id)
-                if (uiState.value.appearance == null && local != null) {
-                    uiState.update { it.copy(appearance = local) }
-                }
+                if (appearanceJob == null) observeAppearance(me.id)
+                val local = runCatching { appearanceRepository.appearance(me.id).first() }.getOrNull()
                 val pending = pendingSync
                 when {
                     pending != null -> pushAppearance(pending)
@@ -89,26 +85,26 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            repository.bag.collect { bag -> uiState.update { it.copy(bag = bag) } }
+            repository.bag.collect { bag -> state.update { it.copy(bag = bag) } }
         }
         viewModelScope.launch {
-            repository.presets.collect { presets -> uiState.update { it.copy(presets = presets) } }
+            repository.presets.collect { presets -> state.update { it.copy(presets = presets) } }
         }
         viewModelScope.launch {
-            settings.autoClaim.collect { enabled -> uiState.update { it.copy(autoClaim = enabled) } }
+            settings.autoClaim.collect { enabled -> state.update { it.copy(autoClaim = enabled) } }
         }
         viewModelScope.launch {
             socket.status.collect { status ->
-                uiState.update { it.copy(online = status == ClickSocket.Status.Online) }
+                state.update { it.copy(online = status == ClickSocket.Status.Online) }
             }
         }
         ticker = viewModelScope.launch {
             while (isActive) {
                 delay(1_000.milliseconds)
                 val now = System.currentTimeMillis()
-                uiState.update { it.copy(now = now) }
+                state.update { it.copy(now = now) }
 
-                val current = uiState.value
+                val current = state.value
                 if (current.clicks > lastReportedClicks && now - lastReportAt >= 1_200) {
                     lastReportAt = now
                     lastReportedClicks = current.clicks
@@ -126,11 +122,11 @@ class HomeViewModel(
     }
 
     fun tap() {
-        uiState.update { it.copy(clicks = it.clicks + 1) }
+        state.update { it.copy(clicks = it.clicks + 1) }
     }
 
     fun openChest(place: String) {
-        val current = uiState.value
+        val current = state.value
         if (current.busy) return
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > current.now) {
@@ -141,12 +137,12 @@ class HomeViewModel(
             postMessage(R.string.toast_not_enough_clicks)
             return
         }
-        uiState.update { it.copy(busy = true) }
+        state.update { it.copy(busy = true) }
         viewModelScope.launch {
             runCatching { repository.openChest(place, current.clicks) }
                 .onSuccess { result ->
                     lastOpenAt = System.currentTimeMillis()
-                    val me = uiState.value.me
+                    val me = state.value.me
                     val fallback = lastOpenAt + 30 * 60 * 1000
                     val updated = me?.copy(
                         leftChest = when {
@@ -161,7 +157,7 @@ class HomeViewModel(
                         },
                         totalClickConsume = me.totalClickConsume + result.clickConsume,
                     )
-                    uiState.update {
+                    state.update {
                         it.copy(
                             busy = false,
                             me = updated,
@@ -169,24 +165,24 @@ class HomeViewModel(
                             reward = result,
                         )
                     }
-                    socket.report(uiState.value.clicks)
+                    socket.report(state.value.clicks)
                     refreshUser()
                     runCatching { repository.refreshBag() }
                 }
                 .onFailure { error ->
                     lastOpenFailureAt = System.currentTimeMillis()
-                    uiState.update { it.copy(busy = false) }
+                    state.update { it.copy(busy = false) }
                     postMessage(error)
                 }
         }
     }
 
     fun dismissReward() {
-        uiState.update { it.copy(reward = null) }
+        state.update { it.copy(reward = null) }
     }
 
     fun toggleAutoClaim(enabled: Boolean) {
-        settings.setAutoClaim(enabled)
+        viewModelScope.launch { settings.setAutoClaim(enabled) }
         postMessage(if (enabled) R.string.toast_auto_on else R.string.toast_auto_off)
     }
 
@@ -196,7 +192,7 @@ class HomeViewModel(
         accessoryId: Long?,
         accessoryName: String?,
     ) {
-        val me = uiState.value.me ?: return
+        val me = state.value.me ?: return
         val resolvedCharacterId = characterId ?: me.characterId ?: return
         val resolvedAccessoryId = accessoryId ?: me.accessoryId
         if (resolvedAccessoryId == null) return
@@ -205,15 +201,15 @@ class HomeViewModel(
             characterName = characterName ?: me.characterName.orEmpty(),
             accessoryId = resolvedAccessoryId,
             accessoryName = accessoryName ?: me.accessoryName.orEmpty(),
-            emoteIds = uiState.value.appearance?.emoteIds ?: emptyList(),
+            emoteIds = state.value.appearance?.emoteIds ?: emptyList(),
         )
-        store.saveAppearance(me.id, appearance)
-        uiState.update { it.copy(appearance = appearance) }
+        viewModelScope.launch { appearanceRepository.save(me.id, appearance) }
+        state.update { it.copy(appearance = appearance) }
         pushAppearance(appearance)
     }
 
     fun applyPreset(preset: Preset) {
-        val me = uiState.value.me ?: return
+        val me = state.value.me ?: return
         val appearance = Appearance(
             characterId = preset.characterAssetId,
             characterName = preset.characterName,
@@ -221,43 +217,52 @@ class HomeViewModel(
             accessoryName = preset.accessoryName,
             emoteIds = preset.emoteIds,
         )
-        store.saveAppearance(me.id, appearance)
-        uiState.update { it.copy(appearance = appearance) }
+        viewModelScope.launch { appearanceRepository.save(me.id, appearance) }
+        state.update { it.copy(appearance = appearance) }
         pushAppearance(appearance)
     }
 
     fun resetAppearance() {
-        val me = uiState.value.me ?: return
-        store.saveAppearance(me.id, null)
-        uiState.update { it.copy(appearance = null) }
+        val me = state.value.me ?: return
+        viewModelScope.launch { appearanceRepository.save(me.id, null) }
+        state.update { it.copy(appearance = null) }
         postMessage(R.string.wardrobe_reset_done)
     }
 
     fun refresh() {
-        uiState.update { it.copy(busy = true) }
+        state.update { it.copy(busy = true) }
         viewModelScope.launch {
             runCatching { repository.refreshMe() }
                 .onFailure { postMessage(it) }
             runCatching { repository.refreshBag() }
             pendingSync?.let { pushAppearance(it) }
-            uiState.update { it.copy(busy = false) }
+            state.update { it.copy(busy = false) }
         }
     }
 
     fun loadPresets() {
-        if (uiState.value.presets.isNotEmpty()) return
+        if (state.value.presets.isNotEmpty()) return
         viewModelScope.launch {
             runCatching { repository.refreshPresets() }.onFailure { postMessage(it) }
         }
     }
 
     fun clearMessage() {
-        uiState.update { it.copy(message = null) }
+        state.update { it.copy(message = null) }
     }
 
     override fun onCleared() {
         ticker?.cancel()
+        appearanceJob?.cancel()
         super.onCleared()
+    }
+
+    private fun observeAppearance(userId: Long) {
+        appearanceJob = viewModelScope.launch {
+            appearanceRepository.appearance(userId).collect { appearance ->
+                state.update { it.copy(appearance = appearance) }
+            }
+        }
     }
 
     private fun pushAppearance(appearance: Appearance) {
@@ -267,7 +272,7 @@ class HomeViewModel(
         }
         syncInFlight = true
         if (pendingSync == null) {
-            uiState.update { it.copy(message = UiMessage.Resource(R.string.wardrobe_syncing)) }
+            state.update { it.copy(message = UiMessage.Resource(R.string.wardrobe_syncing)) }
         }
         viewModelScope.launch {
             runCatching {
@@ -278,7 +283,7 @@ class HomeViewModel(
                 )
             }.onSuccess {
                 pendingSync = null
-                uiState.update { it.copy(message = UiMessage.Resource(R.string.wardrobe_synced)) }
+                state.update { it.copy(message = UiMessage.Resource(R.string.wardrobe_synced)) }
             }.onFailure { error ->
                 pendingSync = appearance
                 val message = if (error is ApiException) {
@@ -286,7 +291,7 @@ class HomeViewModel(
                 } else {
                     error.toUiMessage()
                 }
-                uiState.update { it.copy(message = message) }
+                state.update { it.copy(message = message) }
             }
             syncInFlight = false
         }
@@ -294,7 +299,7 @@ class HomeViewModel(
 
     private suspend fun refreshUser() {
         runCatching { repository.refreshMe() }.onSuccess { me ->
-            val current = uiState.value
+            val current = state.value
             val keepCooldown = System.currentTimeMillis() - lastOpenAt < 15_000
             val merged = if (keepCooldown && current.me != null) {
                 me.copy(
@@ -304,16 +309,16 @@ class HomeViewModel(
             } else {
                 me
             }
-            uiState.update { it.copy(me = merged, clicks = maxOf(it.clicks, me.totalClickCount)) }
+            state.update { it.copy(me = merged, clicks = maxOf(it.clicks, me.totalClickCount)) }
         }
     }
 
     private fun postMessage(error: Throwable) {
-        uiState.update { it.copy(message = error.toUiMessage()) }
+        state.update { it.copy(message = error.toUiMessage()) }
     }
 
     private fun postMessage(resId: Int) {
-        uiState.update { it.copy(message = UiMessage.Resource(resId)) }
+        state.update { it.copy(message = UiMessage.Resource(resId)) }
     }
 
     private fun nextChest(me: Me?, now: Long, available: Long): String? {
@@ -325,20 +330,9 @@ class HomeViewModel(
         }
     }
 
-    companion object {
-        private const val CHEST_COST = 1_000L
-        private const val PLACE_LEFT = "left"
-        private const val PLACE_RIGHT = "right"
-
-        fun factory(container: AppContainer) = viewModelFactory {
-            initializer {
-                HomeViewModel(
-                    repository = container.tappoRepository,
-                    settings = container.settings,
-                    store = container.sessionStore,
-                    socket = container.clickSocket,
-                )
-            }
-        }
+    private companion object {
+        const val CHEST_COST = 1_000L
+        const val PLACE_LEFT = "left"
+        const val PLACE_RIGHT = "right"
     }
 }

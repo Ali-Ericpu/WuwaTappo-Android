@@ -27,23 +27,23 @@ class TappoRepository(
     private val json: Json,
     private val onSessionExpired: () -> Unit,
 ) {
-    private val meState = MutableStateFlow<Me?>(null)
-    val me: StateFlow<Me?> = meState
+    val me: StateFlow<Me?>
+        field = MutableStateFlow<Me?>(null)
 
-    private val bagState = MutableStateFlow<List<BagItem>>(emptyList())
-    val bag: StateFlow<List<BagItem>> = bagState
+    val bag: StateFlow<List<BagItem>>
+        field = MutableStateFlow(emptyList())
 
-    private val atlasState = MutableStateFlow<List<AtlasItem>>(emptyList())
-    val atlas: StateFlow<List<AtlasItem>> = atlasState
+    val atlas: StateFlow<List<AtlasItem>>
+        field = MutableStateFlow(emptyList())
 
-    private val presetsState = MutableStateFlow<List<Preset>>(emptyList())
-    val presets: StateFlow<List<Preset>> = presetsState
+    val presets: StateFlow<List<Preset>>
+        field = MutableStateFlow(emptyList())
 
-    private val configState = MutableStateFlow<ActivityConfig?>(null)
-    val config: StateFlow<ActivityConfig?> = configState
+    val config: StateFlow<ActivityConfig?>
+        field = MutableStateFlow<ActivityConfig?>(null)
 
     suspend fun refreshMe(): Me = withContext(Dispatchers.IO) {
-        call { api.userMe() }.toModel().also { meState.value = it }
+        call { api.userMe() }.toModel().also { me.value = it }
     }
 
     suspend fun refreshConfig(): ActivityConfig = withContext(Dispatchers.IO) {
@@ -53,7 +53,7 @@ class TappoRepository(
                 assetsHost = it.assetsHost,
                 assetsJsonTs = it.assetsJsonTs,
             )
-        }.also { configState.value = it }
+        }.also { config.value = it }
     }
 
     suspend fun refreshBag(): List<BagItem> = withContext(Dispatchers.IO) {
@@ -67,7 +67,7 @@ class TappoRepository(
                 roleId = it.roleId,
                 assetCode = it.assetCode,
             )
-        }.also { bagState.value = it }
+        }.also { bag.value = it }
     }
 
     suspend fun refreshAtlas(): List<AtlasItem> = withContext(Dispatchers.IO) {
@@ -79,7 +79,7 @@ class TappoRepository(
                 assetType = it.assetType,
                 rarity = it.rarity,
             )
-        }.also { atlasState.value = it }
+        }.also { atlas.value = it }
     }
 
     suspend fun refreshPresets(): List<Preset> = withContext(Dispatchers.IO) {
@@ -92,7 +92,7 @@ class TappoRepository(
                 accessoryName = it.accessoryName,
                 emoteIds = it.emotes.mapNotNull { emote -> emote.assetId.takeIf { id -> id > 0 } },
             )
-        }.also { presetsState.value = it }
+        }.also { presets.value = it }
     }
 
     suspend fun openChest(place: String, clickNum: Long): ChestResult =
@@ -129,7 +129,7 @@ class TappoRepository(
     ): Me = withContext(Dispatchers.IO) {
         call {
             api.updateAppearance(AppearanceRequest(characterId, accessoryId, emoteIds))
-        }.toModel().also { meState.value = it }
+        }.toModel().also { me.value = it }
     }
 
     suspend fun createRoom(): String = withContext(Dispatchers.IO) {
@@ -146,11 +146,11 @@ class TappoRepository(
     }
 
     fun clear() {
-        meState.value = null
-        bagState.value = emptyList()
-        atlasState.value = emptyList()
-        presetsState.value = emptyList()
-        configState.value = null
+        me.value = null
+        bag.value = emptyList()
+        atlas.value = emptyList()
+        presets.value = emptyList()
+        config.value = null
     }
 
     private suspend fun <T> call(block: suspend () -> ApiEnvelope<T>): T =

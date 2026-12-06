@@ -51,16 +51,18 @@ import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.SessionRepository
+import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val container = LocalAppContainer.current
-    val resolver = container.assets
+    val resolver = koinInject<AssetResolver>()
+    val sessionRepository = koinInject<SessionRepository>()
     val me = state.me
-    val session by container.sessionRepository.session.collectAsStateWithLifecycle()
+    val session by sessionRepository.session.collectAsStateWithLifecycle()
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
     var wardrobeVisible by remember { mutableStateOf(false) }

@@ -17,7 +17,7 @@ class AssetCatalogRepository(
     private val context: Context,
     private val client: OkHttpClient,
     private val json: Json,
-    private val store: SessionStore,
+    private val cache: CacheRepository,
 ) {
     private var byFileName: Map<String, String> = emptyMap()
 
@@ -29,7 +29,8 @@ class AssetCatalogRepository(
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
-        val fresh = byFileName.isNotEmpty() && store.assetsJsonTs == assetsJsonTs
+        val cachedTs = cache.assetsTs()
+        val fresh = byFileName.isNotEmpty() && cachedTs == assetsJsonTs
         if (fresh) return@withContext
         val base = host.trimEnd('/')
         val text = download("$base/appearance_asset.json?ts=$assetsJsonTs")
@@ -38,7 +39,7 @@ class AssetCatalogRepository(
         if (text != null) {
             parse(text)
             runCatching { cacheFile.writeText(text) }
-            store.assetsJsonTs = assetsJsonTs
+            cache.setAssetsTs(assetsJsonTs)
         }
     }
 
@@ -64,7 +65,7 @@ class AssetCatalogRepository(
             .header("User-Agent", NetworkModule.USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
-            if (response.isSuccessful) response.body?.string() else null
+            if (response.isSuccessful) response.body.string() else null
         }
     }.getOrNull()
 

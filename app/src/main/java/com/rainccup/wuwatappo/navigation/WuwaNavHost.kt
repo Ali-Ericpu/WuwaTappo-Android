@@ -8,18 +8,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.rainccup.wuwatappo.AppViewModel
-import com.rainccup.wuwatappo.di.LocalAppContainer
 import com.rainccup.wuwatappo.feature.atlas.AtlasScreen
 import com.rainccup.wuwatappo.feature.bag.BagScreen
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
@@ -32,12 +30,18 @@ import com.rainccup.wuwatappo.feature.room.RoomViewModel
 import com.rainccup.wuwatappo.feature.settings.SettingsScreen
 import com.rainccup.wuwatappo.feature.settings.SettingsViewModel
 import com.rainccup.wuwatappo.feature.synthesis.SynthesisScreen
+import org.koin.compose.viewmodel.koinViewModel
 
 private val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Route.Settings)
 
 @Composable
 fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
-    val container = LocalAppContainer.current
+    val ready by appViewModel.ready.collectAsStateWithLifecycle()
+    if (!ready) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+
     val session by appViewModel.session.collectAsStateWithLifecycle()
     val initialRoute: NavKey = if (session == null) Route.Login else initialTab.toRoute()
     val backStack = remember { mutableStateListOf(initialRoute) }
@@ -67,38 +71,31 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                 ),
                 entryProvider = entryProvider {
                     entry<Route.Login> {
-                        LoginScreen(viewModel(factory = LoginViewModel.factory(container)))
+                        LoginScreen(viewModel = koinViewModel<LoginViewModel>())
                     }
                     entry<Route.Home> {
-                        val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
-                        HomeScreen(viewModel = homeViewModel)
+                        HomeScreen(viewModel = koinViewModel<HomeViewModel>())
                     }
                     entry<Route.Bag> {
-                        val collectionViewModel: CollectionViewModel =
-                            viewModel(factory = CollectionViewModel.factory(container))
                         BagScreen(
-                            viewModel = collectionViewModel,
+                            viewModel = koinViewModel<CollectionViewModel>(),
                             onOpenSynthesis = { backStack.add(Route.Synthesis) },
                         )
                     }
                     entry<Route.Atlas> {
-                        val collectionViewModel: CollectionViewModel =
-                            viewModel(factory = CollectionViewModel.factory(container))
-                        AtlasScreen(collectionViewModel)
+                        AtlasScreen(koinViewModel<CollectionViewModel>())
                     }
                     entry<Route.Synthesis> {
-                        val collectionViewModel: CollectionViewModel =
-                            viewModel(factory = CollectionViewModel.factory(container))
                         SynthesisScreen(
-                            viewModel = collectionViewModel,
+                            viewModel = koinViewModel<CollectionViewModel>(),
                             onBack = { backStack.removeAt(backStack.lastIndex) },
                         )
                     }
                     entry<Route.Room> {
-                        RoomScreen(viewModel(factory = RoomViewModel.factory(container)))
+                        RoomScreen(viewModel = koinViewModel<RoomViewModel>())
                     }
                     entry<Route.Settings> {
-                        SettingsScreen(viewModel(factory = SettingsViewModel.factory(container)))
+                        SettingsScreen(viewModel = koinViewModel<SettingsViewModel>())
                     }
                 },
             )

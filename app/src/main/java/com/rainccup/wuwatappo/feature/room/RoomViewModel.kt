@@ -2,8 +2,6 @@ package com.rainccup.wuwatappo.feature.room
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.ApiException
@@ -13,7 +11,6 @@ import com.rainccup.wuwatappo.core.model.RoomState
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
-import com.rainccup.wuwatappo.di.AppContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,17 +30,17 @@ class RoomViewModel(
     private val socket: ClickSocket,
 ) : ViewModel() {
 
-    private val uiState = MutableStateFlow(RoomUiState())
-    val state: StateFlow<RoomUiState> = uiState.asStateFlow()
+    val state: StateFlow<RoomUiState>
+        field = MutableStateFlow(RoomUiState())
 
     private var syncedFromProfile = false
 
     init {
         viewModelScope.launch {
             repository.me.collect { me ->
-                uiState.update { it.copy(me = me) }
+                state.update { it.copy(me = me) }
                 if (!syncedFromProfile && me != null && me.roomNo.isNotBlank() &&
-                    uiState.value.room.roomNo.isBlank()
+                    state.value.room.roomNo.isBlank()
                 ) {
                     syncedFromProfile = true
                     enterRoom(me.roomNo, 0)
@@ -52,7 +49,7 @@ class RoomViewModel(
         }
         viewModelScope.launch {
             socket.status.collect { status ->
-                uiState.update { it.copy(online = status == ClickSocket.Status.Online) }
+                state.update { it.copy(online = status == ClickSocket.Status.Online) }
             }
         }
         viewModelScope.launch {
@@ -60,9 +57,9 @@ class RoomViewModel(
         }
         viewModelScope.launch {
             socket.taps.collect { userId ->
-                val name = uiState.value.room.members.firstOrNull { it.userId == userId }?.nickname
+                val name = state.value.room.members.firstOrNull { it.userId == userId }?.nickname
                 val text = if (name.isNullOrBlank()) null else name
-                uiState.update { current ->
+                state.update { current ->
                     current.copy(
                         room = current.room.copy(
                             lastTapBy = text ?: current.room.lastTapBy,
@@ -75,8 +72,8 @@ class RoomViewModel(
     }
 
     fun createRoom() {
-        if (uiState.value.room.busy) return
-        uiState.update { it.copy(room = it.room.copy(busy = true)) }
+        if (state.value.room.busy) return
+        state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.createRoom() }
                 .onSuccess { roomNo -> enterRoom(roomNo, 1) }
@@ -90,8 +87,8 @@ class RoomViewModel(
             postMessage(R.string.room_enter_code)
             return
         }
-        if (uiState.value.room.busy) return
-        uiState.update { it.copy(room = it.room.copy(busy = true)) }
+        if (state.value.room.busy) return
+        state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall {
                 repository.joinRoom(code)
@@ -103,8 +100,8 @@ class RoomViewModel(
     }
 
     fun randomJoin() {
-        if (uiState.value.room.busy) return
-        uiState.update { it.copy(room = it.room.copy(busy = true)) }
+        if (state.value.room.busy) return
+        state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.randomJoin() }
                 .onSuccess { (roomNo, count) -> enterRoom(roomNo, count) }
@@ -114,25 +111,25 @@ class RoomViewModel(
 
     fun leaveRoom() {
         socket.leaveRoom()
-        uiState.update { it.copy(room = RoomState()) }
+        state.update { it.copy(room = RoomState()) }
         viewModelScope.launch {
             runCatching { repository.refreshMe() }
         }
     }
 
     fun tap() {
-        if (uiState.value.room.roomNo.isBlank()) return
+        if (state.value.room.roomNo.isBlank()) return
         socket.broadcastTap()
-        uiState.update { it.copy(room = it.room.copy(lastTapBy = "")) }
+        state.update { it.copy(room = it.room.copy(lastTapBy = "")) }
     }
 
     fun clearMessage() {
-        uiState.update { it.copy(message = null) }
+        state.update { it.copy(message = null) }
     }
 
     private fun enterRoom(roomNo: String, memberCount: Int) {
         socket.joinRoom(roomNo)
-        uiState.update {
+        state.update {
             it.copy(
                 room = RoomState(roomNo = roomNo, memberCount = memberCount),
             )
@@ -140,7 +137,7 @@ class RoomViewModel(
     }
 
     private fun applyMembers(members: List<RoomMember>) {
-        uiState.update { current ->
+        state.update { current ->
             if (current.room.roomNo.isBlank()) {
                 current
             } else {
@@ -158,8 +155,8 @@ class RoomViewModel(
         val first = runCatching { block() }
         val error = first.exceptionOrNull() ?: return first
         if (!isStillInRoom(error)) return first
-        val roomNo = uiState.value.me?.roomNo.orEmpty()
-            .ifBlank { uiState.value.room.roomNo }
+        val roomNo = state.value.me?.roomNo.orEmpty()
+            .ifBlank { state.value.room.roomNo }
         if (roomNo.isNotBlank()) {
             socket.forceLeave(roomNo)
             delay(800)
@@ -175,18 +172,12 @@ class RoomViewModel(
     }
 
     private fun fail(error: Throwable) {
-        uiState.update {
+        state.update {
             it.copy(room = it.room.copy(busy = false), message = error.toUiMessage())
         }
     }
 
     private fun postMessage(resId: Int) {
-        uiState.update { it.copy(message = UiMessage.Resource(resId)) }
-    }
-
-    companion object {
-        fun factory(container: AppContainer) = viewModelFactory {
-            initializer { RoomViewModel(container.tappoRepository, container.clickSocket) }
-        }
+        state.update { it.copy(message = UiMessage.Resource(resId)) }
     }
 }

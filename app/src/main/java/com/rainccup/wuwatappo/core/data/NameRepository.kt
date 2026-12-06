@@ -18,7 +18,7 @@ class NameRepository(
     private val context: Context,
     private val client: OkHttpClient,
     private val json: Json,
-    private val store: SessionStore,
+    private val cache: CacheRepository,
 ) {
     private var characters: Map<String, String> = emptyMap()
     private var accessories: Map<String, String> = emptyMap()
@@ -32,7 +32,8 @@ class NameRepository(
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
-        val fresh = characters.isNotEmpty() && store.dictJsonTs == assetsJsonTs
+        val cachedTs = cache.dictTs()
+        val fresh = characters.isNotEmpty() && cachedTs == assetsJsonTs
         if (fresh) return@withContext
         val base = host.trimEnd('/')
         val text = download("$base/app/dict/zh.json?t=${assetsJsonTs / 1000}")
@@ -41,7 +42,7 @@ class NameRepository(
         if (text != null) {
             parse(text)
             runCatching { cacheFile.writeText(text) }
-            store.dictJsonTs = assetsJsonTs
+            cache.setDictTs(assetsJsonTs)
         }
     }
 
@@ -85,7 +86,7 @@ class NameRepository(
             .header("User-Agent", NetworkModule.USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
-            if (response.isSuccessful) response.body?.string() else null
+            if (response.isSuccessful) response.body.string() else null
         }
     }.getOrNull()
 

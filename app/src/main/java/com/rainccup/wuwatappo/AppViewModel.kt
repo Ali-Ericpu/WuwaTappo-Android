@@ -2,28 +2,35 @@ package com.rainccup.wuwatappo
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
+import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.NameRepository
+import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.network.ClickSocket
-import com.rainccup.wuwatappo.core.data.SessionRepository
-import com.rainccup.wuwatappo.di.AppContainer
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-class AppViewModel(private val container: AppContainer) : ViewModel() {
+class AppViewModel(
+    private val sessionRepository: SessionRepository,
+    private val settings: SettingsRepository,
+    private val tappo: TappoRepository,
+    private val catalog: AssetCatalogRepository,
+    private val names: NameRepository,
+    private val socket: ClickSocket,
+) : ViewModel() {
 
-    val session = container.sessionRepository.session
-    val darkTheme: StateFlow<Boolean> = container.settings.darkTheme
+    val session = sessionRepository.session
+    val ready = sessionRepository.ready
+    val darkTheme: Flow<Boolean> = settings.darkTheme
 
     init {
         viewModelScope.launch {
             session.collectLatest { current ->
                 if (current == null) {
-                    container.clickSocket.stop()
-                    container.tappoRepository.clear()
+                    socket.stop()
+                    tappo.clear()
                 } else {
                     bootstrap()
                 }
@@ -32,29 +39,23 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setDarkTheme(enabled: Boolean) {
-        container.settings.setDarkTheme(enabled)
+        viewModelScope.launch { settings.setDarkTheme(enabled) }
     }
 
     fun logout() {
-        container.clickSocket.stop()
-        container.sessionRepository.logout()
-        container.tappoRepository.clear()
+        socket.stop()
+        sessionRepository.logout()
+        tappo.clear()
     }
 
     private suspend fun bootstrap() {
-        val me = runCatching { container.tappoRepository.refreshMe() }.getOrNull() ?: return
-        container.clickSocket.start(me.id)
-        val config = runCatching { container.tappoRepository.refreshConfig() }.getOrNull()
+        val me = runCatching { tappo.refreshMe() }.getOrNull() ?: return
+        socket.start(me.id)
+        val config = runCatching { tappo.refreshConfig() }.getOrNull()
         if (config != null) {
-            runCatching { container.catalog.ensure(config.assetsHost, config.assetsJsonTs) }
-            runCatching { container.names.ensure(config.assetsHost, config.assetsJsonTs) }
+            runCatching { catalog.ensure(config.assetsHost, config.assetsJsonTs) }
+            runCatching { names.ensure(config.assetsHost, config.assetsJsonTs) }
         }
-        runCatching { container.tappoRepository.refreshBag() }
-    }
-
-    companion object {
-        fun factory(container: AppContainer) = viewModelFactory {
-            initializer { AppViewModel(container) }
-        }
+        runCatching { tappo.refreshBag() }
     }
 }

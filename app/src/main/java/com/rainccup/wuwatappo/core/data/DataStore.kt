@@ -1,0 +1,39 @@
+package com.rainccup.wuwatappo.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+
+val Context.wuwaDataStore: DataStore<Preferences> by preferencesDataStore(name = "wuwa")
+
+object PrefKeys {
+    val sessionToken = stringPreferencesKey("session_token")
+    val sessionExpire = longPreferencesKey("session_expire")
+    val sessionPlayerId = longPreferencesKey("session_player_id")
+    val sessionPlayerName = stringPreferencesKey("session_player_name")
+    val sessionServerId = stringPreferencesKey("session_server_id")
+    val sessionLevel = stringPreferencesKey("session_level")
+    val sessionHeadPhoto = stringPreferencesKey("session_head_photo")
+    val sessionUid = longPreferencesKey("session_uid")
+    val sessionCuid = stringPreferencesKey("session_cuid")
+    val sessionCname = stringPreferencesKey("session_cname")
+    val sessionPhone = stringPreferencesKey("session_phone")
+    val sessionAccessToken = stringPreferencesKey("session_access_token")
+    val lastPhone = stringPreferencesKey("last_phone")
+
+    val darkTheme = booleanPreferencesKey("dark_theme")
+    val autoClaim = booleanPreferencesKey("auto_claim")
+
+    val assetsTs = longPreferencesKey("assets_ts")
+    val dictTs = longPreferencesKey("dict_ts")
+
+    fun appearanceCharacterId(userId: Long) = longPreferencesKey("appearance_${userId}_character_id")
+    fun appearanceCharacterName(userId: Long) = stringPreferencesKey("appearance_${userId}_character_name")
+    fun appearanceAccessoryId(userId: Long) = longPreferencesKey("appearance_${userId}_accessory_id")
+    fun appearanceAccessoryName(userId: Long) = stringPreferencesKey("appearance_${userId}_accessory_name")
+    fun appearanceEmotes(userId: Long) = stringPreferencesKey("appearance_${userId}_emotes")
+}

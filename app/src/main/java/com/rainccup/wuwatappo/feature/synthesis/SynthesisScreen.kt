@@ -52,7 +52,8 @@ import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.SynthesisRules
 import com.rainccup.wuwatappo.core.ui.asText
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
 @Composable
@@ -61,7 +62,7 @@ fun SynthesisScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val resolver = LocalAppContainer.current.assets
+    val resolver = koinInject<AssetResolver>()
     var type by rememberSaveable { mutableStateOf(TYPE_CHARACTER) }
     var rarity by rememberSaveable { mutableStateOf("common") }
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }

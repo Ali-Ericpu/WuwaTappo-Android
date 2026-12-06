@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.data.ImageRepository
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
@@ -57,7 +56,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
-import com.rainccup.wuwatappo.di.LocalAppContainer
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
 @Composable
@@ -66,8 +66,7 @@ fun BagScreen(
     onOpenSynthesis: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val container = LocalAppContainer.current
-    val resolver = container.assets
+    val resolver = koinInject<AssetResolver>()
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selected by remember { mutableStateOf<BagItem?>(null) }
     val context = LocalContext.current

@@ -1,28 +1,56 @@
 package com.rainccup.wuwatappo.core.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Player
 import com.rainccup.wuwatappo.core.model.SdkAccount
 import com.rainccup.wuwatappo.core.model.Session
-import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.network.AccountApi
 import com.rainccup.wuwatappo.core.network.AuthLoginRequest
 import com.rainccup.wuwatappo.core.network.KuroSdkApi
 import com.rainccup.wuwatappo.core.network.PlayerQueryRequest
 import com.rainccup.wuwatappo.core.network.apiCall
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class SessionRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val holder: SessionHolder,
+    private val device: DeviceIdentity,
     private val sdkApi: KuroSdkApi,
     private val accountApi: AccountApi,
-    private val store: SessionStore,
     private val json: Json,
 ) {
-    private val sessionState = MutableStateFlow(store.loadSession())
-    val session: StateFlow<Session?> = sessionState
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val session: StateFlow<Session?>
+        field = MutableStateFlow<Session?>(null)
+
+    val ready: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
+    val lastPhone: StateFlow<String>
+        field = MutableStateFlow("")
+
+    init {
+        scope.launch {
+            dataStore.data.collect { prefs ->
+                val restored = prefs.toSession()
+                session.value = restored
+                holder.token = restored?.token
+                lastPhone.value = prefs[PrefKeys.lastPhone].orEmpty()
+                ready.value = true
+            }
+        }
+    }
 
     suspend fun sendPhoneCode(phone: String) = withContext(Dispatchers.IO) {
         apiCall(json) { sdkApi.getPhoneCode(baseForm() + mapOf("phone" to phone)) }
@@ -109,16 +137,73 @@ class SessionRepository(
                 expireTime = token.expireTime,
                 player = player,
                 account = account,
-            ).also {
-                store.saveSession(it)
-                store.phone = account.phone
-                sessionState.value = it
+            ).also { session ->
+                dataStore.edit { prefs ->
+                    prefs[PrefKeys.sessionToken] = session.token
+                    prefs[PrefKeys.sessionExpire] = session.expireTime
+                    prefs[PrefKeys.sessionPlayerId] = session.player.playerId
+                    prefs[PrefKeys.sessionPlayerName] = session.player.playerName
+                    prefs[PrefKeys.sessionServerId] = session.player.serverId
+                    prefs[PrefKeys.sessionLevel] = session.player.level.toString()
+                    prefs[PrefKeys.sessionHeadPhoto] = session.player.headPhoto
+                    prefs[PrefKeys.sessionUid] = session.account.uid
+                    prefs[PrefKeys.sessionCuid] = session.account.cuid
+                    prefs[PrefKeys.sessionCname] = session.account.cname
+                    prefs[PrefKeys.sessionPhone] = session.account.phone
+                    prefs[PrefKeys.sessionAccessToken] = session.account.accessToken
+                    prefs[PrefKeys.lastPhone] = session.account.phone
+                }
             }
         }
 
     fun logout() {
-        store.clearSession()
-        sessionState.value = null
+        holder.token = null
+        scope.launch {
+            dataStore.edit { prefs ->
+                prefs.remove(PrefKeys.sessionToken)
+                prefs.remove(PrefKeys.sessionExpire)
+                prefs.remove(PrefKeys.sessionPlayerId)
+                prefs.remove(PrefKeys.sessionPlayerName)
+                prefs.remove(PrefKeys.sessionServerId)
+                prefs.remove(PrefKeys.sessionLevel)
+                prefs.remove(PrefKeys.sessionHeadPhoto)
+                prefs.remove(PrefKeys.sessionUid)
+                prefs.remove(PrefKeys.sessionCuid)
+                prefs.remove(PrefKeys.sessionCname)
+                prefs.remove(PrefKeys.sessionPhone)
+                prefs.remove(PrefKeys.sessionAccessToken)
+            }
+        }
+    }
+
+    fun saveLastPhone(phone: String) {
+        scope.launch { dataStore.edit { it[PrefKeys.lastPhone] = phone } }
+    }
+
+    private fun Preferences.toSession(): Session? {
+        val token = this[PrefKeys.sessionToken] ?: return null
+        val expire = this[PrefKeys.sessionExpire] ?: 0
+        if (expire in 1 until System.currentTimeMillis()) return null
+        val playerId = this[PrefKeys.sessionPlayerId] ?: 0
+        if (playerId == 0L) return null
+        return Session(
+            token = token,
+            expireTime = expire,
+            player = Player(
+                playerId = playerId,
+                playerName = this[PrefKeys.sessionPlayerName].orEmpty(),
+                serverId = this[PrefKeys.sessionServerId].orEmpty(),
+                level = this[PrefKeys.sessionLevel]?.toIntOrNull() ?: 0,
+                headPhoto = this[PrefKeys.sessionHeadPhoto].orEmpty(),
+            ),
+            account = SdkAccount(
+                uid = this[PrefKeys.sessionUid] ?: 0,
+                cuid = this[PrefKeys.sessionCuid].orEmpty(),
+                cname = this[PrefKeys.sessionCname].orEmpty(),
+                phone = this[PrefKeys.sessionPhone].orEmpty(),
+                accessToken = this[PrefKeys.sessionAccessToken].orEmpty(),
+            ),
+        )
     }
 
     private fun baseForm(): Map<String, String> = mapOf(
@@ -129,7 +214,7 @@ class SessionRepository(
         "productId" to PRODUCT_ID,
         "platform" to "h5",
         "channelId" to CHANNEL_ID,
-        "deviceNum" to store.deviceNum,
+        "deviceNum" to device.deviceNum,
         "version" to SDK_VERSION,
         "sdkVersion" to SDK_VERSION,
     )
