@@ -1,12 +1,18 @@
 package com.rainccup.wuwatappo.core.data
 
 import android.content.Context
+import com.rainccup.wuwatappo.core.model.ArtLayer
+import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.CharacterArt
+import com.rainccup.wuwatappo.core.model.CharacterFrame
 import com.rainccup.wuwatappo.core.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
@@ -19,25 +25,47 @@ class AssetCatalogRepository(
     private val json: Json,
     private val cache: CacheRepository,
 ) {
-    private var byFileName: Map<String, String> = emptyMap()
+    private var characters: Map<String, CharacterArt> = emptyMap()
+    private var charactersById: Map<Long, CharacterArt> = emptyMap()
+    private var accessories: Map<String, ArtLayer> = emptyMap()
+    private var accessoriesById: Map<Long, ArtLayer> = emptyMap()
+    private var thumbs: Map<String, String> = emptyMap()
+    private var thumbsById: Map<Long, String> = emptyMap()
+    private var bundledLoaded = false
+    private var loaded = false
 
     private val cacheFile: File get() = File(context.filesDir, "appearance_asset.json")
 
     fun loadFromDisk() {
-        if (byFileName.isNotEmpty() || !cacheFile.exists()) return
-        runCatching { parse(cacheFile.readText()) }
+        if (loaded) return
+        loadBundled()
+        if (cacheFile.exists()) {
+            runCatching { parse(cacheFile.readText(), merge = true) }
+        }
+        loaded = true
+    }
+
+    private fun loadBundled() {
+        if (bundledLoaded) return
+        bundledLoaded = true
+        runCatching {
+            context.assets.open("appearance_asset.json").bufferedReader().use { reader ->
+                parse(reader.readText(), merge = false)
+            }
+        }
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
+        loadBundled()
         val cachedTs = cache.assetsTs()
-        val fresh = byFileName.isNotEmpty() && cachedTs == assetsJsonTs
+        val fresh = charactersById.isNotEmpty() && cachedTs == assetsJsonTs
         if (fresh) return@withContext
         val base = host.trimEnd('/')
         val text = download("$base/appearance_asset.json?ts=$assetsJsonTs")
             ?: download("$base/appearance_asset.json")
             ?: cacheFile.takeIf { it.exists() }?.readText()
         if (text != null) {
-            parse(text)
+            parse(text, merge = true)
             runCatching { cacheFile.writeText(text) }
             cache.setAssetsTs(assetsJsonTs)
         }
@@ -45,15 +73,28 @@ class AssetCatalogRepository(
 
     fun thumbUrl(name: String?): String? {
         if (name.isNullOrBlank()) return null
-        return byFileName[name.lowercase()]
+        return thumbs[name.lowercase()]
     }
 
-    fun bagImageUrl(item: BagItem): String? = thumbUrl(item.assetName)
+    fun bagImageUrl(item: BagItem): String? =
+        thumbsById[item.assetId] ?: thumbUrl(item.assetName)
+
+    fun atlasImageUrl(item: AtlasItem): String? =
+        thumbsById[item.assetId] ?: thumbUrl(item.assetName)
+
+    fun rewardImageUrl(assetId: Long, name: String?): String? =
+        thumbsById[assetId] ?: thumbUrl(name)
+
+    fun characterArt(id: Long?, name: String? = null): CharacterArt? =
+        id?.let { charactersById[it] } ?: name?.let { characters[it.lowercase()] }
+
+    fun accessoryArt(id: Long?, name: String? = null): ArtLayer? =
+        id?.let { accessoriesById[it] } ?: name?.let { accessories[it.lowercase()] }
 
     fun characterFallback(name: String?): String? {
         val role = ROLE_REGEX.find(name.orEmpty())?.groupValues?.getOrNull(1) ?: return null
         val prefix = "role_${role}_"
-        return byFileName.entries
+        return thumbs.entries
             .filter { it.key.startsWith(prefix) }
             .minByOrNull { it.key.substringAfterLast('_').substringBefore('.') }
             ?.value
@@ -69,25 +110,107 @@ class AssetCatalogRepository(
         }
     }.getOrNull()
 
-    private fun parse(text: String) {
+    private fun parse(text: String, merge: Boolean) {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-        val names = HashMap<String, String>()
-        root.values.forEach { typeElement ->
-            val entries = typeElement as? JsonObject ?: return@forEach
-            entries.values.forEach { entryElement ->
-                val entry = entryElement as? JsonObject ?: return@forEach
-                val raw = entry["url"]?.jsonPrimitive?.content.orEmpty()
-                if (raw.isBlank()) return@forEach
-                val absolute = if (raw.startsWith("http")) raw else OSS_BASE + raw.trimStart('/')
-                val fileName = absolute.substringAfterLast('/').substringBefore('?').lowercase()
-                if (fileName.isNotBlank()) names[fileName] = absolute
+        val characterMap = if (merge) HashMap(characters) else HashMap()
+        val characterIdMap = if (merge) HashMap(charactersById) else HashMap()
+        val accessoryMap = if (merge) HashMap(accessories) else HashMap()
+        val accessoryIdMap = if (merge) HashMap(accessoriesById) else HashMap()
+        val thumbMap = if (merge) HashMap(thumbs) else HashMap()
+        val thumbIdMap = if (merge) HashMap(thumbsById) else HashMap()
+
+        root["character_skin"]?.jsonObject?.forEach { (assetId, element) ->
+            val entry = element as? JsonObject ?: return@forEach
+            val full = layer(entry)
+            val body1 = layer(entry["body1"] as? JsonObject)
+            val head1 = layer(entry["head1"] as? JsonObject)
+            val body2 = layer(entry["body2"] as? JsonObject)
+            val head2 = layer(entry["head2"] as? JsonObject)
+            val body3 = layer(entry["body3"] as? JsonObject)
+            val head3 = layer(entry["head3"] as? JsonObject)
+            val frames = buildList {
+                if (body1 != null || head1 != null) add(CharacterFrame(body1, head1))
+                if (body2 != null || head2 != null) add(CharacterFrame(body2, head2))
+                if (body3 != null || head3 != null || head1 != null) {
+                    add(CharacterFrame(body3, head3 ?: head1))
+                }
+            }
+            val id = assetId.toLongOrNull()
+            val name = fileName(full?.url)
+            val art = CharacterArt(frames = frames, full = full)
+            if (id != null) {
+                characterIdMap.putIfAbsent(id, art)
+                full?.url?.let { thumbIdMap.putIfAbsent(id, it) }
+            }
+            if (name != null) {
+                characterMap.putIfAbsent(name, art)
+                full?.url?.let { thumbMap.putIfAbsent(name, it) }
             }
         }
-        byFileName = names
+
+        root["accessory"]?.jsonObject?.forEach { (assetId, element) ->
+            val entry = element as? JsonObject ?: return@forEach
+            val layer = layer(entry) ?: return@forEach
+            val id = assetId.toLongOrNull()
+            if (id != null) {
+                accessoryIdMap.putIfAbsent(id, layer)
+                thumbIdMap.putIfAbsent(id, layer.url)
+            }
+            val name = fileName(layer.url) ?: return@forEach
+            accessoryMap.putIfAbsent(name, layer)
+            thumbMap.putIfAbsent(name, layer.url)
+        }
+
+        root["emote"]?.jsonObject?.forEach { (assetId, element) ->
+            val entry = element as? JsonObject ?: return@forEach
+            val layer = layer(entry) ?: return@forEach
+            val id = assetId.toLongOrNull()
+            if (id != null) thumbIdMap.putIfAbsent(id, layer.url)
+            val name = fileName(layer.url) ?: return@forEach
+            thumbMap.putIfAbsent(name, layer.url)
+        }
+
+        listOf("character_skin_atlas", "accessory_atlas", "emote_atlas").forEach { section ->
+            root[section]?.jsonObject?.forEach { (assetId, element) ->
+                val entry = element as? JsonObject ?: return@forEach
+                val layer = layer(entry) ?: return@forEach
+                val id = assetId.toLongOrNull()
+                if (id != null) thumbIdMap.putIfAbsent(id, layer.url)
+                val name = fileName(layer.url) ?: return@forEach
+                thumbMap.putIfAbsent(name, layer.url)
+            }
+        }
+
+        characters = characterMap
+        charactersById = characterIdMap
+        accessories = accessoryMap
+        accessoriesById = accessoryIdMap
+        thumbs = thumbMap
+        thumbsById = thumbIdMap
     }
 
+    private fun layer(entry: JsonObject?): ArtLayer? {
+        if (entry == null) return null
+        val raw = entry["url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (raw.isBlank()) return null
+        val absolute = if (raw.startsWith("http")) raw else ASSETS_BASE + raw.trimStart('/')
+        return ArtLayer(
+            url = absolute,
+            offsetX = entry.int("offset_x"),
+            offsetY = entry.int("offset_y"),
+            myOffsetX = entry.int("my_offset_x"),
+            myOffsetY = entry.int("my_offset_y"),
+        )
+    }
+
+    private fun JsonObject.int(key: String): Int =
+        this[key]?.jsonPrimitive?.intOrNull ?: 0
+
+    private fun fileName(url: String?): String? =
+        url?.substringAfterLast('/')?.substringBefore('?')?.lowercase()?.takeIf { it.isNotBlank() }
+
     private companion object {
-        const val OSS_BASE = "https://kuro-wuwa-buddy-2602-cn.cn-shenzhen.oss.aliyuncs.com/"
+        const val ASSETS_BASE = "https://mc-wuwatappo.kurogames-global.com/"
         val ROLE_REGEX = Regex("role_(\\d{4})_")
     }
 }

@@ -58,10 +58,12 @@ class AppearanceRandomizer(
 
     suspend fun randomizeNow() {
         val randomCharacter = settings.randomCharacter.first()
-        val randomAccessory = settings.randomAccessory.first()
-        if (!randomCharacter && !randomAccessory) return
+        val rawRandomAccessory = settings.randomAccessory.first()
+        if (!randomCharacter && !rawRandomAccessory) return
         val me = tappo.me.value ?: return
         val source = settings.randomScope.first()
+        val randomAccessory = rawRandomAccessory &&
+            !(randomCharacter && source == SettingsRepository.SCOPE_PRESETS)
         val presets = if (source == SettingsRepository.SCOPE_PRESETS) {
             runCatching { tappo.refreshPresets() }.getOrNull().orEmpty()
         } else {
@@ -70,9 +72,11 @@ class AppearanceRandomizer(
         val bag = runCatching { tappo.refreshBag() }.getOrDefault(emptyList())
         val current = appearanceRepository.appearance(me.id).first()
         val emoteIds = current?.emoteIds ?: emptyList()
-        val validBag = bag.filter { resolver.imageUrlByName(it.assetName) != null }
-        val validPresets = presets.filter { resolver.imageUrlByName(it.characterName) != null }
-        val validAccessoryPresets = presets.filter { resolver.imageUrlByName(it.accessoryName) != null }
+        val validBag = bag.filter { resolver.bagImageUrl(it) != null }
+        val validPresets = presets.filter { resolver.presetImageUrl(it) != null }
+        val validAccessoryPresets = presets.filter {
+            resolver.rewardImageUrl(it.accessoryAssetId, it.accessoryName) != null
+        }
 
         var character = PickedAsset(
             current?.characterId ?: me.characterId ?: 0,

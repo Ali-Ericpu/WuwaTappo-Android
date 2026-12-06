@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.asText
+import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -154,8 +158,8 @@ fun SectionLabel(text: String) {
 fun StatBlock(
     label: String,
     value: String,
-    accent: Color = MaterialTheme.colorScheme.onBackground,
     modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.onBackground,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -342,15 +346,15 @@ fun LoadingHint(text: String = stringResource(R.string.common_loading)) {
 }
 
 @Composable
-fun androidx.compose.foundation.layout.BoxScope.ToastMessage(
-    message: com.rainccup.wuwatappo.core.ui.UiMessage?,
+fun BoxScope.ToastMessage(
+    message: UiMessage?,
     onConsumed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (message == null) return
     val text = message.asText()
-    androidx.compose.runtime.LaunchedEffect(text) {
-        kotlinx.coroutines.delay(2_200.milliseconds)
+    LaunchedEffect(text) {
+        delay(2_200.milliseconds)
         onConsumed()
     }
     Box(

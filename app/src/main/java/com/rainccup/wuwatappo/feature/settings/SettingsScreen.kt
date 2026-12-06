@@ -1,28 +1,24 @@
 package com.rainccup.wuwatappo.feature.settings
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +28,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,13 +35,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.KeyValueRow
@@ -55,9 +56,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.SectionLabel
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
-import com.rainccup.wuwatappo.core.data.AssetResolver
-import com.rainccup.wuwatappo.core.data.SessionRepository
-import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.model.Preset
 import org.koin.compose.koinInject
 
 @Composable
@@ -69,6 +68,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     var showPresets by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val accessoryRandomEnabled = !(state.randomCharacter && state.randomScope == "presets")
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -145,7 +145,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 else -> overlayPermissionLauncher.launch(
                                     Intent(
                                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:${context.packageName}"),
+                                        "package:${context.packageName}".toUri(),
                                     )
                                 )
                             }
@@ -165,8 +165,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                     ToggleRow(
                         label = stringResource(R.string.settings_random_accessory),
-                        subtitle = stringResource(R.string.settings_random_accessory_desc),
+                        subtitle = if (accessoryRandomEnabled) {
+                            stringResource(R.string.settings_random_accessory_desc)
+                        } else {
+                            stringResource(R.string.settings_random_accessory_locked)
+                        },
                         checked = state.randomAccessory,
+                        enabled = accessoryRandomEnabled,
                         onChange = viewModel::setRandomAccessory,
                     )
                     Row(
@@ -291,6 +296,7 @@ private fun ToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     subtitle: String? = null,
+    enabled: Boolean = true,
 ) {
     Row(
         Modifier
@@ -299,13 +305,18 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+            Text(
+                label,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
             if (subtitle != null) {
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
         }
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -337,11 +348,11 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun PresetsDialog(
-    presets: List<com.rainccup.wuwatappo.core.model.Preset>,
-    resolver: com.rainccup.wuwatappo.core.data.AssetResolver,
+    presets: List<Preset>,
+    resolver: AssetResolver,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()

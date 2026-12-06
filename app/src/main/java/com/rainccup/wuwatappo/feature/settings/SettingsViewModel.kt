@@ -81,13 +81,23 @@ class SettingsViewModel(
             settings.overlayEnabled.collect { enabled -> state.update { it.copy(overlayEnabled = enabled) } }
         }
         viewModelScope.launch {
-            settings.randomCharacter.collect { enabled -> state.update { it.copy(randomCharacter = enabled) } }
+            settings.randomCharacter.collect { enabled ->
+                state.update { it.copy(randomCharacter = enabled) }
+                if (enabled && state.value.randomScope == SettingsRepository.SCOPE_PRESETS) {
+                    settings.setRandomAccessory(false)
+                }
+            }
         }
         viewModelScope.launch {
             settings.randomAccessory.collect { enabled -> state.update { it.copy(randomAccessory = enabled) } }
         }
         viewModelScope.launch {
-            settings.randomScope.collect { scope -> state.update { it.copy(randomScope = scope) } }
+            settings.randomScope.collect { scope ->
+                state.update { it.copy(randomScope = scope) }
+                if (scope == SettingsRepository.SCOPE_PRESETS && state.value.randomCharacter) {
+                    settings.setRandomAccessory(false)
+                }
+            }
         }
         viewModelScope.launch {
             settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
@@ -129,11 +139,17 @@ class SettingsViewModel(
     fun setRandomCharacter(enabled: Boolean) {
         viewModelScope.launch {
             settings.setRandomCharacter(enabled)
+            if (enabled && state.value.randomScope == SettingsRepository.SCOPE_PRESETS) {
+                settings.setRandomAccessory(false)
+            }
             if (enabled) randomizer.randomizeNow()
         }
     }
 
     fun setRandomAccessory(enabled: Boolean) {
+        if (enabled && state.value.randomCharacter && state.value.randomScope == SettingsRepository.SCOPE_PRESETS) {
+            return
+        }
         viewModelScope.launch {
             settings.setRandomAccessory(enabled)
             if (enabled) randomizer.randomizeNow()
@@ -141,7 +157,12 @@ class SettingsViewModel(
     }
 
     fun setRandomScope(scope: String) {
-        viewModelScope.launch { settings.setRandomScope(scope) }
+        viewModelScope.launch {
+            settings.setRandomScope(scope)
+            if (scope == SettingsRepository.SCOPE_PRESETS && state.value.randomCharacter) {
+                settings.setRandomAccessory(false)
+            }
+        }
     }
 
     fun setAlwaysShowChest(enabled: Boolean) {

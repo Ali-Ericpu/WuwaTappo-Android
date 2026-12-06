@@ -3,6 +3,7 @@ package com.rainccup.wuwatappo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -18,6 +19,7 @@ class AppViewModel(
     private val tappo: TappoRepository,
     private val catalog: AssetCatalogRepository,
     private val names: NameRepository,
+    private val clickCounter: ClickCounter,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
@@ -30,6 +32,7 @@ class AppViewModel(
             session.collectLatest { current ->
                 if (current == null) {
                     socket.stop()
+                    clickCounter.reset()
                     tappo.clear()
                 } else {
                     bootstrap()

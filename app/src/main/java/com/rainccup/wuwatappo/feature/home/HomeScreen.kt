@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,12 +66,13 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val session by sessionRepository.session.collectAsStateWithLifecycle()
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
+    var tapPulse by remember { mutableIntStateOf(0) }
     var wardrobeVisible by remember { mutableStateOf(false) }
 
+    val characterId = state.appearance?.characterId ?: me?.characterId
     val characterName = state.appearance?.characterName ?: me?.characterName
+    val accessoryId = state.appearance?.accessoryId ?: me?.accessoryId
     val accessoryName = state.appearance?.accessoryName ?: me?.accessoryName
-    val characterUrl = resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName)
-    val accessoryUrl = resolver.imageUrlByName(accessoryName)
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -137,11 +139,14 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     .padding(horizontal = 8.dp),
             ) {
                 AppearanceOverlay(
-                    characterUrl = characterUrl,
-                    accessoryUrl = accessoryUrl,
+                    characterId = characterId,
+                    characterName = characterName,
+                    accessoryId = accessoryId,
+                    accessoryName = accessoryName,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = 6.dp),
+                    tapPulse = tapPulse,
                 )
                 Text(
                     stringResource(R.string.home_switch_appearance),
@@ -224,6 +229,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     onTap = {
                         nextParticleId += 1
                         particles = particles + nextParticleId
+                        tapPulse += 1
                         viewModel.tap()
                     },
                 )
@@ -241,10 +247,10 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 StatBlock(
-                    stringResource(R.string.home_total_clicks),
-                    formatNumber(state.clicks),
-                    MaterialTheme.colorScheme.onBackground,
-                    Modifier.weight(1f),
+                    label = stringResource(R.string.home_total_clicks),
+                    value = formatNumber(state.clicks),
+                    modifier = Modifier.weight(1f),
+                    accent = MaterialTheme.colorScheme.onBackground,
                 )
                 Box(
                     Modifier
@@ -253,10 +259,10 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         .background(MaterialTheme.colorScheme.outline)
                 )
                 StatBlock(
-                    stringResource(R.string.home_consumed_clicks),
-                    formatNumber(state.consume),
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                    Modifier.weight(1f),
+                    label = stringResource(R.string.home_consumed_clicks),
+                    value = formatNumber(state.consume),
+                    modifier = Modifier.weight(1f),
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Box(
                     Modifier
@@ -265,10 +271,10 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         .background(MaterialTheme.colorScheme.outline)
                 )
                 StatBlock(
-                    stringResource(R.string.home_chest_cost),
-                    "1000",
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                    Modifier.weight(0.8f),
+                    label = stringResource(R.string.home_chest_cost),
+                    value = "1000",
+                    modifier = Modifier.weight(0.8f),
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -288,7 +294,9 @@ fun HomeScreen(viewModel: HomeViewModel) {
             bag = state.bag,
             presets = state.presets,
             resolver = resolver,
+            characterId = characterId,
             characterName = characterName,
+            accessoryId = accessoryId,
             accessoryName = accessoryName,
             onApply = viewModel::applyAppearance,
             onApplyPreset = viewModel::applyPreset,
@@ -311,7 +319,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             name = resolver.rewardName(reward.assetType, reward.assetName)
                 ?: stringResource(R.string.common_id_format, reward.assetId),
             rarity = reward.rarity,
-            imageUrl = resolver.imageUrlByName(reward.assetName),
+            imageUrl = resolver.rewardImageUrl(reward.assetId, reward.assetName),
             fallbackUrl = resolver.fallbackForName(reward.assetName),
             onDismiss = viewModel::dismissReward,
         )

@@ -1,7 +1,9 @@
 package com.rainccup.wuwatappo.core.data
 
+import com.rainccup.wuwatappo.core.model.ArtLayer
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.CharacterArt
 import com.rainccup.wuwatappo.core.model.Preset
 
 class AssetResolver(
@@ -23,11 +25,19 @@ class AssetResolver(
 
     fun bagImageUrl(item: BagItem): String? = catalog.bagImageUrl(item)
 
-    fun atlasImageUrl(item: AtlasItem): String? = catalog.thumbUrl(item.assetName)
+    fun atlasImageUrl(item: AtlasItem): String? = catalog.atlasImageUrl(item)
 
-    fun presetImageUrl(preset: Preset): String? = catalog.thumbUrl(preset.characterName)
+    fun presetImageUrl(preset: Preset): String? =
+        catalog.rewardImageUrl(preset.characterAssetId, preset.characterName)
 
     fun imageUrlByName(name: String?): String? = catalog.thumbUrl(name)
+
+    fun characterArt(id: Long?, name: String?): CharacterArt? = catalog.characterArt(id, name)
+
+    fun accessoryArt(id: Long?, name: String?): ArtLayer? = catalog.accessoryArt(id, name)
+
+    fun rewardImageUrl(assetId: Long, name: String?): String? =
+        catalog.rewardImageUrl(assetId, name)
 
     fun fallbackForName(name: String?): String? = catalog.characterFallback(name)
 

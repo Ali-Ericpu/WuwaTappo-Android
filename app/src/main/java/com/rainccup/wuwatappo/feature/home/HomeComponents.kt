@@ -25,12 +25,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.FixedScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,12 +50,20 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.model.ArtLayer
+import com.rainccup.wuwatappo.core.model.CharacterArt
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlin.random.Random
 
 @Composable
@@ -84,71 +96,141 @@ internal fun CooldownBubble(
     }
 }
 
+private const val TAP_FRAME_MILLIS = 80L
+private const val BLINK_INTERVAL_MILLIS = 5_000L
+private const val BLINK_DURATION_MILLIS = 120L
+private const val ACCESSORY_DROP_FRACTION = 0.04f
+
 @Composable
 internal fun CharacterStage(
-    characterUrl: String?,
-    accessoryUrl: String?,
     modifier: Modifier = Modifier,
+    characterId: Long? = null,
+    characterName: String?,
+    accessoryId: Long? = null,
+    accessoryName: String?,
+    widthFraction: Float = 0.90f,
+    heightFraction: Float = 0.78f,
+    tapPulse: Int = 0,
 ) {
     val context = LocalContext.current
-    val character by produceState<Bitmap?>(initialValue = null, characterUrl) {
-        value = characterUrl?.let { loadBitmap(context, it) }
+    val resolver = org.koin.compose.koinInject<com.rainccup.wuwatappo.core.data.AssetResolver>()
+    val art = remember(characterId, characterName) {
+        resolver.characterArt(characterId, characterName)
+            ?: (resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName))
+                ?.let { CharacterArt(frames = emptyList(), full = ArtLayer(it)) }
     }
-    val accessory by produceState<Bitmap?>(initialValue = null, accessoryUrl) {
-        value = accessoryUrl?.let { loadBitmap(context, it) }
+    val accessory = remember(accessoryId, accessoryName) {
+        resolver.accessoryArt(accessoryId, accessoryName)
+            ?: resolver.imageUrlByName(accessoryName)?.let { ArtLayer(it) }
     }
-    val characterBounds = remember(character) { character?.let(::opaqueBounds) }
-    val accessoryBounds = remember(accessory) { accessory?.let(::opaqueBounds) }
+
+    val frames by produceState(initialValue = emptyList<LoadedFrame>(), art) {
+        value = coroutineScope {
+            art?.frames.orEmpty().map { frame ->
+                val body = async { frame.body?.let { layer -> loadLayer(context, layer) } }
+                val head = async { frame.head?.let { layer -> loadLayer(context, layer) } }
+                LoadedFrame(body = body.await(), head = head.await())
+            }
+        }
+    }
+    val full by produceState<BitmapLayer?>(initialValue = null, art) {
+        value = art?.full?.let { layer -> loadLayer(context, layer) }
+    }
+    val accessoryLayer by produceState<BitmapLayer?>(initialValue = null, accessory) {
+        value = accessory?.let { layer -> loadLayer(context, layer) }
+    }
+
+    var tapActive by remember(art) { mutableStateOf(false) }
+    var blinking by remember(art) { mutableStateOf(false) }
+
+    LaunchedEffect(tapPulse) {
+        if (tapPulse == 0 || frames.size < 2) return@LaunchedEffect
+        tapActive = true
+        delay(TAP_FRAME_MILLIS)
+        tapActive = false
+    }
+    LaunchedEffect(frames.size) {
+        if (frames.size < 2) return@LaunchedEffect
+        while (isActive) {
+            delay(BLINK_INTERVAL_MILLIS)
+            blinking = true
+            delay(BLINK_DURATION_MILLIS)
+            blinking = false
+        }
+    }
+
+    val allLayers = remember(frames, full, accessoryLayer) {
+        buildList {
+            frames.forEach { addAll(it.layers) }
+            full?.let(::add)
+            accessoryLayer?.let(::add)
+        }
+    }
+    val union = remember(allLayers) {
+        var left = Int.MAX_VALUE
+        var top = Int.MAX_VALUE
+        var right = Int.MIN_VALUE
+        var bottom = Int.MIN_VALUE
+        allLayers.forEach { layer ->
+            val bounds = opaqueBounds(layer.bitmap) ?: return@forEach
+            left = min(left, bounds[0] + layer.art.myOffsetX)
+            top = min(top, bounds[1] + layer.art.myOffsetY)
+            right = max(right, bounds[2] + layer.art.myOffsetX)
+            bottom = max(bottom, bounds[3] + layer.art.myOffsetY)
+        }
+        if (right < left) null else intArrayOf(left, top, right, bottom)
+    }
 
     Canvas(modifier) {
-        val charBitmap = character ?: return@Canvas
-        val charImage = charBitmap.asImageBitmap()
+        val box = union ?: return@Canvas
+        val boxWidth = (box[2] - box[0] + 1).coerceAtLeast(1)
+        val boxHeight = (box[3] - box[1] + 1).coerceAtLeast(1)
         val scale = min(
-            size.width * 0.78f / charImage.width,
-            size.height * 0.92f / charImage.height,
+            size.width * widthFraction / boxWidth,
+            size.height * heightFraction / boxHeight,
         )
-        val width = charImage.width * scale
-        val height = charImage.height * scale
-        val left = (size.width - width) / 2f
-        val top = size.height - height
-        drawImage(
-            image = charImage,
-            dstOffset = IntOffset(left.toInt(), top.toInt()),
-            dstSize = IntSize(width.toInt(), height.toInt()),
-        )
+        val left = (size.width - boxWidth * scale) / 2f
+        val top = size.height - boxHeight * scale
 
-        val accBitmap = accessory ?: return@Canvas
-        val accImage = accBitmap.asImageBitmap()
-        val charBox = characterBounds ?: return@Canvas
-        val accBox = accessoryBounds ?: return@Canvas
+        val idle = frames.getOrNull(0)
+        val tap = frames.getOrNull(2) ?: idle
+        val base = if (tapActive) tap else idle
+        val head = if (blinking) frames.getOrNull(1)?.head ?: base?.head else base?.head
+        val body = base?.body
+        val characterLayers = when {
+            head != null && body != null -> listOf(head, body)
+            base != null -> base.layers
+            else -> listOfNotNull(full)
+        }
 
-        val contentLeft = left + charBox[0] * scale
-        val contentRight = left + charBox[2] * scale
-        val contentTop = top + charBox[1] * scale
-        val contentWidth = (contentRight - contentLeft).coerceAtLeast(1f)
+        fun drawLayer(layer: BitmapLayer, extraY: Float = 0f) {
+            drawImage(
+                image = layer.bitmap.asImageBitmap(),
+                dstOffset = IntOffset(
+                    (left + (layer.art.myOffsetX - box[0]) * scale).toInt(),
+                    (top + (layer.art.myOffsetY - box[1]) * scale + extraY).toInt(),
+                ),
+                dstSize = IntSize(
+                    (layer.bitmap.width * scale).toInt(),
+                    (layer.bitmap.height * scale).toInt(),
+                ),
+            )
+        }
 
-        val accVisibleWidth = (accBox[2] - accBox[0] + 1).coerceAtLeast(1).toFloat()
-        val accVisibleHeight = (accBox[3] - accBox[1] + 1).coerceAtLeast(1).toFloat()
-        val accScale = min(
-            contentWidth * 0.55f / accVisibleWidth,
-            contentWidth * 0.45f / accVisibleHeight,
-        )
-        val headCenterX = contentLeft + contentWidth / 2f
-        val accCenterX = (accBox[0] + accBox[2]) / 2f
-        val visibleBottom = contentTop + contentWidth * 0.20f
-        val targetTop = visibleBottom - accVisibleHeight * accScale
-        val dstX = headCenterX - accCenterX * accScale
-        val dstY = (targetTop - accBox[1] * accScale).coerceAtLeast(0f)
-
-        drawImage(
-            image = accImage,
-            dstOffset = IntOffset(dstX.toInt(), dstY.toInt()),
-            dstSize = IntSize(
-                (accImage.width * accScale).toInt(),
-                (accImage.height * accScale).toInt(),
-            ),
-        )
+        characterLayers.forEach { drawLayer(it) }
+        accessoryLayer?.let { drawLayer(it, extraY = boxHeight * scale * ACCESSORY_DROP_FRACTION) }
     }
+}
+
+private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer)
+
+private data class LoadedFrame(val body: BitmapLayer?, val head: BitmapLayer?) {
+    val layers get() = listOfNotNull(body, head)
+}
+
+private suspend fun loadLayer(context: android.content.Context, layer: ArtLayer): BitmapLayer? {
+    val bitmap = loadBitmap(context, layer.url) ?: return null
+    return BitmapLayer(bitmap, layer)
 }
 
 @Composable
@@ -175,12 +257,15 @@ internal fun FloatingParticle(seed: Long, onFinished: () -> Unit) {
 
 @Composable
 internal fun AppearanceOverlay(
-    characterUrl: String?,
-    accessoryUrl: String?,
+    characterId: Long?,
+    characterName: String?,
+    accessoryId: Long?,
+    accessoryName: String?,
     modifier: Modifier = Modifier,
+    tapPulse: Int = 0,
 ) {
     Box(modifier) {
-        if (characterUrl == null) {
+        if (characterId == null && characterName == null) {
             Text(
                 "TAPPO",
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
@@ -190,7 +275,14 @@ internal fun AppearanceOverlay(
                 modifier = Modifier.align(Alignment.Center),
             )
         } else {
-            CharacterStage(characterUrl, accessoryUrl, Modifier.fillMaxSize())
+            CharacterStage(
+                characterId = characterId,
+                characterName = characterName,
+                accessoryId = accessoryId,
+                accessoryName = accessoryName,
+                modifier = Modifier.fillMaxSize(),
+                tapPulse = tapPulse,
+            )
         }
     }
 }

@@ -52,7 +52,9 @@ internal fun WardrobeDialog(
     bag: List<BagItem>,
     presets: List<Preset>,
     resolver: AssetResolver,
+    characterId: Long?,
     characterName: String?,
+    accessoryId: Long?,
     accessoryName: String?,
     onApply: (Long?, String?, Long?, String?) -> Unit,
     onApplyPreset: (Preset) -> Unit,
@@ -136,7 +138,9 @@ internal fun WardrobeDialog(
             }
             Spacer(Modifier.height(8.dp))
 
+            val previewCharacterId = selectedCharacter?.assetId ?: characterId
             val previewCharacter = selectedCharacter?.assetName ?: characterName
+            val previewAccessoryId = selectedAccessory?.assetId ?: accessoryId
             val previewAccessory = selectedAccessory?.assetName ?: accessoryName
             Box(
                 Modifier
@@ -147,8 +151,10 @@ internal fun WardrobeDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 CharacterStage(
-                    characterUrl = resolver.imageUrlByName(previewCharacter),
-                    accessoryUrl = resolver.imageUrlByName(previewAccessory),
+                    characterId = previewCharacterId,
+                    characterName = previewCharacter,
+                    accessoryId = previewAccessoryId,
+                    accessoryName = previewAccessory,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(6.dp),

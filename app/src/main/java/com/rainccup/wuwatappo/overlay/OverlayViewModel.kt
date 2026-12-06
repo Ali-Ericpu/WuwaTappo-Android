@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
-import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -26,8 +26,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 data class OverlayUiState(
     val me: Me? = null,
-    val characterUrl: String? = null,
-    val accessoryUrl: String? = null,
+    val characterId: Long? = null,
+    val characterName: String? = null,
+    val accessoryId: Long? = null,
+    val accessoryName: String? = null,
     val clicks: Long = 0,
     val consume: Long = 0,
     val online: Boolean = false,
@@ -47,7 +49,7 @@ class OverlayViewModel(
     private val appearanceRepository: AppearanceRepository,
     private val catalog: AssetCatalogRepository,
     private val names: NameRepository,
-    private val resolver: AssetResolver,
+    private val clickCounter: ClickCounter,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
@@ -59,8 +61,6 @@ class OverlayViewModel(
 
     private var appearanceJob: Job? = null
     private var appearance: Appearance? = null
-    private var lastReportedClicks = 0L
-    private var lastReportAt = 0L
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
     private var openInFlight = false
@@ -81,8 +81,12 @@ class OverlayViewModel(
             }
         }
         viewModelScope.launch {
+            clickCounter.clicks.collect { clicks -> state.update { it.copy(clicks = maxOf(it.clicks, clicks)) } }
+        }
+        viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) return@collect
+                clickCounter.syncFromServer(me.totalClickCount)
                 state.update {
                     it.copy(
                         me = me,
@@ -117,11 +121,6 @@ class OverlayViewModel(
                 val now = System.currentTimeMillis()
                 state.update { it.copy(now = now) }
                 val current = state.value
-                if (current.clicks > lastReportedClicks && now - lastReportAt >= 1_200) {
-                    lastReportAt = now
-                    lastReportedClicks = current.clicks
-                    socket.report(current.clicks)
-                }
                 if (current.autoClaim && now - lastOpenFailureAt > 30_000) {
                     val place = nextChest(current.me, now, current.availableClicks)
                     if (place != null) openChest(place)
@@ -131,7 +130,8 @@ class OverlayViewModel(
     }
 
     fun tap() {
-        state.update { it.copy(clicks = it.clicks + 1) }
+        clickCounter.tap()
+        state.update { it.copy(clicks = maxOf(it.clicks, clickCounter.clicks.value)) }
     }
 
     fun openChest(place: String) {
@@ -167,7 +167,6 @@ class OverlayViewModel(
                             consume = it.consume + result.clickConsume,
                         )
                     }
-                    socket.report(state.value.clicks)
                     runCatching { repository.refreshMe() }
                     runCatching { repository.refreshBag() }
                 }
@@ -200,12 +199,16 @@ class OverlayViewModel(
 
     private fun updateUrls() {
         val current = state.value
+        val characterId = appearance?.characterId ?: current.me?.characterId
         val characterName = appearance?.characterName ?: current.me?.characterName
+        val accessoryId = appearance?.accessoryId ?: current.me?.accessoryId
         val accessoryName = appearance?.accessoryName ?: current.me?.accessoryName
         state.update {
             it.copy(
-                characterUrl = resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName),
-                accessoryUrl = resolver.imageUrlByName(accessoryName),
+                characterId = characterId,
+                characterName = characterName,
+                accessoryId = accessoryId,
+                accessoryName = accessoryName,
             )
         }
     }

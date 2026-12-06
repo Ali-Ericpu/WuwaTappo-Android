@@ -36,7 +36,7 @@ import com.rainccup.wuwatappo.MainActivity
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
-import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -84,7 +84,7 @@ class OverlayService : Service() {
                         appearanceRepository = getKoin().get<AppearanceRepository>(),
                         catalog = getKoin().get<AssetCatalogRepository>(),
                         names = getKoin().get<NameRepository>(),
-                        resolver = getKoin().get<AssetResolver>(),
+                        clickCounter = getKoin().get<ClickCounter>(),
                         socket = getKoin().get<ClickSocket>(),
                     )
                 }
@@ -117,8 +117,6 @@ class OverlayService : Service() {
                         state = state,
                         onTap = viewModel::tap,
                         onDrag = ::dragBy,
-                        onClose = ::closeOverlay,
-                        onOpenApp = ::openApp,
                         onChest = viewModel::openChest,
                     )
                 }

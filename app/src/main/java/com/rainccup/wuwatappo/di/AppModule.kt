@@ -11,6 +11,7 @@ import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.CacheRepository
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.DeviceIdentity
 import com.rainccup.wuwatappo.core.data.ImageExportRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
@@ -63,6 +64,7 @@ val appModule = module {
     single { AssetResolver(get(), get()) }
     single { ImageExportRepository(androidContext(), get()) }
     single { ClickSocket(get(), get(), get()) }
+    single { ClickCounter(get()) }
     single {
         ImageLoader.Builder(androidContext())
             .components {
@@ -82,6 +84,7 @@ val appModule = module {
             repository = get(),
             settings = get(),
             appearanceRepository = get(),
+            clickCounter = get(),
             socket = get(),
         )
     }
@@ -105,6 +108,7 @@ val appModule = module {
             tappo = get(),
             catalog = get(),
             names = get(),
+            clickCounter = get(),
             socket = get(),
         )
     }

@@ -324,7 +324,7 @@ fun SynthesisScreen(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     RemoteImage(
-                        url = resolver.imageUrlByName(result.assetName),
+                        url = resolver.rewardImageUrl(result.assetId, result.assetName),
                         fallbackUrl = resolver.fallbackForName(result.assetName),
                         modifier = Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(16.dp),

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,11 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
 import com.rainccup.wuwatappo.feature.home.CharacterStage
 import com.rainccup.wuwatappo.feature.home.FloatingParticle
@@ -46,20 +46,18 @@ fun OverlayScreen(
     state: OverlayUiState,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
-    onClose: () -> Unit,
-    onOpenApp: () -> Unit,
     onChest: (String) -> Unit,
 ) {
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var tapPulse by remember { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
     val leftReady = (state.me?.leftChest ?: 0) <= state.now
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
 
     Box(
         Modifier
-            .fillMaxSize()
+            .wrapContentSize()
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
@@ -68,125 +66,91 @@ fun OverlayScreen(
             }
             .padding(4.dp),
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxWidth(),
+        ) {
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = 4.dp)
-                        .pointerInput(Unit) {
-                            detectTapGestures {
-                                nextParticleId += 1
-                                particles = particles + nextParticleId
-                                onTap()
-                            }
-                        },
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    CharacterStage(
-                        characterUrl = state.characterUrl,
-                        accessoryUrl = state.accessoryUrl,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                Column(
-                    Modifier
-                        .align(Alignment.CenterEnd),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (leftReady || state.alwaysShowChest) {
-                        ChestBubble(
-                            unlockAt = state.me?.leftChest ?: 0,
-                            now = state.now,
-                            ready = leftReady,
-                            onClick = { onChest("left") },
-                        )
-                    }
-                    if (rightReady || state.alwaysShowChest) {
-                        ChestBubble(
-                            unlockAt = state.me?.rightChest ?: 0,
-                            now = state.now,
-                            ready = rightReady,
-                            onClick = { onChest("right") },
-                        )
-                    }
-                }
-
-                particles.forEach { id ->
-                    key(id) {
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 34.dp),
-                        ) {
-                            FloatingParticle(
-                                seed = id,
-                                onFinished = { particles = particles - id },
-                            )
+                    .fillMaxSize()
+                    .padding(bottom = 8.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            nextParticleId += 1
+                            particles = particles + nextParticleId
+                            tapPulse += 1
+                            onTap()
                         }
-                    }
-                }
-            }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                    },
+                contentAlignment = Alignment.BottomCenter,
             ) {
-                if (state.showClickCount) {
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.surface.copy(alpha = 0.92f))
-                            .border(1.dp, colors.outline, RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("✦", color = colors.primary, fontSize = 12.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            formatNumber(state.availableClicks),
-                            color = colors.onSurface,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(colors.surface.copy(alpha = 0.92f))
-                        .border(1.dp, colors.outline, CircleShape)
-                        .clickable { menuOpen = !menuOpen },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("☰", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                }
+                CharacterStage(
+                    characterId = state.characterId,
+                    characterName = state.characterName,
+                    accessoryId = state.accessoryId,
+                    accessoryName = state.accessoryName,
+                    modifier = Modifier.fillMaxSize(),
+                    tapPulse = tapPulse,
+                )
             }
-        }
 
-        if (menuOpen) {
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 44.dp),
+                    .padding(bottom = 26.dp),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OverlayMenuItem(stringResource(R.string.overlay_menu_open)) {
-                    menuOpen = false
-                    onOpenApp()
+                if (leftReady || state.alwaysShowChest) {
+                    ChestBubble(
+                        unlockAt = state.me?.leftChest ?: 0,
+                        now = state.now,
+                        ready = leftReady,
+                        onClick = { onChest("left") },
+                    )
                 }
-                OverlayMenuItem(stringResource(R.string.overlay_menu_close)) {
-                    menuOpen = false
-                    onClose()
+                if (rightReady || state.alwaysShowChest) {
+                    ChestBubble(
+                        unlockAt = state.me?.rightChest ?: 0,
+                        now = state.now,
+                        ready = rightReady,
+                        onClick = { onChest("right") },
+                    )
+                }
+            }
+
+            particles.forEach { id ->
+                key(id) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 34.dp),
+                    ) {
+                        FloatingParticle(
+                            seed = id,
+                            onFinished = { particles = particles - id },
+                        )
+                    }
+                }
+            }
+            if (state.showClickCount) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.surface.copy(alpha = 0.92f))
+                        .border(1.dp, colors.outline, CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                        .align(Alignment.BottomCenter),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("✦", color = colors.primary, fontSize = 12.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        formatNumber(state.availableClicks),
+                        color = colors.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
@@ -227,20 +191,5 @@ private fun ChestBubble(
                 fontSize = 9.sp,
             )
         }
-    }
-}
-
-@Composable
-private fun OverlayMenuItem(text: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(colors.surface.copy(alpha = 0.96f))
-            .border(1.dp, colors.outline, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(text, color = colors.onSurface, fontSize = 10.sp)
     }
 }

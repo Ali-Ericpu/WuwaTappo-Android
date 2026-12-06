@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.ApiException
@@ -46,14 +47,13 @@ class HomeViewModel(
     private val repository: TappoRepository,
     private val settings: SettingsRepository,
     private val appearanceRepository: AppearanceRepository,
+    private val clickCounter: ClickCounter,
     private val socket: ClickSocket,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState>
         field = MutableStateFlow(HomeUiState())
 
-    private var lastReportedClicks = 0L
-    private var lastReportAt = 0L
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
     private var ticker: Job? = null
@@ -63,8 +63,12 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
+            clickCounter.clicks.collect { clicks -> state.update { it.copy(clicks = maxOf(it.clicks, clicks)) } }
+        }
+        viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) return@collect
+                clickCounter.syncFromServer(me.totalClickCount)
                 state.update { current ->
                     current.copy(
                         me = me,
@@ -105,12 +109,6 @@ class HomeViewModel(
                 state.update { it.copy(now = now) }
 
                 val current = state.value
-                if (current.clicks > lastReportedClicks && now - lastReportAt >= 1_200) {
-                    lastReportAt = now
-                    lastReportedClicks = current.clicks
-                    socket.report(current.clicks)
-                }
-
                 if (current.autoClaim && !current.busy && current.reward == null &&
                     now - lastOpenFailureAt > 30_000
                 ) {
@@ -122,7 +120,8 @@ class HomeViewModel(
     }
 
     fun tap() {
-        state.update { it.copy(clicks = it.clicks + 1) }
+        clickCounter.tap()
+        state.update { it.copy(clicks = maxOf(it.clicks, clickCounter.clicks.value)) }
     }
 
     fun openChest(place: String) {
@@ -165,7 +164,6 @@ class HomeViewModel(
                             reward = result,
                         )
                     }
-                    socket.report(state.value.clicks)
                     refreshUser()
                     runCatching { repository.refreshBag() }
                 }
@@ -309,6 +307,7 @@ class HomeViewModel(
             } else {
                 me
             }
+            clickCounter.syncFromServer(me.totalClickCount)
             state.update { it.copy(me = merged, clicks = maxOf(it.clicks, me.totalClickCount)) }
         }
     }

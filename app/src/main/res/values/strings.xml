@@ -171,6 +171,7 @@
     <string name="settings_random_accessory">随机更换配件</string>
     <string name="settings_random_accessory_desc">开启后，每 30 分钟随机更换配件一次</string>
     <string name="settings_random_scope">随机范围</string>
+    <string name="settings_random_accessory_locked">预设范围下，角色与配件一起更换</string>
     <string name="settings_random_scope_bag">背包</string>
     <string name="settings_random_scope_presets">预设</string>
     <string name="settings_show_click_count">显示点击计数</string>

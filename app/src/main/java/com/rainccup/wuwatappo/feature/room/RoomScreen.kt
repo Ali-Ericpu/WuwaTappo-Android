@@ -230,10 +230,11 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             row.forEach { member ->
                                 MemberCard(
                                     member = member,
-                                    imageUrl = resolver.imageUrlByName(
+                                    imageUrl = resolver.rewardImageUrl(
+                                        member.characterAssetId,
                                         bag
                                             .firstOrNull { it.assetId == member.characterAssetId }
-                                            ?.assetName
+                                            ?.assetName,
                                     ),
                                     modifier = Modifier.weight(1f),
                                 )
