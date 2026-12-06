@@ -33,6 +33,7 @@ data class OverlayUiState(
     val online: Boolean = false,
     val autoClaim: Boolean = false,
     val alwaysShowChest: Boolean = false,
+    val showClickCount: Boolean = true,
     val darkTheme: Boolean = false,
     val now: Long = System.currentTimeMillis(),
 ) {
@@ -101,6 +102,9 @@ class OverlayViewModel(
         }
         viewModelScope.launch {
             settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
         }
         viewModelScope.launch {
             socket.status.collect { status ->

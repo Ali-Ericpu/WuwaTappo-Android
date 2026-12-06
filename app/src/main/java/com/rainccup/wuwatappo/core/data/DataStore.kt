@@ -32,6 +32,7 @@ object PrefKeys {
     val randomAccessory = booleanPreferencesKey("random_accessory")
     val randomScope = stringPreferencesKey("random_scope")
     val alwaysShowChest = booleanPreferencesKey("always_show_chest")
+    val showClickCount = booleanPreferencesKey("show_click_count")
 
     val assetsTs = longPreferencesKey("assets_ts")
     val dictTs = longPreferencesKey("dict_ts")

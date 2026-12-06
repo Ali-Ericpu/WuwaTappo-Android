@@ -38,6 +38,7 @@ data class SettingsUiState(
     val randomAccessory: Boolean = false,
     val randomScope: String = "bag",
     val alwaysShowChest: Boolean = false,
+    val showClickCount: Boolean = true,
     val busy: Boolean = false,
     val message: UiMessage? = null,
 )
@@ -91,6 +92,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
         }
+        viewModelScope.launch {
+            settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
+        }
     }
 
     fun setAutoClaim(enabled: Boolean) {
@@ -142,6 +146,10 @@ class SettingsViewModel(
 
     fun setAlwaysShowChest(enabled: Boolean) {
         viewModelScope.launch { settings.setAlwaysShowChest(enabled) }
+    }
+
+    fun setShowClickCount(enabled: Boolean) {
+        viewModelScope.launch { settings.setShowClickCount(enabled) }
     }
 
     fun startOverlay() {

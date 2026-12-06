@@ -190,6 +190,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         ) { viewModel.setRandomScope("presets") }
                     }
                     ToggleRow(
+                        label = stringResource(R.string.settings_show_click_count),
+                        subtitle = stringResource(R.string.settings_show_click_count_desc),
+                        checked = state.showClickCount,
+                        onChange = viewModel::setShowClickCount,
+                    )
+                    ToggleRow(
                         label = stringResource(R.string.settings_always_show_chest),
                         subtitle = stringResource(R.string.settings_always_show_chest_desc),
                         checked = state.alwaysShowChest,

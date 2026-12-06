@@ -22,6 +22,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val alwaysShowChest: Flow<Boolean> = dataStore.data.map { it[PrefKeys.alwaysShowChest] ?: false }
 
+    val showClickCount: Flow<Boolean> = dataStore.data.map { it[PrefKeys.showClickCount] ?: true }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -48,6 +50,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAlwaysShowChest(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.alwaysShowChest] = enabled }
+    }
+
+    suspend fun setShowClickCount(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.showClickCount] = enabled }
     }
 
     companion object {

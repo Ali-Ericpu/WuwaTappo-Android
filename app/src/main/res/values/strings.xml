@@ -173,6 +173,8 @@
     <string name="settings_random_scope">随机范围</string>
     <string name="settings_random_scope_bag">背包</string>
     <string name="settings_random_scope_presets">预设</string>
+    <string name="settings_show_click_count">显示点击计数</string>
+    <string name="settings_show_click_count_desc">在悬浮窗下方显示点击次数</string>
     <string name="settings_always_show_chest">总是展示宝箱</string>
     <string name="settings_always_show_chest_desc">总是显示宝箱倒计时</string>
     <string name="overlay_menu_open">打开应用</string>

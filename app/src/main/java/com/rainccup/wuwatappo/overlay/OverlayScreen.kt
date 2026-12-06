@@ -138,22 +138,24 @@ fun OverlayScreen(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(colors.surface.copy(alpha = 0.92f))
-                        .border(1.dp, colors.outline, RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("✦", color = colors.primary, fontSize = 12.sp)
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        formatNumber(state.availableClicks),
-                        color = colors.onSurface,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                if (state.showClickCount) {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.surface.copy(alpha = 0.92f))
+                            .border(1.dp, colors.outline, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("✦", color = colors.primary, fontSize = 12.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            formatNumber(state.availableClicks),
+                            color = colors.onSurface,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Box(
