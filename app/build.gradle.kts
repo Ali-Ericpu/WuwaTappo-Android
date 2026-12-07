@@ -43,7 +43,7 @@ kotlin {
 android {
     namespace = "com.rainccup.wuwatappo"
     compileSdk = 37
-    compileSdkMinor = 1
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.rainccup.wuwatappo"
@@ -133,7 +133,10 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.foundation)
-    implementation(libs.compose.material3)
+
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.glass)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit.junit)

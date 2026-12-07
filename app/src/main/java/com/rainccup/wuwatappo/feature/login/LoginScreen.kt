@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.feature.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,13 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
@@ -49,6 +52,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.TappoBackground
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.ui.asText
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -84,7 +88,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                 Spacer(Modifier.height(18.dp))
                 Text(
                     stringResource(R.string.login_brand),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 5.sp,
@@ -92,7 +96,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(R.string.login_subtitle),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 12.sp,
                     letterSpacing = 2.sp,
                 )
@@ -100,54 +104,32 @@ fun LoginScreen(viewModel: LoginViewModel) {
 
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
-                        Text(
-                            stringResource(R.string.login_phone_label),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
+                        TextField(
                             value = phone,
                             onValueChange = { value ->
                                 phone = value.filter { it.isDigit() }.take(11)
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.login_phone_hint),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 13.sp,
-                                )
-                            },
+                            label = stringResource(R.string.login_phone_label),
+                            useLabelAsPlaceholder = false,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            shape = MaterialTheme.shapes.medium,
+                            cornerRadius = 14.dp,
                             colors = fieldColors(),
                         )
                         Spacer(Modifier.height(14.dp))
-                        Text(
-                            stringResource(R.string.login_code_label),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                        )
-                        Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
+                            TextField(
                                 value = code,
                                 onValueChange = { value ->
                                     code = value.filter { it.isDigit() }.take(6)
                                 },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.login_code_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 13.sp,
-                                    )
-                                },
+                                label = stringResource(R.string.login_code_label),
+                                useLabelAsPlaceholder = false,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberSigned),
-                                shape = MaterialTheme.shapes.medium,
+                                cornerRadius = 14.dp,
                                 colors = fieldColors(),
                             )
                             Spacer(Modifier.width(10.dp))
@@ -188,7 +170,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 error,
-                                color = MaterialTheme.colorScheme.error,
+                                color = MiuixTheme.colorScheme.error,
                                 fontSize = 12.sp,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -216,31 +198,28 @@ fun LoginScreen(viewModel: LoginViewModel) {
                     modifier = Modifier.clickable { showDisclaimer = true },
                 ) {
                     Checkbox(
-                        checked = agreed,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                if (hasReadDisclaimer) agreed = true else showDisclaimer = true
-                            } else {
+                        state = ToggleableState(agreed),
+                        onClick = {
+                            if (agreed) {
                                 agreed = false
+                            } else if (hasReadDisclaimer) {
+                                agreed = true
+                            } else {
+                                showDisclaimer = true
                             }
-                        },
-                        modifier = Modifier.size(30.dp),
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        }
                     )
+                    Spacer(Modifier.width(14.dp))
                     Text(
                         stringResource(R.string.login_agreement),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 16.sp,
                     )
                 }
                 Spacer(Modifier.height(22.dp))
                 Text(
                     stringResource(R.string.login_footer),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.85f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 17.sp,
@@ -279,14 +258,10 @@ fun LoginScreen(viewModel: LoginViewModel) {
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-    cursorColor = MaterialTheme.colorScheme.primary,
-    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+private fun fieldColors() = TextFieldDefaults.textFieldColors(
+    backgroundColor = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+    labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    borderColor = MiuixTheme.colorScheme.primary,
 )
 
 
@@ -299,25 +274,25 @@ private fun DisclaimerDialog(onDismiss: () -> Unit, onAccept: () -> Unit) {
             remaining -= 1
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    WuwaDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxHeight(0.85f),
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(18.dp),
+                .fillMaxHeight(),
         ) {
             Text(
                 stringResource(R.string.disclaimer_title),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MiuixTheme.colorScheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.disclaimer_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 10.sp,
             )
             Spacer(Modifier.height(12.dp))
@@ -329,7 +304,7 @@ private fun DisclaimerDialog(onDismiss: () -> Unit, onAccept: () -> Unit) {
             ) {
                 Text(
                     stringResource(R.string.disclaimer_content),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 12.sp,
                     lineHeight = 19.sp,
                 )

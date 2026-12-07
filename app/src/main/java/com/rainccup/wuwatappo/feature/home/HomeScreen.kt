@@ -24,10 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,10 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import org.koin.compose.koinInject
@@ -90,7 +92,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 10.dp),
+                .padding(bottom = 104.dp),
         ) {
             Row(
                 Modifier
@@ -109,8 +111,8 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         me?.nickname ?: stringResource(R.string.home_player_loading),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        style = MaterialTheme.typography.titleMedium,
+                        color = MiuixTheme.colorScheme.onBackground,
+                        style = MiuixTheme.textStyles.title2,
                     )
                     Text(
                         stringResource(
@@ -118,7 +120,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                             session?.player?.level ?: 0,
                             me?.playerId ?: session?.player?.playerId?.toString().orEmpty(),
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 10.sp,
                     )
                 }
@@ -128,16 +130,16 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         .clip(CircleShape)
                         .background(
                             if (state.online) {
-                                MaterialTheme.colorScheme.tertiary
+                                successColor()
                             } else {
-                                MaterialTheme.colorScheme.outline
+                                MiuixTheme.colorScheme.outline
                             }
                         )
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
                     stringResource(if (state.online) R.string.home_sync_online else R.string.home_offline),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 10.sp,
                 )
             }
@@ -160,16 +162,16 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 )
                 Text(
                     stringResource(R.string.home_switch_appearance),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     fontSize = 11.sp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 10.dp, end = 12.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.9f))
                         .border(
                             1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.5f),
                             RoundedCornerShape(50)
                         )
                         .clickable {
@@ -188,7 +190,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             ) {
                 Text(
                     stringResource(R.string.home_chests),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                 )
                 Spacer(Modifier.width(10.dp))
@@ -206,7 +208,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     stringResource(R.string.home_auto_claim),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 10.sp,
                 )
                 Spacer(Modifier.width(2.dp))
@@ -214,11 +216,11 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     checked = state.autoClaim,
                     onCheckedChange = viewModel::toggleAutoClaim,
                     modifier = Modifier.scale(0.7f),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    colors = SwitchDefaults.switchColors(
+                        checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MiuixTheme.colorScheme.primary,
+                        uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
                     ),
                 )
             }
@@ -256,31 +258,31 @@ fun HomeScreen(viewModel: HomeViewModel) {
                     label = stringResource(R.string.home_total_clicks),
                     value = formatNumber(state.clicks),
                     modifier = Modifier.weight(1f),
-                    accent = MaterialTheme.colorScheme.onBackground,
+                    accent = MiuixTheme.colorScheme.onBackground,
                 )
                 Box(
                     Modifier
                         .width(1.dp)
                         .height(24.dp)
-                        .background(MaterialTheme.colorScheme.outline)
+                        .background(MiuixTheme.colorScheme.outline)
                 )
                 StatBlock(
                     label = stringResource(R.string.home_consumed_clicks),
                     value = formatNumber(state.consume),
                     modifier = Modifier.weight(1f),
-                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                    accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Box(
                     Modifier
                         .width(1.dp)
                         .height(24.dp)
-                        .background(MaterialTheme.colorScheme.outline)
+                        .background(MiuixTheme.colorScheme.outline)
                 )
                 StatBlock(
                     label = stringResource(R.string.home_chest_cost),
                     value = "1000",
                     modifier = Modifier.weight(0.8f),
-                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                    accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -291,7 +293,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             onConsumed = viewModel::clearMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(bottom = 110.dp),
         )
     }
 
@@ -351,12 +353,12 @@ private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit) {
             .background(
                 Brush.radialGradient(
                     listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.95f),
-                        MaterialTheme.colorScheme.primary,
+                        MiuixTheme.colorScheme.primary.copy(alpha = 0.95f),
+                        MiuixTheme.colorScheme.primary,
                     )
                 )
             )
-            .border(3.dp, MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .border(3.dp, MiuixTheme.colorScheme.primaryContainer, CircleShape)
             .clickable(interactionSource = interaction, indication = null) {
                 onTap()
                 scope.launch {
@@ -369,13 +371,13 @@ private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 stringResource(R.string.home_tap),
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = MiuixTheme.colorScheme.onPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 stringResource(R.string.home_tap_english),
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
+                color = MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
                 fontSize = 10.sp,
                 letterSpacing = 3.sp,
             )
@@ -392,17 +394,18 @@ private fun RewardDialog(
     fallbackUrl: String?,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    val colors = MiuixTheme.colorScheme
+    WuwaDialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(colors.surface)
-                .padding(18.dp),
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(title, color = colors.onSurfaceVariant, fontSize = 12.sp, letterSpacing = 2.sp)
+            Text(
+                title,
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+                letterSpacing = 2.sp,
+            )
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier

@@ -22,8 +22,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
@@ -45,6 +44,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.Preset
 
@@ -102,21 +102,21 @@ internal fun WardrobeDialog(
         }
     }
 
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val items = when (tab) {
         TYPE_CHARACTER -> bag.filter { it.assetType == TYPE_CHARACTER }
         TYPE_ACCESSORY -> bag.filter { it.assetType == TYPE_ACCESSORY }
         else -> allowedEmotes
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    WuwaDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxHeight(0.92f),
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(colors.surface)
-                .padding(18.dp),
+                .fillMaxHeight(),
         ) {
             Text(
                 stringResource(R.string.wardrobe_title),
@@ -127,7 +127,7 @@ internal fun WardrobeDialog(
             Spacer(Modifier.height(3.dp))
             Text(
                 stringResource(R.string.wardrobe_subtitle),
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariantSummary,
                 fontSize = 10.sp,
             )
 
@@ -135,13 +135,13 @@ internal fun WardrobeDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.wardrobe_presets),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     stringResource(R.string.wardrobe_preset_server_hint),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 9.sp,
                 )
             }
@@ -193,7 +193,7 @@ internal fun WardrobeDialog(
             if (tab == TYPE_EMOTE) {
                 Text(
                     stringResource(R.string.wardrobe_emote_slots, selectedEmotes.size, EMOTE_SLOT_COUNT),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 10.sp,
                 )
                 Spacer(Modifier.height(5.dp))
@@ -213,7 +213,7 @@ internal fun WardrobeDialog(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.wardrobe_emote_rule),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 9.sp,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -242,7 +242,7 @@ internal fun WardrobeDialog(
                 )
                 Text(
                     stringResource(R.string.wardrobe_preview),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 9.sp,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -360,7 +360,7 @@ internal fun WardrobeDialog(
 
 @Composable
 private fun ServerEmptyPreset(slot: Int) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Column(
         Modifier
             .width(76.dp)
@@ -371,10 +371,10 @@ private fun ServerEmptyPreset(slot: Int) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("—", color = colors.onSurfaceVariant, fontSize = 14.sp)
+        Text("—", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
         Text(
             stringResource(R.string.wardrobe_preset_empty, slot + 1),
-            color = colors.onSurfaceVariant,
+            color = colors.onSurfaceVariantSummary,
             fontSize = 8.sp,
         )
     }
@@ -390,7 +390,7 @@ private fun PresetCard(
     onClick: () -> Unit,
     onReplace: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Box(
         Modifier
             .width(76.dp)
@@ -411,7 +411,7 @@ private fun PresetCard(
             )
             Text(
                 name,
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariantSummary,
                 fontSize = 8.sp,
                 maxLines = 1,
             )
@@ -435,7 +435,7 @@ private fun PresetCard(
         if (preset.emoteIds.isNotEmpty()) {
             Text(
                 "×${preset.emoteIds.size}",
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariantSummary,
                 fontSize = 7.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.dp),
             )
@@ -450,7 +450,7 @@ private fun EmoteSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Box(
         modifier
             .aspectRatio(1f)
@@ -466,7 +466,7 @@ private fun EmoteSlot(
         contentAlignment = Alignment.Center,
     ) {
         if (emoteId == null) {
-            Text("+", color = colors.onSurfaceVariant, fontSize = 18.sp)
+            Text("+", color = colors.onSurfaceVariantSummary, fontSize = 18.sp)
         } else {
             RemoteImage(
                 url = resolver.rewardImageUrl(emoteId, null),
@@ -487,7 +487,7 @@ private fun WardrobeCell(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Column(
         Modifier
             .clip(RoundedCornerShape(10.dp))
@@ -516,7 +516,7 @@ private fun WardrobeCell(
         Spacer(Modifier.height(2.dp))
         Text(
             name,
-            color = colors.onSurfaceVariant,
+            color = colors.onSurfaceVariantSummary,
             fontSize = 8.sp,
             maxLines = 1,
         )

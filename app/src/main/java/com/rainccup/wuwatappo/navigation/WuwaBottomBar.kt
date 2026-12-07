@@ -1,31 +1,19 @@
 package com.rainccup.wuwatappo.navigation
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class TabItem(
     val route: Route,
@@ -42,47 +30,27 @@ private val tabs = listOf(
 )
 
 @Composable
-fun WuwaBottomBar(current: Route, onSelect: (Route) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { tab ->
-            val selected = tab.route == current
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onSelect(tab.route) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    painter = painterResource(tab.icon),
-                    contentDescription = stringResource(tab.label),
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(tab.label),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontSize = 9.sp,
-                )
-            }
-        }
+fun WuwaBottomBar(current: Route, backdrop: Backdrop?, onSelect: (Route) -> Unit) {
+    val items = tabs.map { tab ->
+        GlassNavigationItem(
+            icon = ImageVector.vectorResource(tab.icon),
+            label = stringResource(tab.label),
+            contentDescription = stringResource(tab.label),
+        )
     }
+    val selectedIndex = tabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
+
+    GlassNavigationBar(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelect = { index -> tabs.getOrNull(index)?.let { onSelect(it.route) } },
+        backdrop = backdrop,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        selectedColor = MiuixTheme.colorScheme.onBackground,
+        unselectedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.18f),
+        indicatorPressedColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.28f),
+    )
 }

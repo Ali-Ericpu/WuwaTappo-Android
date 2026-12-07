@@ -20,9 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,7 +79,7 @@ internal fun CooldownBubble(
     } else {
         formatDuration(unlockAt - now)
     }
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
@@ -261,7 +262,7 @@ internal fun FloatingParticle(seed: Long, onFinished: () -> Unit) {
     }
     Text(
         "+1",
-        color = MaterialTheme.colorScheme.primary,
+        color = MiuixTheme.colorScheme.primary,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
@@ -288,7 +289,7 @@ internal fun AppearanceOverlay(
         if (characterId == null && characterName == null) {
             Text(
                 "TAPPO",
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                color = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 8.sp,
@@ -344,11 +345,11 @@ internal fun CountBanner(clicks: String, refreshing: Boolean, onRefresh: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
     ) {
-        Text("✦", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
+        Text("✦", color = MiuixTheme.colorScheme.primary, fontSize = 18.sp)
         Spacer(Modifier.width(8.dp))
         Text(
             clicks,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = MiuixTheme.colorScheme.onBackground,
             fontSize = 30.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.sp,
@@ -357,18 +358,22 @@ internal fun CountBanner(clicks: String, refreshing: Boolean, onRefresh: () -> U
         Box(
             Modifier
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(MiuixTheme.colorScheme.surfaceVariant)
                 .clickable(enabled = !refreshing) { onRefresh() }
                 .padding(7.dp),
         ) {
             if (refreshing) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(15.dp),
+                    size = 15.dp,
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = MiuixTheme.colorScheme.primary,
+                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    ),
                 )
             } else {
-                RefreshIcon(Modifier.size(15.dp), MaterialTheme.colorScheme.primary)
+                RefreshIcon(Modifier.size(15.dp), MiuixTheme.colorScheme.primary)
             }
         }
     }
@@ -385,12 +390,12 @@ internal fun AvatarImage(url: String?, nickname: String, modifier: Modifier = Mo
         )
     } else {
         Box(
-            modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier.background(MiuixTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 nickname.take(1),
-                color = MaterialTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
             )
         }

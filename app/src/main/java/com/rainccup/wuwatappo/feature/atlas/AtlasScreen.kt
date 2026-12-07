@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,8 +21,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,11 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
+import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.AtlasItem
@@ -108,19 +112,19 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.atlas_title),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MiuixTheme.colorScheme.onBackground,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     stringResource(R.string.atlas_summary, ownedCount, items.size),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                 )
             }
             Text(
                 stringResource(R.string.common_refresh),
-                color = MaterialTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.primary,
                 fontSize = 12.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -175,6 +179,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = 104.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -198,7 +203,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             onConsumed = viewModel::clearMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(bottom = 110.dp),
         )
     }
 
@@ -226,7 +231,7 @@ private fun AtlasCell(
     owned: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val rarity = rarityColor(item.rarity)
     Column(
         Modifier
@@ -257,7 +262,7 @@ private fun AtlasCell(
             if (!owned) {
                 Text(
                     stringResource(R.string.atlas_not_collected),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 9.sp,
                 )
             }
@@ -265,7 +270,7 @@ private fun AtlasCell(
         Spacer(Modifier.height(4.dp))
         Text(
             label,
-            color = if (owned) colors.onSurface else colors.onSurfaceVariant,
+            color = if (owned) colors.onSurface else colors.onSurfaceVariantSummary,
             fontSize = 9.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -284,14 +289,10 @@ private fun AtlasDetail(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    val colors = MiuixTheme.colorScheme
+    WuwaDialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(colors.surface)
-                .padding(18.dp),
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -320,7 +321,7 @@ private fun AtlasDetail(
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(if (owned) R.string.atlas_owned else R.string.atlas_not_owned),
-                color = if (owned) colors.tertiary else colors.onSurfaceVariant,
+                color = if (owned) successColor() else colors.onSurfaceVariantSummary,
                 fontSize = 11.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -331,12 +332,11 @@ private fun AtlasDetail(
                     modifier = Modifier.weight(1f),
                     enabled = !saving,
                 )
-                androidx.compose.material3.OutlinedButton(
+                GhostButton(
+                    text = stringResource(R.string.common_close),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.common_close))
-                }
+                )
             }
         }
     }
@@ -364,7 +364,7 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+        Text(label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 10.sp)
         Chip(allLabel, selected == FILTER_ALL) { onSelect(FILTER_ALL) }
         options.forEach { option ->
             Chip(optionLabel(option), selected == option) { onSelect(option) }

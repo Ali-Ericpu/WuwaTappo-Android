@@ -1,8 +1,8 @@
 package com.rainccup.wuwatappo.navigation
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -18,6 +19,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.rainccup.wuwatappo.AppViewModel
+import com.rainccup.wuwatappo.core.designsystem.component.TappoBackground
 import com.rainccup.wuwatappo.feature.atlas.AtlasScreen
 import com.rainccup.wuwatappo.feature.bag.BagScreen
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
@@ -31,6 +33,7 @@ import com.rainccup.wuwatappo.feature.settings.SettingsScreen
 import com.rainccup.wuwatappo.feature.settings.SettingsViewModel
 import com.rainccup.wuwatappo.feature.synthesis.SynthesisScreen
 import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 private val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Route.Settings)
 
@@ -58,54 +61,64 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
 
     val current = backStack.lastOrNull()
     val showBottomBar = session != null && current in tabRoutes
+    val backdrop = rememberLayerBackdrop()
 
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
-            NavDisplay(
-                backStack = backStack,
-                modifier = Modifier.fillMaxSize(),
-                onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(),
-                ),
-                entryProvider = entryProvider {
-                    entry<Route.Login> {
-                        LoginScreen(viewModel = koinViewModel<LoginViewModel>())
-                    }
-                    entry<Route.Home> {
-                        HomeScreen(viewModel = koinViewModel<HomeViewModel>())
-                    }
-                    entry<Route.Bag> {
-                        BagScreen(
-                            viewModel = koinViewModel<CollectionViewModel>(),
-                            onOpenSynthesis = { backStack.add(Route.Synthesis) },
-                        )
-                    }
-                    entry<Route.Atlas> {
-                        AtlasScreen(koinViewModel<CollectionViewModel>())
-                    }
-                    entry<Route.Synthesis> {
-                        SynthesisScreen(
-                            viewModel = koinViewModel<CollectionViewModel>(),
-                            onBack = { backStack.removeAt(backStack.lastIndex) },
-                        )
-                    }
-                    entry<Route.Room> {
-                        RoomScreen(viewModel = koinViewModel<RoomViewModel>())
-                    }
-                    entry<Route.Settings> {
-                        SettingsScreen(viewModel = koinViewModel<SettingsViewModel>())
-                    }
-                },
-            )
+    Box(Modifier.fillMaxSize()) {
+        TappoBackground(backdrop = backdrop) {
+            Box(Modifier.fillMaxSize()) {
+                NavDisplay(
+                    backStack = backStack,
+                    modifier = Modifier.fillMaxSize(),
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                    entryProvider = entryProvider {
+                        entry<Route.Login> {
+                            LoginScreen(viewModel = koinViewModel<LoginViewModel>())
+                        }
+                        entry<Route.Home> {
+                            HomeScreen(viewModel = koinViewModel<HomeViewModel>())
+                        }
+                        entry<Route.Bag> {
+                            BagScreen(
+                                viewModel = koinViewModel<CollectionViewModel>(),
+                                onOpenSynthesis = { backStack.add(Route.Synthesis) },
+                            )
+                        }
+                        entry<Route.Atlas> {
+                            AtlasScreen(koinViewModel<CollectionViewModel>())
+                        }
+                        entry<Route.Synthesis> {
+                            SynthesisScreen(
+                                viewModel = koinViewModel<CollectionViewModel>(),
+                                onBack = { backStack.removeAt(backStack.lastIndex) },
+                            )
+                        }
+                        entry<Route.Room> {
+                            RoomScreen(viewModel = koinViewModel<RoomViewModel>())
+                        }
+                        entry<Route.Settings> {
+                            SettingsScreen(viewModel = koinViewModel<SettingsViewModel>())
+                        }
+                    },
+                )
+            }
         }
+
         val currentRoute = current as? Route
         if (showBottomBar && currentRoute != null) {
-            WuwaBottomBar(currentRoute) { route ->
-                if (backStack.lastOrNull() != route) {
-                    backStack.clear()
-                    backStack.add(route)
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                WuwaBottomBar(currentRoute, backdrop) { route ->
+                    if (backStack.lastOrNull() != route) {
+                        backStack.clear()
+                        backStack.add(route)
+                    }
                 }
             }
         }
@@ -113,6 +126,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
 }
 
 private fun String?.toRoute(): Route = when (this?.lowercase()) {
+    "login" -> Route.Login
     "bag" -> Route.Bag
     "atlas" -> Route.Atlas
     "room" -> Route.Room

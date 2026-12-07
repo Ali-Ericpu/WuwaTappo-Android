@@ -9,13 +9,11 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
-import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -51,23 +49,23 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.rainccup.wuwatappo.MainActivity
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.accessibility.ClickAccessibilityService
 import com.rainccup.wuwatappo.core.data.AppForegroundState
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
 import com.rainccup.wuwatappo.core.data.ClickCounter
+import com.rainccup.wuwatappo.core.data.FullscreenState
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.OverlayScaleState
-import com.rainccup.wuwatappo.accessibility.ClickAccessibilityService
-import com.rainccup.wuwatappo.core.data.FullscreenState
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.theme.WuwaTheme
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -536,20 +534,20 @@ private data class ScreenFrame(
 )
 
 private class OverlayLifecycleOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
-    private val registry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
-    override val lifecycle: Lifecycle get() = registry
+    override val lifecycle: Lifecycle
+        field = LifecycleRegistry(this)
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
     override val viewModelStore = ViewModelStore()
 
     fun start() {
         savedStateController.performAttach()
         savedStateController.performRestore(null)
-        registry.currentState = Lifecycle.State.STARTED
+        lifecycle.currentState = Lifecycle.State.STARTED
     }
 
     fun destroy() {
-        registry.currentState = Lifecycle.State.DESTROYED
+        lifecycle.currentState = Lifecycle.State.DESTROYED
         viewModelStore.clear()
     }
 }

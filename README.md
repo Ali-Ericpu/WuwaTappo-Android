@@ -2,8 +2,12 @@
 
 《鸣潮》桌宠 **Wuwa Tappo** 的 Android 原生重写版本：登录、点击/宝箱、背包、图鉴、合成、房间联机、换装全部可用。
 
+[![Kotlin 2.5.0](https://img.shields.io/badge/kotlin-2.5.0-7F52FF?style=flat)](https://kotlinlang.org/)
+[![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://www.jetbrains.com/compose/)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DA639?style=flat)](LICENSE)
+
 - 版本：**1.0.6**（versionCode 1000）
-- 目标版本：compileSdk 37.1 / minSdk 26 / targetSdk 37
+- 目标版本：compileSdk 37.2 / minSdk 26 / targetSdk 37
 
 ## 功能
 
@@ -20,11 +24,13 @@
 | 悬浮窗 | 角色/宝箱/点击计数悬浮在其他应用上，可拖出屏幕、调尺寸/透明度/触摸穿透、重置位置 |
 | 掉落记录 | 开箱获得角色/配饰/表情时记录名称、分类、稀有度，可在背包右上角查看 |
 
-亮色为默认主题，深色模式在「设置 → 深色模式」切换。
+亮色为默认主题，深色模式在「设置 → 深色模式」切换。界面组件为 Miuix（HyperOS 风格）。
+
+> 玻璃导航在 Android 13（API 33）及以上使用实时模糊与折射；更低版本会自动退化为不透明胶囊表面。
 
 ## 技术栈
 
-- **UI**：Jetpack Compose + Material 3（`compose-bom 2026.12.00`），单 Activity
+- **UI**：Jetpack Compose + **Miuix**
 - **导航**：`androidx.navigation3`（1.3.0-alpha02）`NavDisplay` + `@Serializable` 类型安全路由
 - **网络**：Retrofit 3 + `converter-kotlinx-serialization`；Socket.IO 帧通过 OkHttp WebSocket 手写解析
 - **依赖注入**：Koin 4（`koin-android` / `koin-androidx-compose`）
@@ -63,7 +69,7 @@ app/src/main/java/com/rainccup/wuwatappo/
 
 ## 构建
 
-环境：JDK 25（Gradle 运行）与 Android SDK Platform 37.1。
+环境：JDK 25（Gradle 运行）与 Android SDK Platform 37.2。
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -152,6 +158,12 @@ adb shell am start -n com.rainccup.wuwatappo/.MainActivity --es dsh_tab BAG
 - 登录：手机验证码通过后，如果「查询角色 / 换取 token」这一步断网失败，会保留已通过验证的账号，并显示「重试获取角色 / 重试登录」，不需要重新收验证码
 - 换装：同步失败时保留本地形象并标记待同步，刷新或下次启动会自动补同步；启动时发现服务端形象与本地不一致，会以本地形象为准自动推送
 - 所有网络错误统一以提示展示，不会停留在 loading 状态
+
+## 许可证
+
+本项目源代码采用 [Apache License 2.0](LICENSE) 授权。
+
+《鸣潮》及游戏内角色、配饰、表情等美术资源版权归库洛游戏（Kuro Games）所有，不包含在上述许可证的授权范围内；本应用不主张相关素材的所有权，也不得用于商业用途。
 
 ## 说明
 

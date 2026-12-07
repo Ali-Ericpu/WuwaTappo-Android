@@ -3,29 +3,24 @@ package com.rainccup.wuwatappo.core.designsystem.component
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,36 +34,51 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.asText
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun TappoBackground(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    if (dark) {
-                        listOf(Color(0xFF0A0D13), Color(0xFF05070A))
-                    } else {
-                        listOf(Color(0xFFFFFBF3), Color(0xFFF4EAD8))
-                    }
-                )
+fun TappoBackground(
+    modifier: Modifier = Modifier,
+    backdrop: LayerBackdrop? = null,
+    content: @Composable () -> Unit,
+) {
+    val dark = com.rainccup.wuwatappo.core.designsystem.theme.LocalDarkTheme.current
+    val primary = MiuixTheme.colorScheme.primary
+    val base = modifier
+        .fillMaxSize()
+        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+        .background(
+            Brush.verticalGradient(
+                if (dark) {
+                    listOf(Color(0xFF0A0D13), Color(0xFF05070A))
+                } else {
+                    listOf(Color(0xFFFFFBF3), Color(0xFFF4EAD8))
+                }
             )
-    ) {
+        )
+
+    Box(base) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(colors.primary.copy(alpha = 0.10f), Color.Transparent),
+                    listOf(primary.copy(alpha = 0.10f), Color.Transparent),
                     center = Offset(size.width * 0.5f, size.height * 0.15f),
                     radius = size.width * 0.8f,
                 ),
@@ -91,26 +101,36 @@ fun GoldButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.heightIn(min = 50.dp),
+        cornerRadius = 14.dp,
+        minHeight = 0.dp,
+        insideMargin = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        colors = ButtonDefaults.buttonColorsPrimary(
+            color = MiuixTheme.colorScheme.primary,
+            contentColor = MiuixTheme.colorScheme.onPrimary,
+            disabledColor = MiuixTheme.colorScheme.disabledPrimaryButton,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnPrimaryButton,
         ),
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
+                size = 20.dp,
                 strokeWidth = 2.dp,
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = MiuixTheme.colorScheme.onPrimary,
+                    backgroundColor = Color.Transparent,
+                ),
             )
         } else {
             Text(
                 text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                color = if (enabled) {
+                    MiuixTheme.colorScheme.onPrimary
+                } else {
+                    MiuixTheme.colorScheme.disabledOnPrimaryButton
+                },
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -123,20 +143,23 @@ fun GhostButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, colors.outline, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .background(colors.surface.copy(alpha = 0.7f))
-            .padding(horizontal = 14.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 44.dp),
+        cornerRadius = 12.dp,
+        minHeight = 0.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        colors = ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondaryContainer,
+            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+            disabledColor = MiuixTheme.colorScheme.disabledPrimaryButton,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnPrimaryButton,
+        ),
     ) {
         Text(
-            text = text,
-            color = if (enabled) colors.onSurfaceVariant else colors.outline,
+            text,
+            style = MiuixTheme.textStyles.button,
             fontSize = 13.sp,
         )
     }
@@ -148,13 +171,13 @@ fun SectionLabel(text: String) {
         Box(
             Modifier
                 .size(width = 3.dp, height = 14.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+                .background(MiuixTheme.colorScheme.primary, RoundedCornerShape(2.dp))
         )
         Spacer(Modifier.width(8.dp))
         Text(
             text,
-            color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.titleMedium,
+            color = MiuixTheme.colorScheme.onBackground,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -165,48 +188,65 @@ fun StatBlock(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.onBackground,
+    accent: Color = MiuixTheme.colorScheme.onBackground,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(2.dp))
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        Text(
+            label,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 11.sp,
+        )
     }
 }
 
 @Composable
-fun SurfaceCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.outline.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
-    ) {
-        content()
-    }
+fun SurfaceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(0.dp),
+        colors = CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.surface,
+            contentColor = MiuixTheme.colorScheme.onSurface,
+        ),
+        content = content,
+    )
 }
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant)
-            .border(
-                1.dp,
-                if (selected) colors.primary else colors.outline,
-                RoundedCornerShape(50),
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+    val colors = if (selected) {
+        ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.primary.copy(alpha = 0.16f),
+            contentColor = MiuixTheme.colorScheme.primary,
+        )
+    } else {
+        ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondaryContainer,
+            contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(32.dp),
+        cornerRadius = 50.dp,
+        minWidth = 0.dp,
+        minHeight = 0.dp,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        colors = colors,
     ) {
         Text(
             text,
-            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            color = if (selected) {
+                MiuixTheme.colorScheme.primary
+            } else {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            },
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -214,39 +254,26 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun KeyValueRow(
-    key: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueFontSize: TextUnit = 13.sp,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 9.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(key, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        Text(value, color = valueColor, fontSize = valueFontSize, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
 fun EmptyHint(text: String, modifier: Modifier = Modifier) {
-    Box(modifier
-        .fillMaxWidth()
-        .padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 13.sp,
+        )
     }
 }
 
 @Composable
 fun ChestArt(
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    dim: Boolean = false
+    accent: Color = MiuixTheme.colorScheme.primary,
+    dim: Boolean = false,
 ) {
     Canvas(modifier) {
         val width = size.width
@@ -314,7 +341,7 @@ fun ChestArt(
 }
 
 @Composable
-fun ValueTag(text: String, color: Color = MaterialTheme.colorScheme.primary) {
+fun ValueTag(text: String, color: Color = MiuixTheme.colorScheme.primary) {
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
@@ -335,11 +362,15 @@ fun FallbackArt(text: String?, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("?", color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), fontSize = 26.sp)
+        Text(
+            "?",
+            color = MiuixTheme.colorScheme.primary.copy(alpha = 0.7f),
+            fontSize = 26.sp,
+        )
         if (!text.isNullOrBlank()) {
             Text(
                 text,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 8.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
@@ -350,10 +381,20 @@ fun FallbackArt(text: String?, modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingBar() {
-    Box(Modifier
-        .fillMaxWidth()
-        .padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            size = 26.dp,
+            strokeWidth = 2.dp,
+            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                foregroundColor = MiuixTheme.colorScheme.primary,
+                backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+            ),
+        )
     }
 }
 
@@ -362,12 +403,15 @@ fun ScreenTitle(title: String, subtitle: String? = null) {
     Column {
         Text(
             title,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold
+            color = MiuixTheme.colorScheme.onBackground,
+            style = MiuixTheme.textStyles.title1,
         )
         if (subtitle != null) {
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            Text(
+                subtitle,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 11.sp,
+            )
         }
     }
 }
@@ -389,13 +433,40 @@ fun BoxScope.ToastMessage(
         delay(2_200.milliseconds)
         onConsumed()
     }
-    Box(
-        modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+    Card(
+        modifier = modifier,
+        cornerRadius = 14.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        colors = CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MiuixTheme.colorScheme.onSurface,
+        ),
     ) {
-        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+        Text(
+            text,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+fun WuwaDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 22.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = onDismissRequest) {
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = cornerRadius,
+            insideMargin = PaddingValues(18.dp),
+            colors = CardDefaults.defaultColors(
+                color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MiuixTheme.colorScheme.onSurface,
+            ),
+            content = content,
+        )
     }
 }

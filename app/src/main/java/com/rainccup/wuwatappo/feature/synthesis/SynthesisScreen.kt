@@ -21,9 +21,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,12 +42,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.SynthesisRules
@@ -116,7 +118,7 @@ fun SynthesisScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_back),
                         contentDescription = stringResource(R.string.common_close),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -124,13 +126,13 @@ fun SynthesisScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.synthesis_title),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = MiuixTheme.colorScheme.onBackground,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         stringResource(R.string.synthesis_subtitle),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 10.sp,
                     )
                 }
@@ -179,15 +181,15 @@ fun SynthesisScreen(
                     Text(
                         stringResource(R.string.synthesis_available, available, items.size),
                         color = if (available >= SynthesisRules.NEED) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
                         } else {
-                            MaterialTheme.colorScheme.error
+                            MiuixTheme.colorScheme.error
                         },
                         fontSize = 11.sp,
                     )
                     Text(
                         stringResource(R.string.synthesis_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 9.sp,
                     )
                 }
@@ -202,7 +204,7 @@ fun SynthesisScreen(
             hint?.let { resId ->
                 Text(
                     stringResource(resId, *hintArgs.toTypedArray()),
-                    color = MaterialTheme.colorScheme.error,
+                    color = MiuixTheme.colorScheme.error,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 )
@@ -265,9 +267,9 @@ fun SynthesisScreen(
                 Text(
                     stringResource(R.string.synthesis_selected, selected.size),
                     color = if (selected.size == SynthesisRules.NEED) {
-                        MaterialTheme.colorScheme.tertiary
+                        successColor()
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
                     },
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
@@ -300,18 +302,14 @@ fun SynthesisScreen(
     }
 
     state.synthesisResult?.let { result ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = viewModel::dismissSynthesisResult) {
+        WuwaDialog(onDismissRequest = viewModel::dismissSynthesisResult) {
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(18.dp),
+                Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     stringResource(R.string.synthesis_success_title),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -321,7 +319,7 @@ fun SynthesisScreen(
                         .fillMaxWidth()
                         .height(220.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(MiuixTheme.colorScheme.surfaceVariant),
                 ) {
                     RemoteImage(
                         url = resolver.rewardImageUrl(result.assetId, result.assetName),
@@ -335,7 +333,7 @@ fun SynthesisScreen(
                 Text(
                     resolver.rewardName(result.assetType, result.assetName)
                         ?: stringResource(R.string.common_id_format, result.assetId),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface,
                     fontSize = 15.sp,
                 )
                 Spacer(Modifier.height(14.dp))
@@ -359,7 +357,7 @@ private fun SynthCell(
     extra: Int,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val rarity = rarityColor(item.rarity)
     val enabled = extra > 0
     Box(
@@ -391,7 +389,7 @@ private fun SynthCell(
                 )
                 Text(
                     stringResource(R.string.synthesis_held, item.quantity),
-                    color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariantSummary,
                     fontSize = 8.sp,
                     modifier = Modifier.padding(2.dp),
                 )

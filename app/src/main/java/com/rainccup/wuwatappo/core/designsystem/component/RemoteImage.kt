@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +24,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.rainccup.wuwatappo.R
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun RemoteImage(
@@ -54,7 +56,7 @@ fun RemoteImage(
     }
 
     val framed = modifier.clip(shape).let { base ->
-        if (showBackground) base.background(MaterialTheme.colorScheme.surfaceVariant) else base
+        if (showBackground) base.background(MiuixTheme.colorScheme.surfaceVariant) else base
     }
     Box(
         modifier = framed,
@@ -87,21 +89,24 @@ fun RemoteImage(
             )
             if (loading && showPlaceholder) {
                 CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.primary,
-                    strokeWidth = 2.dp,
                     modifier = Modifier.fillMaxSize(0.18f),
+                    strokeWidth = 2.dp,
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = MiuixTheme.colorScheme.primary,
+                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    ),
                 )
             }
             if (usedFallback && !failed) {
                 Text(
                     stringResource(R.string.wardrobe_reference),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 7.sp,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(3.dp)
                         .background(
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
+                            Color.Black.copy(alpha = 0.45f),
                             RoundedCornerShape(4.dp),
                         )
                         .padding(horizontal = 3.dp, vertical = 1.dp),

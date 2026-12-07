@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +76,7 @@ fun OverlayScreen(
             emotes = emotes + EmoteBurst(emoteId, nextEmoteSeed)
         }
     }
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val leftReady = (state.me?.leftChest ?: 0) <= state.now
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
 
@@ -224,7 +224,7 @@ private fun ChestBubble(
     ready: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Box(
         Modifier
             .size(46.dp)
@@ -247,7 +247,7 @@ private fun ChestBubble(
         } else {
             Text(
                 formatDuration(unlockAt - now),
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariantSummary,
                 fontSize = 9.sp,
             )
         }

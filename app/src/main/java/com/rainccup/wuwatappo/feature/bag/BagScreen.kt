@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
@@ -58,6 +58,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
+import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
@@ -128,19 +129,19 @@ fun BagScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.bag_title),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = MiuixTheme.colorScheme.onBackground,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         stringResource(R.string.bag_subtitle, state.bag.size),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 11.sp,
                     )
                 }
                 Text(
                     stringResource(R.string.bag_loot_history),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -149,7 +150,7 @@ fun BagScreen(
                 )
                 Text(
                     stringResource(R.string.common_refresh),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -159,11 +160,11 @@ fun BagScreen(
                 Spacer(Modifier.width(4.dp))
                 Text(
                     stringResource(R.string.bag_synthesis_entry),
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MiuixTheme.colorScheme.onPrimary,
                     fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(MiuixTheme.colorScheme.primary)
                         .clickable { onOpenSynthesis() }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
@@ -191,6 +192,7 @@ fun BagScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(bottom = 104.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -211,7 +213,7 @@ fun BagScreen(
             onConsumed = viewModel::clearMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(bottom = 110.dp),
         )
     }
 
@@ -259,19 +261,15 @@ private fun LootHistoryDialog(
     onDismiss: () -> Unit,
 ) {
     val formatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
-        ) {
+    WuwaDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.heightIn(max = 520.dp),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.loot_history_title),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -279,7 +277,7 @@ private fun LootHistoryDialog(
                 if (records.isNotEmpty()) {
                     Text(
                         stringResource(R.string.loot_history_clear),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 11.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -334,7 +332,7 @@ private fun LootRow(
             Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MiuixTheme.colorScheme.surfaceVariant),
         ) {
             RemoteImage(
                 url = resolver.rewardImageUrl(record.assetId, record.assetName),
@@ -350,7 +348,7 @@ private fun LootRow(
                 resolver.rewardName(record.assetType, record.assetName)
                     ?: record.assetName.takeIf { it.isNotBlank() && it != record.assetId.toString() }
                     ?: stringResource(R.string.common_id_format, record.assetId),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MiuixTheme.colorScheme.onSurface,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -363,7 +361,7 @@ private fun LootRow(
         }
         Text(
             formatter.format(Date(record.createdAt)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = 9.sp,
         )
     }
@@ -381,7 +379,7 @@ private fun BagCell(
     Column(
         Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MiuixTheme.colorScheme.surface)
             .border(1.dp, rarity.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             .clickable { onClick() }
             .padding(6.dp),
@@ -397,13 +395,13 @@ private fun BagCell(
             )
             ValueTag(
                 text = "×${item.quantity}",
-                color = MaterialTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.primary,
             )
         }
         Spacer(Modifier.height(5.dp))
         Text(
             label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = 9.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -421,15 +419,11 @@ private fun BagDetailDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val rarity = rarityColor(item.rarity)
-    Dialog(onDismissRequest = onDismiss) {
+    WuwaDialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(colors.surface)
-                .padding(18.dp),
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -453,7 +447,7 @@ private fun BagDetailDialog(
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.common_id_format, item.assetId),
-                color = colors.onSurfaceVariant,
+                color = colors.onSurfaceVariantSummary,
                 fontSize = 10.sp,
             )
             Spacer(Modifier.height(8.dp))

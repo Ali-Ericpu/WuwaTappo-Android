@@ -20,9 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
@@ -73,17 +74,17 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
         ) {
             Text(
                 stringResource(R.string.room_title),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = MiuixTheme.colorScheme.onBackground,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 stringResource(R.string.room_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 11.sp,
             )
             Spacer(Modifier.height(16.dp))
@@ -93,13 +94,13 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             stringResource(R.string.room_stale, me?.roomNo.orEmpty()),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MiuixTheme.colorScheme.onSurface,
                             fontSize = 12.sp,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.room_stale_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             fontSize = 10.sp,
                         )
                         Spacer(Modifier.height(10.dp))
@@ -142,19 +143,14 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     title = stringResource(R.string.room_join_title),
                     description = stringResource(R.string.room_note),
                 ) {
-                    OutlinedTextField(
+                    TextField(
                         value = code,
                         onValueChange = { code = it.trim().take(16) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        placeholder = {
-                            Text(
-                                stringResource(R.string.room_code_hint),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                            )
-                        },
-                        shape = MaterialTheme.shapes.medium,
+                        label = stringResource(R.string.room_code_hint),
+                        useLabelAsPlaceholder = true,
+                        cornerRadius = 14.dp,
                     )
                     Spacer(Modifier.height(8.dp))
                     GoldButton(
@@ -172,7 +168,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.room_number, room.roomNo),
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = MiuixTheme.colorScheme.onBackground,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -184,7 +180,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                                     if (state.online) R.string.settings_connected else R.string.settings_disconnected
                                 ),
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             fontSize = 10.sp,
                         )
                     }
@@ -210,14 +206,14 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.room_members_title),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                 )
                 Spacer(Modifier.height(8.dp))
                 if (room.members.isEmpty()) {
                     Text(
                         stringResource(R.string.room_waiting_members),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
@@ -251,29 +247,29 @@ fun RoomScreen(viewModel: RoomViewModel) {
                         .fillMaxWidth()
                         .height(120.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                        .background(MiuixTheme.colorScheme.surface)
+                        .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(18.dp))
                         .clickable { viewModel.tap() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             stringResource(R.string.room_tap_title),
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MiuixTheme.colorScheme.primary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.room_tap_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             fontSize = 10.sp,
                         )
                         if (room.lastTapBy.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 stringResource(R.string.room_tap_other, room.lastTapBy),
-                                color = MaterialTheme.colorScheme.tertiary,
+                                color = successColor(),
                                 fontSize = 11.sp,
                             )
                         }
@@ -282,7 +278,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.room_note),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 10.sp,
                 )
             }
@@ -294,7 +290,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
             onConsumed = viewModel::clearMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(bottom = 110.dp),
         )
     }
 }
@@ -305,12 +301,12 @@ private fun ActionCard(title: String, description: String, content: @Composable 
         Column(Modifier.padding(16.dp)) {
             Text(
                 title,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MiuixTheme.colorScheme.onSurface,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(2.dp))
-            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+            Text(description, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 10.sp)
             Spacer(Modifier.height(12.dp))
             content()
         }
@@ -322,8 +318,8 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.surface)
+            .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -331,7 +327,7 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
             Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MiuixTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             if (imageUrl != null) {
@@ -343,7 +339,7 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
             } else {
                 Text(
                     member.nickname.take(1),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     fontSize = 20.sp,
                 )
             }
@@ -351,13 +347,13 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
         Spacer(Modifier.height(6.dp))
         Text(
             member.nickname.ifBlank { stringResource(R.string.room_player) },
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MiuixTheme.colorScheme.onSurface,
             fontSize = 11.sp,
             maxLines = 1,
         )
         Text(
             stringResource(R.string.room_player_id, member.userId),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = 9.sp,
         )
     }
