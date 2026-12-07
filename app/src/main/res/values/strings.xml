@@ -197,7 +197,7 @@
     <string name="settings_overlay_opacity">透明度</string>
     <string name="settings_emote_chance">表情发送概率</string>
     <string name="settings_overlay_touch_through">触摸穿透</string>
-    <string name="settings_overlay_touch_through_desc">开启后触摸穿透；启用无障碍服务可避免系统降低窗口透明度</string>
+    <string name="settings_overlay_touch_through_desc">启用无障碍服务可避免系统降低窗口透明度</string>
     <string name="settings_overlay_auto_hide_fullscreen">全屏时自动隐藏</string>
     <string name="settings_overlay_auto_hide_fullscreen_desc">检测到其他应用全屏时隐藏悬浮窗（需启用无障碍服务）</string>
     <string name="settings_overlay_move">移动悬浮窗</string>

@@ -1,14 +1,3 @@
-# kotlinx.serialization
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.**
--keep,includedescriptorclasses class com.rainccup.wuwatappo.**$$serializer { *; }
--keepclassmembers class com.rainccup.wuwatappo.** {
-    *** Companion;
-}
--keepclasseswithmembers class com.rainccup.wuwatappo.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
-
 # Retrofit
 -keepattributes Signature, Exceptions
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call

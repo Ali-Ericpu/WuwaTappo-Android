@@ -77,16 +77,6 @@ class CollectionViewModel(
         }
     }
 
-    fun loadPresets() {
-        if (state.value.presetsLoading) return
-        state.update { it.copy(presetsLoading = true) }
-        viewModelScope.launch {
-            runCatching { repository.refreshPresets() }
-                .onFailure { postMessage(it) }
-            state.update { it.copy(presetsLoading = false) }
-        }
-    }
-
     fun synthesize(assetIds: List<Long>) {
         if (state.value.synthesisBusy) return
         state.update { it.copy(synthesisBusy = true) }

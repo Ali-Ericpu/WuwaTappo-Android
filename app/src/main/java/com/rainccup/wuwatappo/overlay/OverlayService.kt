@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -90,8 +92,6 @@ class OverlayService : Service() {
     private var dragging = false
     private var editMode = false
     private var editJob: Job? = null
-    private var scalePersistJob: Job? = null
-    private var scaleInitialized = false
     private var touchThrough = false
     private var appIsForeground = false
     private var hiddenForFullscreen = false
@@ -130,9 +130,11 @@ class OverlayService : Service() {
             },
         )[OverlayViewModel::class.java]
 
+        // 窗口始终按最大缩放尺寸创建，缩放只改变 Compose 内容，
+        // 从而彻底避免 WindowManager resize 造成的跳动和卡顿。
         params = WindowManager.LayoutParams(
-            dp(WIDTH_DP),
-            dp(HEIGHT_DP),
+            (dp(WIDTH_DP) * SettingsRepository.MAX_OVERLAY_SCALE).roundToInt(),
+            (dp(HEIGHT_DP) * SettingsRepository.MAX_OVERLAY_SCALE).roundToInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -265,29 +267,6 @@ class OverlayService : Service() {
     private fun observeSettings() {
         serviceScope.launch {
             settings.overlayScale.distinctUntilChanged().collect { OverlayScaleState.update(it) }
-        }
-        serviceScope.launch {
-            OverlayScaleState.scale.collect { scale ->
-                val newWidth = (dp(WIDTH_DP) * scale).roundToInt()
-                val newHeight = (dp(HEIGHT_DP) * scale).roundToInt()
-                if (scaleInitialized) {
-                    // 以窗口中心为锚点，缩放时保持中心位置不变。
-                    params.x += (params.width - newWidth) / 2
-                    params.y += (params.height - newHeight) / 2
-                } else {
-                    // 首次读取持久化 scale 时只恢复窗口尺寸，位置交给 overlayPosition。
-                    scaleInitialized = true
-                }
-                params.width = newWidth
-                params.height = newHeight
-                updateLayout()
-                // 无极拖动期间只更新预览，停止约 250ms 后再落位置，避免 DataStore 抖动。
-                scalePersistJob?.cancel()
-                scalePersistJob = serviceScope.launch {
-                    delay(250)
-                    settings.setOverlayPosition(params.x, params.y)
-                }
-            }
         }
         serviceScope.launch {
             settings.overlayPosition.distinctUntilChanged().collect { position ->
@@ -441,24 +420,21 @@ class OverlayService : Service() {
             )
         }
         val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY))
-            ?.getRealMetrics(metrics)
-        val statusBar = resources.getIdentifier("status_bar_height", "dimen", "android")
-            .takeIf { it > 0 }
-            ?.let { resources.getDimensionPixelSize(it) }
-            ?: 0
-        val navBar = resources.getIdentifier("navigation_bar_height", "dimen", "android")
-            .takeIf { it > 0 }
-            ?.let { resources.getDimensionPixelSize(it) }
-            ?: 0
+        val bars = if (::composeView.isInitialized) {
+            runCatching {
+                ViewCompat.getRootWindowInsets(composeView)
+                    ?.getInsets(WindowInsetsCompat.Type.systemBars())
+            }.getOrNull()
+        } else {
+            null
+        }
         return ScreenFrame(
             width = metrics.widthPixels,
             height = metrics.heightPixels,
-            left = 0,
-            top = statusBar,
-            right = 0,
-            bottom = navBar,
+            left = bars?.left ?: 0,
+            top = bars?.top ?: 0,
+            right = bars?.right ?: 0,
+            bottom = bars?.bottom ?: 0,
         )
     }
 
