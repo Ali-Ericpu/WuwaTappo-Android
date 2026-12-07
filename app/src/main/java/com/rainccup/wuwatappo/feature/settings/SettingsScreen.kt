@@ -2,13 +2,11 @@ package com.rainccup.wuwatappo.feature.settings
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import android.content.Intent
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,9 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +31,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,8 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
-import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,30 +52,28 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.RootInputListener
-import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.KeyValueRow
-import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.SectionLabel
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
-import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
-import com.rainccup.wuwatappo.core.model.Preset
 import org.koin.compose.koinInject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val resolver = koinInject<AssetResolver>()
     val sessionRepository = koinInject<SessionRepository>()
     val session by sessionRepository.session.collectAsStateWithLifecycle()
     val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
-    var showPresets by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var accessibilityActive by remember { mutableStateOf(isClickAccessibilityEnabled(context)) }
@@ -185,17 +179,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                     Spacer(Modifier.height(4.dp))
                     SliderRow(
-                        label = stringResource(R.string.settings_overlay_width),
-                        valueText = "${state.overlayWidthDp}dp",
-                        value = state.overlayWidthDp.toFloat(),
-                        range = SettingsRepository.MIN_OVERLAY_WIDTH_DP.toFloat()..SettingsRepository.MAX_OVERLAY_WIDTH_DP.toFloat(),
-                    ) { viewModel.setOverlayWidth((it / 10f).roundToInt() * 10) }
-                    SliderRow(
-                        label = stringResource(R.string.settings_overlay_height),
-                        valueText = "${state.overlayHeightDp}dp",
-                        value = state.overlayHeightDp.toFloat(),
-                        range = SettingsRepository.MIN_OVERLAY_HEIGHT_DP.toFloat()..SettingsRepository.MAX_OVERLAY_HEIGHT_DP.toFloat(),
-                    ) { viewModel.setOverlayHeight((it / 10f).roundToInt() * 10) }
+                        label = stringResource(R.string.settings_overlay_scale),
+                        valueText = "${(state.overlayScale * 100).roundToInt()}%",
+                        value = state.overlayScale,
+                        range = SettingsRepository.MIN_OVERLAY_SCALE..SettingsRepository.MAX_OVERLAY_SCALE,
+                        onChange = viewModel::previewOverlayScale,
+                        onChangeFinished = viewModel::commitOverlayScale,
+                    )
                     SliderRow(
                         label = stringResource(R.string.settings_overlay_opacity),
                         valueText = "${(state.overlayOpacity * 100).roundToInt()}%",
@@ -213,6 +203,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         subtitle = stringResource(R.string.settings_overlay_touch_through_desc),
                         checked = state.overlayTouchThrough,
                         onChange = viewModel::setOverlayTouchThrough,
+                    )
+                    ToggleRow(
+                        label = stringResource(R.string.settings_overlay_auto_hide_fullscreen),
+                        subtitle = stringResource(R.string.settings_overlay_auto_hide_fullscreen_desc),
+                        checked = state.overlayAutoHideFullscreen,
+                        onChange = viewModel::setOverlayAutoHideFullscreen,
                     )
                     if (state.overlayEnabled) {
                         ActionRow(
@@ -343,10 +339,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
             Spacer(Modifier.height(10.dp))
             ActionRow(stringResource(R.string.settings_refresh_data), viewModel::refresh)
-            ActionRow(stringResource(R.string.settings_presets)) {
-                viewModel.loadPresets()
-                showPresets = true
-            }
             ActionRow(stringResource(R.string.settings_clear_cache), viewModel::clearImageCache)
             if (!state.me?.roomNo.isNullOrBlank()) {
                 ActionRow(
@@ -401,14 +393,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 .padding(bottom = 18.dp),
         )
     }
-
-    if (showPresets) {
-        PresetsDialog(
-            presets = state.presets,
-            resolver = resolver,
-            onDismiss = { showPresets = false },
-        )
-    }
 }
 
 private fun isClickAccessibilityEnabled(context: Context): Boolean {
@@ -427,6 +411,7 @@ private fun SliderRow(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    onChangeFinished: (() -> Unit)? = null,
     onChange: (Float) -> Unit,
 ) {
     val sliderState = rememberSliderState(
@@ -453,7 +438,8 @@ private fun SliderRow(
             onValueChange = { newValue ->
                 sliderState.value = newValue
                 onChange(newValue)
-            }
+            },
+            onValueChangeFinished = onChangeFinished,
         )
     }
 }
@@ -519,88 +505,6 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun PresetsDialog(
-    presets: List<Preset>,
-    resolver: AssetResolver,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(18.dp),
-        ) {
-            Text(
-                stringResource(R.string.settings_presets_title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                stringResource(R.string.settings_presets_subtitle, presets.size),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                presets.forEach { preset ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RemoteImage(
-                            url = resolver.presetImageUrl(preset),
-                            fallbackUrl = resolver.fallbackForName(preset.characterName),
-                            modifier = Modifier.size(48.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            showPlaceholder = false,
-                            fallbackText = resolver.presetName(preset),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                resolver.presetName(preset)
-                                    ?: stringResource(R.string.common_id_format, preset.presetId),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 13.sp,
-                            )
-                            Text(
-                                stringResource(R.string.common_id_format, preset.presetId),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp,
-                            )
-                        }
-                        Text(
-                            "×${preset.emoteIds.size}",
-                            color = rarityColor("uncommon"),
-                            fontSize = 10.sp,
-                        )
-                    }
-                }
-                if (presets.isEmpty()) {
-                    Text(
-                        stringResource(R.string.settings_presets_loading),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            GhostButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
-        }
-    }
-}
-
 private fun maskedPhone(phone: String?): String {
     if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()
     return phone.take(3) + "****" + phone.takeLast(4)
@@ -608,7 +512,7 @@ private fun maskedPhone(phone: String?): String {
 
 private fun formatClock(ms: Long): String {
     if (ms <= 0) return "--:--"
-    val date = java.util.Date(ms)
-    val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    val date = Date(ms)
+    val format = SimpleDateFormat("HH:mm", Locale.getDefault())
     return format.format(date)
 }

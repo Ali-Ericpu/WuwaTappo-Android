@@ -7,6 +7,7 @@ import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
+import com.rainccup.wuwatappo.core.data.OverlayScaleState
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -43,6 +44,7 @@ data class OverlayUiState(
     val darkTheme: Boolean = false,
     val reward: ChestResult? = null,
     val opacity: Float = 1f,
+    val overlayScale: Float = 1f,
     val emoteIds: List<Long> = emptyList(),
     val now: Long = System.currentTimeMillis(),
 ) {
@@ -129,6 +131,11 @@ class OverlayViewModel(
         }
         viewModelScope.launch {
             settings.overlayOpacity.collect { opacity -> state.update { it.copy(opacity = opacity) } }
+        }
+        viewModelScope.launch {
+            OverlayScaleState.scale.collect { scale ->
+                state.update { it.copy(overlayScale = scale) }
+            }
         }
         viewModelScope.launch {
             settings.emoteChance.collect { chance -> emoteChance = chance }

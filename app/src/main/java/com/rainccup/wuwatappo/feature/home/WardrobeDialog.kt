@@ -67,6 +67,7 @@ internal fun WardrobeDialog(
     emoteIds: List<Long>,
     onApply: (Long?, String?, Long?, String?, List<Long>) -> Unit,
     onApplyPreset: (Preset) -> Unit,
+    onReplacePreset: (Long, Long, Long, List<Long>) -> Unit,
     onReset: () -> Unit,
     onLoadPresets: () -> Unit,
     onDismiss: () -> Unit,
@@ -162,6 +163,17 @@ internal fun WardrobeDialog(
                             onClick = {
                                 onApplyPreset(preset)
                                 onDismiss()
+                            },
+                            onReplace = {
+                                val id = selectedCharacter?.assetId ?: characterId
+                                if (id != null) {
+                                    onReplacePreset(
+                                        preset.presetId,
+                                        id,
+                                        selectedAccessory?.assetId ?: accessoryId ?: 0,
+                                        selectedEmotes,
+                                    )
+                                }
                             },
                         )
                     } else {
@@ -376,6 +388,7 @@ private fun PresetCard(
     imageUrl: String?,
     fallbackUrl: String?,
     onClick: () -> Unit,
+    onReplace: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(
@@ -408,6 +421,16 @@ private fun PresetCard(
             color = colors.primary,
             fontSize = 8.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 2.dp),
+        )
+        Text(
+            stringResource(R.string.wardrobe_preset_replace),
+            color = colors.primary,
+            fontSize = 7.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .clip(RoundedCornerShape(4.dp))
+                .clickable(onClick = onReplace)
+                .padding(horizontal = 2.dp, vertical = 1.dp),
         )
         if (preset.emoteIds.isNotEmpty()) {
             Text(

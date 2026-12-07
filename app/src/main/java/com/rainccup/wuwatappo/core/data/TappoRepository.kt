@@ -12,6 +12,7 @@ import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.core.network.ApiEnvelope
 import com.rainccup.wuwatappo.core.network.AppearanceRequest
 import com.rainccup.wuwatappo.core.network.ChestOpenRequest
+import com.rainccup.wuwatappo.core.network.PresetUpdateRequest
 import com.rainccup.wuwatappo.core.network.RoomJoinRequest
 import com.rainccup.wuwatappo.core.network.SynthesisRequest
 import com.rainccup.wuwatappo.core.network.TappoApi
@@ -93,6 +94,29 @@ class TappoRepository(
                 emoteIds = it.emotes.mapNotNull { emote -> emote.assetId.takeIf { id -> id > 0 } },
             )
         }.also { presets.value = it }
+    }
+
+    /**
+     * 覆盖服务端已有的预设槽位。
+     * 抓包确认接口为 PUT /api/frontend/presets，body 中的 preset_id 指定槽位。
+     */
+    suspend fun replacePreset(
+        presetId: Long,
+        characterId: Long,
+        accessoryId: Long,
+        emoteIds: List<Long>,
+    ): Unit = withContext(Dispatchers.IO) {
+        call {
+            api.updatePreset(
+                PresetUpdateRequest(
+                    presetId = presetId,
+                    characterAssetId = characterId,
+                    accessoryAssetId = accessoryId,
+                    emoteAssetIds = emoteIds.take(5),
+                )
+            )
+        }
+        Unit
     }
 
     suspend fun openChest(place: String, clickNum: Long): ChestResult =

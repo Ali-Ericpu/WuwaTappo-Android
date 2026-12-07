@@ -67,11 +67,11 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     }
 
     val seriesOptions = remember(state.atlas) {
-        state.atlas.filter { it.baseType == TYPE_CHARACTER }
+        state.atlas.asSequence().filter { it.baseType == TYPE_CHARACTER }
             .map { it.assetCode }
             .filter { it in SERIES_CODES }
             .distinct()
-            .sorted()
+            .sorted().toList()
     }
     val roleOptions = remember(state.atlas) {
         state.atlas.mapNotNull { it.roleCode() }.distinct().sorted()
@@ -137,7 +137,10 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
         ) {
             Chip(stringResource(R.string.bag_filter_all), filter == FILTER_ALL) { filter = FILTER_ALL }
             Chip(stringResource(R.string.bag_filter_character), filter == TYPE_CHARACTER) { filter = TYPE_CHARACTER }
-            Chip(stringResource(R.string.bag_filter_accessory), filter == TYPE_ACCESSORY) { filter = TYPE_ACCESSORY }
+            Chip(stringResource(R.string.bag_filter_accessory), filter == TYPE_ACCESSORY) {
+                roleFilter = FILTER_ALL
+                filter = TYPE_ACCESSORY
+            }
             Chip(stringResource(R.string.bag_filter_emote), filter == TYPE_EMOTE) { filter = TYPE_EMOTE }
         }
 
@@ -151,14 +154,16 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
                 onSelect = { seriesFilter = it },
             )
         }
-        FilterRow(
-            label = stringResource(R.string.atlas_filter_character),
-            allLabel = stringResource(R.string.bag_filter_all),
-            selected = roleFilter,
-            options = roleOptions,
-            optionLabel = { role -> resolver.characterNameForRole(role) ?: role },
-            onSelect = { roleFilter = it },
-        )
+        if (filter != TYPE_ACCESSORY) {
+            FilterRow(
+                label = stringResource(R.string.atlas_filter_character),
+                allLabel = stringResource(R.string.bag_filter_all),
+                selected = roleFilter,
+                options = roleOptions,
+                optionLabel = { role -> resolver.characterNameForRole(role) ?: role },
+                onSelect = { roleFilter = it },
+            )
+        }
 
         Spacer(Modifier.height(14.dp))
 

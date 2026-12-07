@@ -309,6 +309,9 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 viewModel.applyAppearance(cid, cname, aid, aname, emoteIds)
             },
             onApplyPreset = viewModel::applyPreset,
+            onReplacePreset = { presetId, cid, aid, emoteIds ->
+                viewModel.replacePreset(presetId, cid, aid, emoteIds)
+            },
             onReset = viewModel::resetAppearance,
             onLoadPresets = viewModel::loadPresets,
             onDismiss = { wardrobeVisible = false },

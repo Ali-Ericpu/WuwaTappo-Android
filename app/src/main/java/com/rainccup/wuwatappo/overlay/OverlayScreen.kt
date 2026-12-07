@@ -61,6 +61,7 @@ fun OverlayScreen(
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onChest: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var tapPulse by remember { mutableIntStateOf(0) }
     var emotes by remember { mutableStateOf<List<EmoteBurst>>(emptyList()) }
@@ -80,7 +81,7 @@ fun OverlayScreen(
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
 
     Box(
-        Modifier
+        modifier
             .wrapContentSize()
             .alpha(state.opacity.coerceIn(0.2f, 1f))
             .pointerInput(Unit) {

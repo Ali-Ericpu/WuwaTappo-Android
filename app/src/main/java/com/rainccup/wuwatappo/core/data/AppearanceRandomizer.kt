@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 data class PickedAsset(val id: Long, val name: String)
 
@@ -50,7 +51,7 @@ class AppearanceRandomizer(
     init {
         scope.launch {
             while (isActive) {
-                delay(INTERVAL_MS)
+                delay(INTERVAL_MS.milliseconds)
                 runCatching { randomizeNow() }
             }
         }
@@ -71,7 +72,7 @@ class AppearanceRandomizer(
         }
         val bag = runCatching { tappo.refreshBag() }.getOrDefault(emptyList())
         val current = appearanceRepository.appearance(me.id).first()
-        val emoteIds = current?.emoteIds ?: emptyList()
+        var emoteIds = current?.emoteIds ?: emptyList()
         val validBag = bag.filter { resolver.bagImageUrl(it) != null }
         val validPresets = presets.filter { resolver.presetImageUrl(it) != null }
         val validAccessoryPresets = presets.filter {
@@ -82,8 +83,27 @@ class AppearanceRandomizer(
             current?.characterId ?: me.characterId ?: 0,
             current?.characterName ?: me.characterName.orEmpty(),
         )
+        var accessory = PickedAsset(
+            current?.accessoryId ?: me.accessoryId ?: 0,
+            current?.accessoryName ?: me.accessoryName.orEmpty(),
+        )
         var characterChanged = false
-        if (randomCharacter) {
+        var accessoryChanged = false
+        var fullPresetApplied = false
+
+        // 范围选择“预设”时，随机角色必须整组套用预设，配饰和表情一起切换。
+        if (randomCharacter && source == SettingsRepository.SCOPE_PRESETS) {
+            val preset = validPresets.randomOrNull()
+            if (preset != null) {
+                character = PickedAsset(preset.characterAssetId, preset.characterName)
+                accessory = PickedAsset(preset.accessoryAssetId, preset.accessoryName)
+                emoteIds = preset.emoteIds
+                characterChanged = true
+                accessoryChanged = true
+                fullPresetApplied = true
+            }
+        }
+        if (randomCharacter && !fullPresetApplied) {
             val picked = when {
                 source == SettingsRepository.SCOPE_PRESETS ->
                     AppearancePicker.characterFromPresets(validPresets)
@@ -98,12 +118,7 @@ class AppearanceRandomizer(
             }
         }
 
-        var accessory = PickedAsset(
-            current?.accessoryId ?: me.accessoryId ?: 0,
-            current?.accessoryName ?: me.accessoryName.orEmpty(),
-        )
-        var accessoryChanged = false
-        if (randomAccessory) {
+        if (randomAccessory && !fullPresetApplied) {
             val picked = when {
                 source == SettingsRepository.SCOPE_PRESETS ->
                     AppearancePicker.accessoryFromPresets(validAccessoryPresets)

@@ -237,6 +237,23 @@ class HomeViewModel(
         pushAppearance(appearance)
     }
 
+    fun replacePreset(
+        presetId: Long,
+        characterId: Long,
+        accessoryId: Long,
+        emoteIds: List<Long>,
+    ) {
+        if (characterId <= 0) return
+        viewModelScope.launch {
+            runCatching { repository.replacePreset(presetId, characterId, accessoryId, emoteIds) }
+                .onSuccess {
+                    runCatching { repository.refreshPresets() }
+                    postMessage(R.string.wardrobe_preset_replaced)
+                }
+                .onFailure { postMessage(it) }
+        }
+    }
+
     fun resetAppearance() {
         val me = state.value.me ?: return
         viewModelScope.launch { appearanceRepository.save(me.id, null) }

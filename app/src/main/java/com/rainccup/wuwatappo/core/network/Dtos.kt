@@ -174,3 +174,24 @@ data class RandomJoinDataDto(
     @SerialName("room_no") val roomNo: String = "",
     @SerialName("member_count") val memberCount: Int = 0,
 )
+
+
+@Serializable
+data class PresetCreateRequest(
+    @SerialName("character_asset_id") val characterAssetId: Long,
+    @SerialName("accessory_asset_id") val accessoryAssetId: Long,
+    @SerialName("emote_asset_ids") val emoteAssetIds: List<Long>,
+)
+
+@Serializable
+data class PresetUpdateRequest(
+    @SerialName("preset_id") val presetId: Long,
+    @SerialName("character_asset_id") val characterAssetId: Long,
+    @SerialName("accessory_asset_id") val accessoryAssetId: Long,
+    @SerialName("emote_asset_ids") val emoteAssetIds: List<Long>,
+)
+
+@Serializable
+data class PresetCreatedDto(
+    @SerialName("preset_id") val presetId: Long = 0,
+)

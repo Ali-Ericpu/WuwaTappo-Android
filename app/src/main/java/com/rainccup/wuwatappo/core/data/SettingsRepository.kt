@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
@@ -31,14 +32,31 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         if (x == null || y == null) null else x to y
     }
 
-    val overlaySize: Flow<Pair<Int, Int>> = dataStore.data.map { preferences ->
-        (preferences[PrefKeys.overlayWidthDp] ?: DEFAULT_OVERLAY_WIDTH_DP) to
-            (preferences[PrefKeys.overlayHeightDp] ?: DEFAULT_OVERLAY_HEIGHT_DP)
+    /**
+     * 单一缩放参数，窗口宽高和 Compose 内容都按它等比缩放。
+     * 旧版本保存的是独立宽高，这里用宽度/基准宽度迁移到 scale。
+     */
+    val overlayScale: Flow<Float> = dataStore.data.map { preferences ->
+        val percent = preferences[PrefKeys.overlayScalePercent]
+        val savedScale = preferences[PrefKeys.overlayScale]
+        val oldWidth = preferences[PrefKeys.overlayWidthDp]
+        val oldHeight = preferences[PrefKeys.overlayHeightDp]
+        val value = when {
+            percent != null -> percent / 100f
+            savedScale != null -> savedScale
+            oldWidth != null -> oldWidth.toFloat() / DEFAULT_OVERLAY_WIDTH_DP
+            oldHeight != null -> oldHeight.toFloat() / DEFAULT_OVERLAY_HEIGHT_DP
+            else -> DEFAULT_OVERLAY_SCALE
+        }
+        value.coerceIn(MIN_OVERLAY_SCALE, MAX_OVERLAY_SCALE)
     }
 
     val overlayOpacity: Flow<Float> = dataStore.data.map { it[PrefKeys.overlayOpacity] ?: 1f }
 
     val overlayTouchThrough: Flow<Boolean> = dataStore.data.map { it[PrefKeys.overlayTouchThrough] ?: false }
+
+    val overlayAutoHideFullscreen: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.overlayAutoHideFullscreen] ?: false }
 
     val screenClickListen: Flow<Boolean> = dataStore.data.map { it[PrefKeys.screenClickListen] ?: false }
 
@@ -96,10 +114,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun setOverlaySize(widthDp: Int, heightDp: Int) {
+    suspend fun setOverlayScale(scale: Float) {
         dataStore.edit {
-            it[PrefKeys.overlayWidthDp] = widthDp
-            it[PrefKeys.overlayHeightDp] = heightDp
+            val percent = (scale.coerceIn(MIN_OVERLAY_SCALE, MAX_OVERLAY_SCALE) * 100).roundToInt()
+            it[PrefKeys.overlayScalePercent] = percent
+            it.remove(PrefKeys.overlayScale)
+            it.remove(PrefKeys.overlayWidthDp)
+            it.remove(PrefKeys.overlayHeightDp)
         }
     }
 
@@ -109,6 +130,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setOverlayTouchThrough(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.overlayTouchThrough] = enabled }
+    }
+
+    suspend fun setOverlayAutoHideFullscreen(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.overlayAutoHideFullscreen] = enabled }
     }
 
     suspend fun setScreenClickListen(enabled: Boolean) {
@@ -128,10 +153,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         const val SCOPE_PRESETS = "presets"
         const val DEFAULT_OVERLAY_WIDTH_DP = 240
         const val DEFAULT_OVERLAY_HEIGHT_DP = 280
-        const val MIN_OVERLAY_WIDTH_DP = 160
-        const val MAX_OVERLAY_WIDTH_DP = 360
-        const val MIN_OVERLAY_HEIGHT_DP = 200
-        const val MAX_OVERLAY_HEIGHT_DP = 460
+        const val MIN_OVERLAY_SCALE = 0.5f
+        const val MAX_OVERLAY_SCALE = 1.5f
+        const val DEFAULT_OVERLAY_SCALE = 1f
         const val DEFAULT_EMOTE_CHANCE = 0.30f
     }
 }

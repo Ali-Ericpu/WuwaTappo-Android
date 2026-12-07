@@ -69,8 +69,12 @@ class NameRepository(
         return accessories[key]
     }
 
-    fun rewardName(assetType: String, assetName: String?): String? =
-        if (assetType.startsWith("character")) characters[roleFromName(assetName)] else null
+    fun rewardName(assetType: String, assetName: String?): String? = when {
+        assetType.startsWith("character") -> characters[roleFromName(assetName)]
+        assetType.startsWith("emote") -> emoteName("", assetName.orEmpty())
+        assetType.startsWith("accessory") -> accessoryName(assetName)
+        else -> null
+    }
 
     private fun emoteName(code: String, fileName: String): String? {
         emotes[code]?.let { return it }

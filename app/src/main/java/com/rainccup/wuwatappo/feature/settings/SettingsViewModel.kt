@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
+import com.rainccup.wuwatappo.core.data.OverlayScaleState
 import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -22,6 +23,7 @@ import com.rainccup.wuwatappo.core.ui.toUiMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,10 +38,10 @@ data class SettingsUiState(
     val autoClaim: Boolean = false,
     val darkTheme: Boolean = false,
     val overlayEnabled: Boolean = false,
-    val overlayWidthDp: Int = 240,
-    val overlayHeightDp: Int = 280,
+    val overlayScale: Float = 1f,
     val overlayOpacity: Float = 1f,
     val overlayTouchThrough: Boolean = false,
+    val overlayAutoHideFullscreen: Boolean = false,
     val emoteChance: Float = 0.30f,
     val screenClickListen: Boolean = false,
     val rootInputEnabled: Boolean = false,
@@ -92,8 +94,9 @@ class SettingsViewModel(
             settings.overlayEnabled.collect { enabled -> state.update { it.copy(overlayEnabled = enabled) } }
         }
         viewModelScope.launch {
-            settings.overlaySize.collect { (width, height) ->
-                state.update { it.copy(overlayWidthDp = width, overlayHeightDp = height) }
+            settings.overlayScale.distinctUntilChanged().collect { scale ->
+                OverlayScaleState.update(scale)
+                state.update { it.copy(overlayScale = scale) }
             }
         }
         viewModelScope.launch {
@@ -102,6 +105,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settings.overlayTouchThrough.collect { enabled ->
                 state.update { it.copy(overlayTouchThrough = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.overlayAutoHideFullscreen.collect { enabled ->
+                state.update { it.copy(overlayAutoHideFullscreen = enabled) }
             }
         }
         viewModelScope.launch {
@@ -166,16 +174,6 @@ class SettingsViewModel(
         }
     }
 
-    fun loadPresets() {
-        if (state.value.presetsLoading) return
-        state.update { it.copy(presetsLoading = true) }
-        viewModelScope.launch {
-            runCatching { repository.refreshPresets() }
-                .onFailure { postMessage(it) }
-            state.update { it.copy(presetsLoading = false) }
-        }
-    }
-
     fun setRandomCharacter(enabled: Boolean) {
         viewModelScope.launch {
             settings.setRandomCharacter(enabled)
@@ -213,22 +211,17 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setShowClickCount(enabled) }
     }
 
-    fun setOverlayWidth(widthDp: Int) {
-        viewModelScope.launch {
-            settings.setOverlaySize(
-                widthDp.coerceIn(SettingsRepository.MIN_OVERLAY_WIDTH_DP, SettingsRepository.MAX_OVERLAY_WIDTH_DP),
-                state.value.overlayHeightDp,
-            )
-        }
+    fun previewOverlayScale(scale: Float) {
+        val value = scale.coerceIn(
+            SettingsRepository.MIN_OVERLAY_SCALE,
+            SettingsRepository.MAX_OVERLAY_SCALE,
+        )
+        OverlayScaleState.update(value)
+        state.update { it.copy(overlayScale = value) }
     }
 
-    fun setOverlayHeight(heightDp: Int) {
-        viewModelScope.launch {
-            settings.setOverlaySize(
-                state.value.overlayWidthDp,
-                heightDp.coerceIn(SettingsRepository.MIN_OVERLAY_HEIGHT_DP, SettingsRepository.MAX_OVERLAY_HEIGHT_DP),
-            )
-        }
+    fun commitOverlayScale() {
+        viewModelScope.launch { settings.setOverlayScale(state.value.overlayScale) }
     }
 
     fun setOverlayOpacity(opacity: Float) {
@@ -237,6 +230,10 @@ class SettingsViewModel(
 
     fun setOverlayTouchThrough(enabled: Boolean) {
         viewModelScope.launch { settings.setOverlayTouchThrough(enabled) }
+    }
+
+    fun setOverlayAutoHideFullscreen(enabled: Boolean) {
+        viewModelScope.launch { settings.setOverlayAutoHideFullscreen(enabled) }
     }
 
     fun setEmoteChance(chance: Float) {

@@ -347,7 +347,9 @@ private fun LootRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                resolver.rewardName(record.assetType, record.assetName) ?: record.assetName,
+                resolver.rewardName(record.assetType, record.assetName)
+                    ?: record.assetName.takeIf { it.isNotBlank() && it != record.assetId.toString() }
+                    ?: stringResource(R.string.common_id_format, record.assetId),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -421,7 +423,7 @@ private fun BagDetailDialog(
 ) {
     val colors = MaterialTheme.colorScheme
     val rarity = rarityColor(item.rarity)
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()

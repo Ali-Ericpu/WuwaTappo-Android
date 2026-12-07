@@ -74,6 +74,8 @@
     <string name="wardrobe_tab_character">角色</string>
     <string name="wardrobe_tab_emote">表情</string>
     <string name="wardrobe_preset_server_hint">来自服务端，共 6 槽</string>
+    <string name="wardrobe_preset_replace">替换</string>
+    <string name="wardrobe_preset_replaced">预设槽位已替换</string>
     <string name="wardrobe_preset_empty">空槽 %1$d</string>
     <string name="wardrobe_emote_slots">表情槽位 %1$d/%2$d</string>
     <string name="wardrobe_emote_rule">只显示阿布或当前角色的表情，最多装备 5 个</string>
@@ -191,12 +193,13 @@
     <string name="overlay_menu_open">打开应用</string>
     <string name="overlay_menu_close">关闭悬浮窗</string>
     <string name="settings_overlay">悬浮窗</string>
-    <string name="settings_overlay_width">宽度</string>
-    <string name="settings_overlay_height">高度</string>
+    <string name="settings_overlay_scale">缩放</string>
     <string name="settings_overlay_opacity">透明度</string>
     <string name="settings_emote_chance">表情发送概率</string>
     <string name="settings_overlay_touch_through">触摸穿透</string>
-    <string name="settings_overlay_touch_through_desc">开启后触摸会穿透悬浮窗，可从通知重置位置或关闭</string>
+    <string name="settings_overlay_touch_through_desc">开启后触摸穿透；启用无障碍服务可避免系统降低窗口透明度</string>
+    <string name="settings_overlay_auto_hide_fullscreen">全屏时自动隐藏</string>
+    <string name="settings_overlay_auto_hide_fullscreen_desc">检测到其他应用全屏时隐藏悬浮窗（需启用无障碍服务）</string>
     <string name="settings_overlay_move">移动悬浮窗</string>
     <string name="overlay_edit_position">移动悬浮窗</string>
     <string name="overlay_edit_hint">拖动悬浮窗调整位置，15 秒后恢复触摸穿透</string>
@@ -224,8 +227,8 @@
     <string name="settings_overlay_permission_denied">未授予悬浮窗权限</string>
     <string name="overlay_notification_title">Wuwa Tappo 悬浮窗</string>
     <string name="overlay_notification_text">点击角色 +1，拖动可移动</string>
-    <string name="accessibility_service_description">统计其他应用里可点击控件的点击，用于 Wuwa Tappo 的屏幕点击计数。</string>
-    <string name="accessibility_service_summary">仅接收点击事件，不读取屏幕内容</string>
+    <string name="accessibility_service_description">用于 Wuwa Tappo 的点击计数与悬浮窗辅助：统计其他应用中的可点击控件点击并同步计数；读取当前窗口边界和状态栏信息，识别全屏应用后自动隐藏悬浮窗；开启触摸穿透时承载悬浮窗，避免系统降低其透明度。不会读取、保存或上传屏幕中的文字、图片等内容，也不会用于广告或分析，可随时在系统设置中关闭。</string>
+    <string name="accessibility_service_summary">点击计数、全屏自动隐藏、触摸穿透悬浮窗；不采集屏幕内容</string>
     <string name="overlay_reset_position">重置位置</string>
     <string name="overlay_close">关闭悬浮窗</string>
     <string name="overlay_open_app">打开应用</string>
