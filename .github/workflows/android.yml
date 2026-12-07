@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version used for the APK filename, e.g. 1.0.7. Tag builds use the pushed tag.'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -57,19 +62,33 @@ jobs:
           echo "Using sdkmanager: $SDKMANAGER"
 
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-37.1" "build-tools;37.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Resolve release version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="$INPUT_VERSION"
+          if [ -z "$VERSION" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              VERSION="${GITHUB_REF_NAME#v}"
+            else
+              echo "::error::workflow_dispatch requires the version input."
+              exit 1
+            fi
+          fi
+
+          VERSION="${VERSION#v}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            VERSION="1.0.6"
+            echo "::error::Invalid release version: $VERSION"
+            exit 1
           fi
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Release version: $VERSION"
 
       - name: Decode release keystore
         env:
@@ -104,7 +123,6 @@ jobs:
           if-no-files-found: error
           path: |
             app/build/outputs/apk/release/*.apk
-            app/build/outputs/mapping/release/mapping.txt
 
   publish:
     name: Attach APK to GitHub release
@@ -123,12 +141,43 @@ jobs:
           name: WuwaTappo-release
           path: artifacts
 
-      - name: Upload to GitHub release
+      - name: Generate release notes from commits
+        shell: bash
+        run: |
+          CURRENT_TAG="$GITHUB_REF_NAME"
+          PREV_TAG="$(git describe --tags --abbrev=0 "${CURRENT_TAG}^" 2>/dev/null || true)"
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="$PREV_TAG..$CURRENT_TAG"
+            COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${CURRENT_TAG}"
+          else
+            RANGE="$CURRENT_TAG"
+            COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/commits/${CURRENT_TAG}"
+          fi
+
+          {
+            echo "## $CURRENT_TAG"
+            echo
+            echo "### 变更"
+            echo
+            git log --no-merges --pretty=format:'- %s（`%h`）' "$RANGE"
+            echo
+            echo
+            echo "**构建提交**：\`${GITHUB_SHA::7}\`"
+            echo
+            echo "**完整变更**：$COMPARE_URL"
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Publish release with commit notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
-          find artifacts -type f \( -name '*.apk' -o -name 'mapping.txt' \) -print0 \
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --notes-file release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+          fi
+          find artifacts -type f -name '*.apk' -print0 \
             | xargs -0 gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber

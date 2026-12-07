@@ -116,14 +116,14 @@ Root 监听计数也会触发首页/悬浮窗的点击动画；手动和无障�
 
 仓库包含 `.github/workflows/android.yml`：
 
-- 推送 `v*` tag 或手动触发
-- 使用 JDK 25 + Android SDK 37.1 构建 **signed release APK**
+- 推送 `v*` tag 或手动触发；tag 发布直接使用 tag 作为版本号（如 `v1.0.7` → `1.0.7`），手动触发需要填写 `version`
+- 使用 JDK 25 + Android SDK 37.2 构建 **signed release APK**
 - 签名从 GitHub Secrets 读取，不提交 keystore：
   - `KEYSTORE_BASE64`：keystore 的 Base64
   - `KEYSTORE_PASSWORD`
   - `KEY_ALIAS`
   - `KEY_PASSWORD`
-- tag 构建完成后会自动创建/更新对应 GitHub Release 并上传 APK 与 mapping
+- tag 构建完成后会自动创建/更新对应 GitHub Release，按上一个 tag 到当前 tag 的提交记录生成变更说明，并上传 APK
 
 ## 开发调试
 
