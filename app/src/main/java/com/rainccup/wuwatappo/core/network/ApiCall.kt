@@ -15,6 +15,20 @@ suspend fun <T> apiCall(
     throw error
 }
 
+suspend fun apiCallNoData(
+    json: Json,
+    block: suspend () -> ApiEnvelope<*>,
+) {
+    try {
+        val envelope = block()
+        if (envelope.code != 0) {
+            throw ApiException(envelope.code, envelope.message.ifBlank { envelope.msg })
+        }
+    } catch (error: HttpException) {
+        throw error.toApiException(json)
+    }
+}
+
 private fun <T> ApiEnvelope<T>.requireData(): T {
     if (code != 0) {
         throw ApiException(code, message.ifBlank { msg })

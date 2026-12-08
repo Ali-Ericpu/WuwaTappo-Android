@@ -19,16 +19,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,13 +57,17 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import kotlinx.coroutines.launch
 
+private fun roomCodeInput(): InputTransformation = InputTransformation {
+    if (length > 16) revertAllChanges()
+}
+
 @Composable
 fun RoomScreen(viewModel: RoomViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resolver = koinInject<AssetResolver>()
     val bag by koinInject<TappoRepository>().bag.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
-    var code by rememberSaveable { mutableStateOf("") }
+    val codeState = rememberTextFieldState()
     val coroutineScope = rememberCoroutineScope()
     val room = state.room
     val me = state.me
@@ -144,20 +148,20 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     description = stringResource(R.string.room_note),
                 ) {
                     TextField(
-                        value = code,
-                        onValueChange = { code = it.trim().take(16) },
+                        state = codeState,
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                         label = stringResource(R.string.room_code_hint),
                         useLabelAsPlaceholder = true,
+                        inputTransformation = remember { roomCodeInput() },
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         cornerRadius = 14.dp,
                     )
                     Spacer(Modifier.height(8.dp))
                     GoldButton(
                         text = stringResource(R.string.room_join_action),
-                        onClick = { viewModel.joinRoom(code) },
+                        onClick = { viewModel.joinRoom(codeState.text.toString().trim()) },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = code.isNotBlank(),
+                        enabled = codeState.text.isNotBlank(),
                     )
                 }
             } else {

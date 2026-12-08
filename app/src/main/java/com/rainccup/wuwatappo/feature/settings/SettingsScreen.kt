@@ -516,7 +516,7 @@ private fun isClickAccessibilityEnabled(context: Context): Boolean {
 
 private fun maskedPhone(phone: String?): String {
     if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()
-    return phone.take(2) + "******" + phone.takeLast(3)
+    return phone.take(2) + "*******" + phone.takeLast(2)
 }
 
 private fun formatClock(ms: Long): String {

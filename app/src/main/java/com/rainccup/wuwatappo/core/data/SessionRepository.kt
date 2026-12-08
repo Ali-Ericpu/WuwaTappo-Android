@@ -11,7 +11,11 @@ import com.rainccup.wuwatappo.core.network.AccountApi
 import com.rainccup.wuwatappo.core.network.AuthLoginRequest
 import com.rainccup.wuwatappo.core.network.KuroSdkApi
 import com.rainccup.wuwatappo.core.network.PlayerQueryRequest
+import com.rainccup.wuwatappo.core.network.TappoApi
+import com.rainccup.wuwatappo.core.network.UidLoginRequest
+import com.rainccup.wuwatappo.core.network.UidSendCodeRequest
 import com.rainccup.wuwatappo.core.network.apiCall
+import com.rainccup.wuwatappo.core.network.apiCallNoData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +31,7 @@ class SessionRepository(
     private val device: DeviceIdentity,
     private val sdkApi: KuroSdkApi,
     private val accountApi: AccountApi,
+    private val tappoApi: TappoApi,
     private val json: Json,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,6 +44,9 @@ class SessionRepository(
 
     val lastPhone: StateFlow<String>
         field = MutableStateFlow("")
+
+    val sessionExpired: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
     init {
         scope.launch {
@@ -132,31 +140,62 @@ class SessionRepository(
                     )
                 )
             }
-            Session(
+            val session = Session(
                 token = token.token,
                 expireTime = token.expireTime,
                 player = player,
                 account = account,
-            ).also { session ->
-                dataStore.edit { prefs ->
-                    prefs[PrefKeys.sessionToken] = session.token
-                    prefs[PrefKeys.sessionExpire] = session.expireTime
-                    prefs[PrefKeys.sessionPlayerId] = session.player.playerId
-                    prefs[PrefKeys.sessionPlayerName] = session.player.playerName
-                    prefs[PrefKeys.sessionServerId] = session.player.serverId
-                    prefs[PrefKeys.sessionLevel] = session.player.level.toString()
-                    prefs[PrefKeys.sessionHeadPhoto] = session.player.headPhoto
-                    prefs[PrefKeys.sessionUid] = session.account.uid
-                    prefs[PrefKeys.sessionCuid] = session.account.cuid
-                    prefs[PrefKeys.sessionCname] = session.account.cname
-                    prefs[PrefKeys.sessionPhone] = session.account.phone
-                    prefs[PrefKeys.sessionAccessToken] = session.account.accessToken
-                    prefs[PrefKeys.lastPhone] = session.account.phone
-                }
-            }
+            )
+            saveSession(session)
+            session
         }
 
-    fun logout() {
+    suspend fun sendUidCode(playerId: Long) = withContext(Dispatchers.IO) {
+        apiCallNoData(json) {
+            accountApi.uidSendCode(UidSendCodeRequest(playerId))
+        }
+    }
+
+    suspend fun loginByUid(playerId: Long, code: String): Session =
+        withContext(Dispatchers.IO) {
+            val codeValue = code.toIntOrNull() ?: throw ApiException(-1, "")
+            val token = apiCall(json) {
+                accountApi.uidLogin(UidLoginRequest(playerId, codeValue))
+            }
+            if (token.token.isBlank() || token.expireTime <= 0) throw ApiException(-1, "")
+
+            holder.token = token.token
+            val me = try {
+                apiCall(json) { tappoApi.userMe() }
+            } catch (error: Throwable) {
+                holder.token = null
+                throw error
+            }
+
+            val session = Session(
+                token = token.token,
+                expireTime = token.expireTime,
+                player = Player(
+                    playerId = me.playerId.toLongOrNull() ?: playerId,
+                    playerName = me.nickname.ifBlank { playerId.toString() },
+                    serverId = me.serverId,
+                    level = 0,
+                    headPhoto = "",
+                ),
+                account = SdkAccount(
+                    uid = playerId,
+                    cuid = me.cuid,
+                    cname = me.nickname.ifBlank { playerId.toString() },
+                    phone = "",
+                    accessToken = token.token,
+                ),
+            )
+            saveSession(session)
+            session
+        }
+
+    fun logout(expired: Boolean = false) {
+        sessionExpired.value = expired
         holder.token = null
         scope.launch {
             dataStore.edit { prefs ->
@@ -178,6 +217,32 @@ class SessionRepository(
 
     fun saveLastPhone(phone: String) {
         scope.launch { dataStore.edit { it[PrefKeys.lastPhone] = phone } }
+    }
+
+    fun consumeSessionExpired() {
+        sessionExpired.value = false
+    }
+
+    private suspend fun saveSession(session: Session) {
+        holder.token = session.token
+        sessionExpired.value = false
+        dataStore.edit { prefs ->
+            prefs[PrefKeys.sessionToken] = session.token
+            prefs[PrefKeys.sessionExpire] = session.expireTime
+            prefs[PrefKeys.sessionPlayerId] = session.player.playerId
+            prefs[PrefKeys.sessionPlayerName] = session.player.playerName
+            prefs[PrefKeys.sessionServerId] = session.player.serverId
+            prefs[PrefKeys.sessionLevel] = session.player.level.toString()
+            prefs[PrefKeys.sessionHeadPhoto] = session.player.headPhoto
+            prefs[PrefKeys.sessionUid] = session.account.uid
+            prefs[PrefKeys.sessionCuid] = session.account.cuid
+            prefs[PrefKeys.sessionCname] = session.account.cname
+            prefs[PrefKeys.sessionPhone] = session.account.phone
+            prefs[PrefKeys.sessionAccessToken] = session.account.accessToken
+            if (session.account.phone.isNotBlank()) {
+                prefs[PrefKeys.lastPhone] = session.account.phone
+            }
+        }
     }
 
     private fun Preferences.toSession(): Session? {

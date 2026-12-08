@@ -14,6 +14,17 @@ data class PlayerQueryRequest(
 )
 
 @Serializable
+data class UidSendCodeRequest(
+    val playerId: Long,
+)
+
+@Serializable
+data class UidLoginRequest(
+    val playerId: Long,
+    val code: Int,
+)
+
+@Serializable
 data class AuthLoginRequest(
     val cuid: String,
     val puid: String,
@@ -33,4 +44,10 @@ interface AccountApi {
 
     @POST("api/auth/login")
     suspend fun login(@Body body: AuthLoginRequest): ApiEnvelope<LoginTokenDto>
+
+    @POST("api/auth/uid-send-code")
+    suspend fun uidSendCode(@Body body: UidSendCodeRequest): ApiEnvelope<Unit>
+
+    @POST("api/auth/uid-login")
+    suspend fun uidLogin(@Body body: UidLoginRequest): ApiEnvelope<LoginTokenDto>
 }

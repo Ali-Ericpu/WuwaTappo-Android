@@ -1,8 +1,7 @@
 package com.rainccup.wuwatappo.feature.login
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,36 +16,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.CheckboxDefaults
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
+import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
@@ -55,16 +53,26 @@ import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.ui.asText
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var phone by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    val phoneState = rememberTextFieldState()
+    val uidState = rememberTextFieldState()
+    val codeState = rememberTextFieldState()
+    var uidMode by rememberSaveable { mutableStateOf(false) }
     val lastPhone by viewModel.lastPhone.collectAsStateWithLifecycle()
     LaunchedEffect(lastPhone) {
-        if (phone.isBlank()) phone = lastPhone
+        if (phoneState.text.isEmpty() && lastPhone.isNotBlank()) {
+            phoneState.setTextAndPlaceCursorAtEnd(lastPhone)
+        }
     }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var hasReadDisclaimer by rememberSaveable { mutableStateOf(false) }
@@ -104,31 +112,65 @@ fun LoginScreen(viewModel: LoginViewModel) {
 
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
-                        TextField(
-                            value = phone,
-                            onValueChange = { value ->
-                                phone = value.filter { it.isDigit() }.take(11)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = stringResource(R.string.login_phone_label),
-                            useLabelAsPlaceholder = false,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            cornerRadius = 14.dp,
-                            colors = fieldColors(),
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip(
+                                text = stringResource(R.string.login_mode_phone),
+                                selected = !uidMode,
+                                onClick = {
+                                    uidMode = false
+                                    codeState.setTextAndPlaceCursorAtEnd("")
+                                    viewModel.clearError()
+                                },
+                            )
+                            Chip(
+                                text = stringResource(R.string.login_mode_uid),
+                                selected = uidMode,
+                                onClick = {
+                                    uidMode = true
+                                    codeState.setTextAndPlaceCursorAtEnd("")
+                                    viewModel.clearError()
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+
+                        if (uidMode) {
+                            TextField(
+                                state = uidState,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = stringResource(R.string.login_uid_label),
+                                useLabelAsPlaceholder = false,
+                                inputTransformation = remember { digitsOnlyInput(12) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                cornerRadius = 14.dp,
+                                colors = fieldColors(),
+                            )
+                        } else {
+                            TextField(
+                                state = phoneState,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = stringResource(R.string.login_phone_label),
+                                useLabelAsPlaceholder = false,
+                                inputTransformation = remember { digitsOnlyInput(11) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                cornerRadius = 14.dp,
+                                colors = fieldColors(),
+                            )
+                        }
                         Spacer(Modifier.height(14.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextField(
-                                value = code,
-                                onValueChange = { value ->
-                                    code = value.filter { it.isDigit() }.take(6)
-                                },
+                                state = codeState,
                                 modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                label = stringResource(R.string.login_code_label),
+                                label = stringResource(
+                                    if (uidMode) R.string.login_uid_code_label else R.string.login_code_label
+                                ),
                                 useLabelAsPlaceholder = false,
+                                inputTransformation = remember { digitsOnlyInput(6) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberSigned),
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 cornerRadius = 14.dp,
                                 colors = fieldColors(),
                             )
@@ -145,10 +187,25 @@ fun LoginScreen(viewModel: LoginViewModel) {
                                     else -> stringResource(R.string.login_send_code)
                                 },
                                 enabled = state.cooldown == 0 && !state.codeSending,
-                                onClick = { viewModel.sendCode(phone.trim()) },
+                                onClick = {
+                                    if (uidMode) {
+                                        viewModel.sendUidCode(uidState.text.toString().trim())
+                                    } else {
+                                        viewModel.sendCode(phoneState.text.toString().trim())
+                                    }
+                                },
                                 modifier = Modifier
                                     .width(116.dp)
                                     .height(54.dp),
+                            )
+                        }
+                        if (uidMode) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.login_uid_code_hint),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
                             )
                         }
                         Spacer(Modifier.height(18.dp))
@@ -159,7 +216,17 @@ fun LoginScreen(viewModel: LoginViewModel) {
                                     showDisclaimer = true
                                 }
                                 if (agreed) {
-                                    viewModel.login(phone.trim(), code.trim())
+                                    if (uidMode) {
+                                        viewModel.loginByUid(
+                                            uidState.text.toString().trim(),
+                                            codeState.text.toString().trim(),
+                                        )
+                                    } else {
+                                        viewModel.login(
+                                            phoneState.text.toString().trim(),
+                                            codeState.text.toString().trim(),
+                                        )
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -207,9 +274,12 @@ fun LoginScreen(viewModel: LoginViewModel) {
                             } else {
                                 showDisclaimer = true
                             }
-                        }
+                        },
+                        colors = CheckboxDefaults.checkboxColors(
+                            uncheckedBackgroundColor = Color.LightGray
+                        ),
+                        modifier = Modifier.scale(0.65f)
                     )
-                    Spacer(Modifier.width(14.dp))
                     Text(
                         stringResource(R.string.login_agreement),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -254,6 +324,14 @@ fun LoginScreen(viewModel: LoginViewModel) {
             onPick = viewModel::choosePlayer,
             onDismiss = viewModel::dismissPlayerPicker,
         )
+    }
+}
+
+private fun digitsOnlyInput(maxLength: Int): InputTransformation = InputTransformation {
+    val current = asCharSequence().toString()
+    val filtered = current.filter(Char::isDigit).take(maxLength)
+    if (filtered != current) {
+        replace(0, length, filtered)
     }
 }
 

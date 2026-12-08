@@ -12,6 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -41,6 +42,17 @@ class LoginViewModel(
 
     private var cooldownJob: Job? = null
 
+    init {
+        viewModelScope.launch {
+            repository.sessionExpired.collect { expired ->
+                if (expired) {
+                    repository.consumeSessionExpired()
+                    state.update { it.copy(message = UiMessage.Resource(R.string.login_expired)) }
+                }
+            }
+        }
+    }
+
     fun sendCode(phone: String) {
         if (state.value.codeSending || state.value.cooldown > 0) return
         if (!PHONE_REGEX.matches(phone)) {
@@ -64,6 +76,67 @@ class LoginViewModel(
                 }
                 .onFailure { error ->
                     state.update { it.copy(codeSending = false, error = error.toUiMessage()) }
+                }
+        }
+    }
+
+    fun sendUidCode(uid: String) {
+        if (state.value.codeSending || state.value.cooldown > 0) return
+        val playerId = uid.toLongOrNull()
+        if (!UID_REGEX.matches(uid) || playerId == null) {
+            state.update { it.copy(error = UiMessage.Resource(R.string.login_error_uid)) }
+            return
+        }
+        state.update { it.copy(codeSending = true, error = null) }
+        viewModelScope.launch {
+            runCatching { repository.sendUidCode(playerId) }
+                .onSuccess {
+                    state.update {
+                        it.copy(
+                            codeSending = false,
+                            codeSent = true,
+                            cooldown = 60,
+                            message = UiMessage.Resource(R.string.login_uid_code_sent),
+                        )
+                    }
+                    startCooldown()
+                }
+                .onFailure { error ->
+                    state.update { it.copy(codeSending = false, error = error.toUiMessage()) }
+                }
+        }
+    }
+
+    fun loginByUid(uid: String, code: String) {
+        if (state.value.busy) return
+        val playerId = uid.toLongOrNull()
+        if (!UID_REGEX.matches(uid) || playerId == null) {
+            state.update { it.copy(error = UiMessage.Resource(R.string.login_error_uid)) }
+            return
+        }
+        if (!UID_CODE_REGEX.matches(code)) {
+            state.update { it.copy(error = UiMessage.Resource(R.string.login_error_uid_code)) }
+            return
+        }
+        state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { repository.loginByUid(playerId, code) }
+                .onSuccess { session ->
+                    state.update {
+                        it.copy(
+                            busy = false,
+                            pendingAccount = null,
+                            pendingPlayer = null,
+                            players = emptyList(),
+                            message = UiMessage.Resource(
+                                R.string.login_welcome,
+                                listOf(session.player.playerName),
+                            ),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    state.update { it.copy(busy = false, error = error.toUiMessage()) }
                 }
         }
     }
@@ -197,5 +270,7 @@ class LoginViewModel(
 
     private companion object {
         val PHONE_REGEX = Regex("^\\d{11}$")
+        val UID_REGEX = Regex("^\\d{6,12}$")
+        val UID_CODE_REGEX = Regex("^\\d{6}$")
     }
 }

@@ -59,10 +59,11 @@ val appModule = module {
             device = get(),
             sdkApi = get(),
             accountApi = get(),
+            tappoApi = get(),
             json = get(),
         )
     }
-    single { TappoRepository(get(), get()) { get<SessionRepository>().logout() } }
+    single { TappoRepository(get(), get()) { get<SessionRepository>().logout(expired = true) } }
     single { AssetCatalogRepository(androidContext(), get(), get(), get()) }
     single { NameRepository(androidContext(), get(), get(), get()) }
     single { AssetResolver(get(), get()) }
