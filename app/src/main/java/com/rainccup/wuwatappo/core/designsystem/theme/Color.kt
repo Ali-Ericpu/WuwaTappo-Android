@@ -3,6 +3,7 @@ package com.rainccup.wuwatappo.core.designsystem.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -138,6 +139,42 @@ fun rarityColor(rarity: String): Color {
     val palette = if (LocalDarkTheme.current) darkRarity else lightRarity
     return palette[rarity.lowercase()] ?: palette.getValue("common")
 }
+
+private val lightRarityBackground = mapOf(
+    "common" to Color(0xFFD2E6BE),
+    "uncommon" to Color(0xFFBAC9E6),
+    "rare" to Color(0xFFE6B1DD),
+    "epic" to Color(0xFFF6C49A),
+)
+
+private val darkRarityBackground = mapOf(
+    "common" to Color(0xFF1D2A1B),
+    "uncommon" to Color(0xFF1B2433),
+    "rare" to Color(0xFF2D1C2B),
+    "epic" to Color(0xFF33251A),
+)
+
+@Composable
+fun rarityTint(rarity: String): Color {
+    val palette = if (LocalDarkTheme.current) darkRarityBackground else lightRarityBackground
+    return when (rarity.lowercase()) {
+        "legendary", "mythic" -> palette.getValue("epic")
+        else -> palette[rarity.lowercase()] ?: palette.getValue("common")
+    }
+}
+
+@Composable
+fun rarityCardBase(): Color =
+    if (LocalDarkTheme.current) Color(0xFF121722) else Color(0xFFFDF1DD)
+
+/**
+ * Desktop-style rarity backdrop: a tinted top fading into the item card base.
+ */
+@Composable
+fun rarityBackground(
+    rarity: String,
+    base: Color = rarityCardBase(),
+): Brush = Brush.verticalGradient(listOf(rarityTint(rarity), base))
 
 @Composable
 fun successColor(): Color =

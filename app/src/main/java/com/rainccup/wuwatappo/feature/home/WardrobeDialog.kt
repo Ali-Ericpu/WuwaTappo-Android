@@ -45,6 +45,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.Preset
 
@@ -491,10 +493,10 @@ private fun WardrobeCell(
     Column(
         Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(colors.surfaceVariant)
+            .background(rarityCardBase())
             .border(
                 if (selected) 2.dp else 1.dp,
-                if (selected) colors.primary else colors.outline,
+                if (selected) colors.primary else colors.outline.copy(alpha = 0.45f),
                 RoundedCornerShape(10.dp),
             )
             .clickable { onClick() }
@@ -503,7 +505,9 @@ private fun WardrobeCell(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(rarityBackground(item.rarity)),
         ) {
             RemoteImage(
                 url = imageUrl,
@@ -511,6 +515,7 @@ private fun WardrobeCell(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(8.dp),
                 showPlaceholder = false,
+                showBackground = false,
             )
         }
         Spacer(Modifier.height(2.dp))

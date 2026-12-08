@@ -59,6 +59,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
@@ -332,13 +334,16 @@ private fun LootRow(
             Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MiuixTheme.colorScheme.surfaceVariant),
+                .background(
+                    rarityBackground(record.rarity)
+                ),
         ) {
             RemoteImage(
                 url = resolver.rewardImageUrl(record.assetId, record.assetName),
                 fallbackUrl = resolver.fallbackForName(record.assetName),
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(10.dp),
+                showBackground = false,
                 fallbackText = resolver.rewardName(record.assetType, record.assetName),
             )
         }
@@ -375,37 +380,56 @@ private fun BagCell(
     fallbackUrl: String?,
     onClick: () -> Unit,
 ) {
-    val rarity = rarityColor(item.rarity)
+    val colors = MiuixTheme.colorScheme
     Column(
         Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MiuixTheme.colorScheme.surface)
-            .border(1.dp, rarity.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .background(rarityCardBase())
+            .border(1.dp, colors.outline.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(6.dp),
+            .padding(5.dp),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.BottomEnd) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(rarityBackground(item.rarity)),
+            contentAlignment = Alignment.Center,
+        ) {
             RemoteImage(
                 url = imageUrl,
                 fallbackUrl = fallbackUrl,
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(10.dp),
                 showPlaceholder = imageUrl != null,
+                showBackground = false,
                 fallbackText = label,
             )
-            ValueTag(
-                text = "×${item.quantity}",
-                color = MiuixTheme.colorScheme.primary,
-            )
         }
-        Spacer(Modifier.height(5.dp))
-        Text(
-            label,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 9.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.quantity > 1) {
+                Text(
+                    "×${item.quantity}",
+                    modifier = Modifier.padding(start = 4.dp),
+                    color = colors.primary,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -431,7 +455,7 @@ private fun BagDetailDialog(
                     .fillMaxWidth()
                     .height(220.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surfaceVariant),
+                    .background(rarityBackground(item.rarity)),
             ) {
                 RemoteImage(
                     url = imageUrl,
@@ -439,6 +463,7 @@ private fun BagDetailDialog(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(16.dp),
                     showPlaceholder = imageUrl != null,
+                    showBackground = false,
                     fallbackText = label,
                 )
             }

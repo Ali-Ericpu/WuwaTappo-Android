@@ -49,7 +49,7 @@ android {
         applicationId = "com.rainccup.wuwatappo"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1001
+        versionCode = 1002
         versionName = releaseVersionName
     }
 

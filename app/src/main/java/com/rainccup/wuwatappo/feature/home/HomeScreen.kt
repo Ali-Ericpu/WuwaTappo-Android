@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
@@ -412,7 +413,7 @@ private fun RewardDialog(
                     .fillMaxWidth()
                     .height(240.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surfaceVariant),
+                    .background(rarityBackground(rarity)),
             ) {
                 RemoteImage(
                     url = imageUrl,
@@ -420,6 +421,7 @@ private fun RewardDialog(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(16.dp),
                     showPlaceholder = imageUrl != null,
+                    showBackground = false,
                     fallbackText = name,
                 )
             }

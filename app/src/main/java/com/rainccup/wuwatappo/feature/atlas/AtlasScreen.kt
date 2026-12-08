@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.AtlasItem
@@ -232,23 +235,22 @@ private fun AtlasCell(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val rarity = rarityColor(item.rarity)
     Column(
         Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(colors.surface)
-            .border(
-                1.dp,
-                if (owned) rarity.copy(alpha = 0.7f) else colors.outline.copy(alpha = 0.6f),
-                RoundedCornerShape(14.dp),
-            )
+            .background(rarityCardBase())
+            .border(1.dp, colors.outline.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(6.dp),
+            .padding(5.dp),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (owned) rarityBackground(item.rarity) else SolidColor(colors.surfaceVariant)
+                ),
             contentAlignment = Alignment.Center,
         ) {
             RemoteImage(
@@ -257,6 +259,7 @@ private fun AtlasCell(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(10.dp),
                 showPlaceholder = false,
+                showBackground = false,
                 fallbackText = label,
             )
             if (!owned) {
@@ -300,13 +303,14 @@ private fun AtlasDetail(
                     .fillMaxWidth()
                     .height(220.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surfaceVariant),
+                    .background(rarityBackground(item.rarity)),
             ) {
                 RemoteImage(
                     url = imageUrl,
                     fallbackUrl = fallbackUrl,
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(16.dp),
+                    showBackground = false,
                     fallbackText = label,
                 )
             }

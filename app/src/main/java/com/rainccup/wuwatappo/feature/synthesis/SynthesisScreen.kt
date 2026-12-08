@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,7 +51,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
-import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.SynthesisRules
 import com.rainccup.wuwatappo.core.ui.asText
@@ -319,13 +321,16 @@ fun SynthesisScreen(
                         .fillMaxWidth()
                         .height(220.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MiuixTheme.colorScheme.surfaceVariant),
+                        .background(
+                            rarityBackground(result.rarity)
+                        ),
                 ) {
                     RemoteImage(
                         url = resolver.rewardImageUrl(result.assetId, result.assetName),
                         fallbackUrl = resolver.fallbackForName(result.assetName),
                         modifier = Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(16.dp),
+                        showBackground = false,
                         fallbackText = resolver.rewardName(result.assetType, result.assetName),
                     )
                 }
@@ -358,15 +363,14 @@ private fun SynthCell(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val rarity = rarityColor(item.rarity)
     val enabled = extra > 0
     Box(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(colors.surface)
+            .background(rarityCardBase())
             .border(
                 if (picked > 0) 2.dp else 1.dp,
-                if (picked > 0) colors.primary else rarity.copy(alpha = if (enabled) 0.45f else 0.2f),
+                if (picked > 0) colors.primary else colors.outline.copy(alpha = if (enabled) 0.45f else 0.2f),
                 RoundedCornerShape(12.dp),
             )
             .clickable(enabled = enabled, onClick = onClick)
@@ -376,8 +380,10 @@ private fun SynthCell(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f),
-                contentAlignment = Alignment.BottomEnd,
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(rarityBackground(item.rarity)),
+                contentAlignment = Alignment.Center,
             ) {
                 RemoteImage(
                     url = imageUrl,
@@ -385,22 +391,30 @@ private fun SynthCell(
                     modifier = Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(8.dp),
                     showPlaceholder = false,
+                    showBackground = false,
                     fallbackText = label,
                 )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 3.dp, start = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    stringResource(R.string.synthesis_held, item.quantity),
+                    label,
+                    modifier = Modifier.weight(1f),
+                    color = colors.onSurface,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "×${item.quantity}",
                     color = colors.onSurfaceVariantSummary,
                     fontSize = 8.sp,
-                    modifier = Modifier.padding(2.dp),
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 2.dp),
                 )
             }
-            Text(
-                label,
-                color = colors.onSurface,
-                fontSize = 9.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 3.dp, start = 1.dp),
-            )
         }
         if (picked > 0) {
             Box(
