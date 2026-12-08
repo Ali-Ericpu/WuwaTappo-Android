@@ -24,7 +24,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val randomScope: Flow<String> = dataStore.data.map { it[PrefKeys.randomScope] ?: SCOPE_BAG }
 
-    val alwaysShowChest: Flow<Boolean> = dataStore.data.map { it[PrefKeys.alwaysShowChest] ?: false }
+    val chestVisibility: Flow<ChestVisibility> = dataStore.data.map { preferences ->
+        val stored = preferences[PrefKeys.chestVisibility]
+        ChestVisibility.entries.firstOrNull { it.name == stored }
+            ?: if (preferences[PrefKeys.alwaysShowChest] == true) {
+                ChestVisibility.ALWAYS
+            } else {
+                ChestVisibility.READY
+            }
+    }
 
     val showClickCount: Flow<Boolean> = dataStore.data.map { it[PrefKeys.showClickCount] ?: true }
 
@@ -99,8 +107,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PrefKeys.randomScope] = scope }
     }
 
-    suspend fun setAlwaysShowChest(enabled: Boolean) {
-        dataStore.edit { it[PrefKeys.alwaysShowChest] = enabled }
+    suspend fun setChestVisibility(visibility: ChestVisibility) {
+        dataStore.edit {
+            it[PrefKeys.chestVisibility] = visibility.name
+            it.remove(PrefKeys.alwaysShowChest)
+        }
     }
 
     suspend fun setShowClickCount(enabled: Boolean) {

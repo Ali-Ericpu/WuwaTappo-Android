@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
@@ -39,7 +40,7 @@ data class OverlayUiState(
     val consume: Long = 0,
     val online: Boolean = false,
     val autoClaim: Boolean = false,
-    val alwaysShowChest: Boolean = false,
+    val chestVisibility: ChestVisibility = ChestVisibility.READY,
     val showClickCount: Boolean = true,
     val darkTheme: Boolean = false,
     val reward: ChestResult? = null,
@@ -124,7 +125,9 @@ class OverlayViewModel(
             settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
         }
         viewModelScope.launch {
-            settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
+            settings.chestVisibility.collect { visibility ->
+                state.update { it.copy(chestVisibility = visibility) }
+            }
         }
         viewModelScope.launch {
             settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }

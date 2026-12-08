@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -311,12 +312,17 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             switchColors = preferenceSwitchColors(),
                             insideMargin = PreferencePadding,
                         )
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_always_show_chest),
-                            summary = stringResource(R.string.settings_always_show_chest_desc),
-                            checked = state.alwaysShowChest,
-                            onCheckedChange = viewModel::setAlwaysShowChest,
-                            switchColors = preferenceSwitchColors(),
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.settings_chest_visibility),
+                            items = listOf(
+                                stringResource(R.string.settings_chest_visibility_always),
+                                stringResource(R.string.settings_chest_visibility_never),
+                                stringResource(R.string.settings_chest_visibility_ready),
+                            ),
+                            selectedIndex = state.chestVisibility.ordinal,
+                            onSelectedIndexChange = { index ->
+                                ChestVisibility.entries.getOrNull(index)?.let(viewModel::setChestVisibility)
+                            },
                             insideMargin = PreferencePadding,
                         )
                     }
@@ -435,13 +441,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             insideMargin = PreferencePadding,
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        stringResource(R.string.settings_about_text),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 10.sp,
-                        lineHeight = 16.sp,
-                    )
                     Spacer(Modifier.height(18.dp))
                     GhostButton(
                         text = stringResource(R.string.settings_logout),

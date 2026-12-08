@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.feature.home.CharacterStage
@@ -79,6 +80,10 @@ fun OverlayScreen(
     val colors = MiuixTheme.colorScheme
     val leftReady = (state.me?.leftChest ?: 0) <= state.now
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
+    val showLeftChest = state.chestVisibility == ChestVisibility.ALWAYS ||
+        (state.chestVisibility == ChestVisibility.READY && leftReady)
+    val showRightChest = state.chestVisibility == ChestVisibility.ALWAYS ||
+        (state.chestVisibility == ChestVisibility.READY && rightReady)
 
     Box(
         modifier
@@ -125,7 +130,7 @@ fun OverlayScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (leftReady || state.alwaysShowChest) {
+                if (showLeftChest) {
                     ChestBubble(
                         unlockAt = state.me?.leftChest ?: 0,
                         now = state.now,
@@ -133,7 +138,7 @@ fun OverlayScreen(
                         onClick = { onChest("left") },
                     )
                 }
-                if (rightReady || state.alwaysShowChest) {
+                if (showRightChest) {
                     ChestBubble(
                         unlockAt = state.me?.rightChest ?: 0,
                         now = state.now,

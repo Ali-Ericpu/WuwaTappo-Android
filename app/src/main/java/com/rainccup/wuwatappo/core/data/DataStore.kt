@@ -35,6 +35,7 @@ object PrefKeys {
     val randomAccessory = booleanPreferencesKey("random_accessory")
     val randomScope = stringPreferencesKey("random_scope")
     val alwaysShowChest = booleanPreferencesKey("always_show_chest")
+    val chestVisibility = stringPreferencesKey("chest_visibility")
     val showClickCount = booleanPreferencesKey("show_click_count")
     val overlayX = intPreferencesKey("overlay_x")
     val overlayY = intPreferencesKey("overlay_y")

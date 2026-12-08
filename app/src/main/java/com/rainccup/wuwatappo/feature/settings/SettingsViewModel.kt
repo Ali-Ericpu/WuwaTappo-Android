@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
+import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.data.OverlayScaleState
 import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
@@ -50,7 +51,7 @@ data class SettingsUiState(
     val randomCharacter: Boolean = false,
     val randomAccessory: Boolean = false,
     val randomScope: String = "bag",
-    val alwaysShowChest: Boolean = false,
+    val chestVisibility: ChestVisibility = ChestVisibility.READY,
     val showClickCount: Boolean = true,
     val busy: Boolean = false,
     val message: UiMessage? = null,
@@ -154,7 +155,9 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            settings.alwaysShowChest.collect { enabled -> state.update { it.copy(alwaysShowChest = enabled) } }
+            settings.chestVisibility.collect { visibility ->
+                state.update { it.copy(chestVisibility = visibility) }
+            }
         }
         viewModelScope.launch {
             settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
@@ -213,8 +216,8 @@ class SettingsViewModel(
         }
     }
 
-    fun setAlwaysShowChest(enabled: Boolean) {
-        viewModelScope.launch { settings.setAlwaysShowChest(enabled) }
+    fun setChestVisibility(visibility: ChestVisibility) {
+        viewModelScope.launch { settings.setChestVisibility(visibility) }
     }
 
     fun setShowClickCount(enabled: Boolean) {
