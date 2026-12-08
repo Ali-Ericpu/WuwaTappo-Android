@@ -83,6 +83,13 @@ class ClickCounter(private val socket: ClickSocket) {
         tapEventFlow.tryEmit(Unit)
     }
 
+    /** 开箱时自动补充点击，不属于真实敲击，不触发点击动画。 */
+    fun add(amount: Long) {
+        if (amount <= 0) return
+        clicks.update { it + amount }
+        Log.i(TAG, "clicks replenished by $amount, total=${clicks.value}")
+    }
+
     fun setManualTapsEnabled(enabled: Boolean) {
         manualTapsEnabled = enabled
         Log.i(TAG, "manual taps enabled=$enabled")

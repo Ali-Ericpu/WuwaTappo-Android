@@ -380,6 +380,14 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             switchColors = preferenceSwitchColors(),
                             insideMargin = PreferencePadding,
                         )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_auto_replenish_clicks),
+                            summary = stringResource(R.string.settings_auto_replenish_clicks_desc),
+                            checked = state.autoReplenishClicks,
+                            onCheckedChange = viewModel::setAutoReplenishClicks,
+                            switchColors = preferenceSwitchColors(),
+                            insideMargin = PreferencePadding,
+                        )
                     }
 
                     Spacer(Modifier.height(10.dp))

@@ -36,6 +36,7 @@ data class SettingsUiState(
     val presetsLoading: Boolean = false,
     val online: Boolean = false,
     val autoClaim: Boolean = false,
+    val autoReplenishClicks: Boolean = false,
     val darkTheme: Boolean = false,
     val overlayEnabled: Boolean = false,
     val overlayScale: Float = 1f,
@@ -86,6 +87,11 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             settings.autoClaim.collect { enabled -> state.update { it.copy(autoClaim = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.autoReplenishClicks.collect { enabled ->
+                state.update { it.copy(autoReplenishClicks = enabled) }
+            }
         }
         viewModelScope.launch {
             settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
@@ -157,6 +163,10 @@ class SettingsViewModel(
 
     fun setAutoClaim(enabled: Boolean) {
         viewModelScope.launch { settings.setAutoClaim(enabled) }
+    }
+
+    fun setAutoReplenishClicks(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoReplenishClicks(enabled) }
     }
 
     fun setDarkTheme(enabled: Boolean) {

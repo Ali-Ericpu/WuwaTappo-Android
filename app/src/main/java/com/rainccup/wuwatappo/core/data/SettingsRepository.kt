@@ -13,6 +13,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val autoClaim: Flow<Boolean> = dataStore.data.map { it[PrefKeys.autoClaim] ?: false }
 
+    val autoReplenishClicks: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.autoReplenishClicks] ?: false }
+
     val overlayEnabled: Flow<Boolean> = dataStore.data.map { it[PrefKeys.overlayEnabled] ?: false }
 
     val randomCharacter: Flow<Boolean> = dataStore.data.map { it[PrefKeys.randomCharacter] ?: false }
@@ -74,6 +77,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAutoClaim(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.autoClaim] = enabled }
+    }
+
+    suspend fun setAutoReplenishClicks(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.autoReplenishClicks] = enabled }
     }
 
     suspend fun setOverlayEnabled(enabled: Boolean) {

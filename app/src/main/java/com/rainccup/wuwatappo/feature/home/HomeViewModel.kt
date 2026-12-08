@@ -35,6 +35,7 @@ data class HomeUiState(
     val clicks: Long = 0,
     val consume: Long = 0,
     val autoClaim: Boolean = false,
+    val autoReplenishClicks: Boolean = false,
     val online: Boolean = false,
     val appearance: Appearance? = null,
     val reward: ChestResult? = null,
@@ -103,6 +104,11 @@ class HomeViewModel(
             settings.autoClaim.collect { enabled -> state.update { it.copy(autoClaim = enabled) } }
         }
         viewModelScope.launch {
+            settings.autoReplenishClicks.collect { enabled ->
+                state.update { it.copy(autoReplenishClicks = enabled) }
+            }
+        }
+        viewModelScope.launch {
             socket.status.collect { status ->
                 state.update { it.copy(online = status == ClickSocket.Status.Online) }
             }
@@ -117,7 +123,9 @@ class HomeViewModel(
                 if (current.autoClaim && !current.busy && current.reward == null &&
                     now - lastOpenFailureAt > 30_000
                 ) {
-                    val place = nextChest(current.me, now, current.availableClicks)
+                    val availableForCheck =
+                        if (current.autoReplenishClicks) CHEST_COST else current.availableClicks
+                    val place = nextChest(current.me, now, availableForCheck)
                     if (place != null) openChest(place)
                 }
             }
@@ -137,13 +145,26 @@ class HomeViewModel(
             postMessage(R.string.toast_chest_cooling)
             return
         }
-        if (current.availableClicks < CHEST_COST) {
+
+        var clickNum = maxOf(current.clicks, clickCounter.clicks.value)
+        if (clickNum - current.consume < CHEST_COST) {
+            if (!current.autoReplenishClicks) {
+                postMessage(R.string.toast_not_enough_clicks)
+                return
+            }
+            clickCounter.add(CHEST_COST)
+            clickNum = maxOf(clickNum, clickCounter.clicks.value)
+            state.update { it.copy(clicks = maxOf(it.clicks, clickNum)) }
+        }
+
+        if (clickNum - current.consume < CHEST_COST) {
             postMessage(R.string.toast_not_enough_clicks)
             return
         }
+
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            runCatching { repository.openChest(place, current.clicks) }
+            runCatching { repository.openChest(place, clickNum) }
                 .onSuccess { result ->
                     lastOpenAt = System.currentTimeMillis()
                     viewModelScope.launch {

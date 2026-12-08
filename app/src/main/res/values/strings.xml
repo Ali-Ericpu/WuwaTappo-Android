@@ -177,6 +177,8 @@
     <string name="settings_disconnected">未连接</string>
     <string name="settings_server_time">服务器时间</string>
     <string name="settings_auto_claim">自动领取宝箱</string>
+    <string name="settings_auto_replenish_clicks">点击不足自动补充</string>
+    <string name="settings_auto_replenish_clicks_desc">开箱时点击不足 1000，自动补充 1000 点击</string>
     <string name="settings_random_title">随机更换桌宠穿搭</string>
     <string name="settings_random_character">随机更换角色</string>
     <string name="settings_random_character_desc">开启后，每 30 分钟随机更换角色一次</string>
