@@ -178,6 +178,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_account">账号</string>
     <string name="settings_phone">手机号</string>
+    <string name="settings_uid">UID</string>
     <string name="settings_account_name">账号</string>
     <string name="settings_server">服务器</string>
     <string name="settings_data">数据</string>
@@ -199,8 +200,7 @@
     <string name="settings_random_scope_bag">背包</string>
     <string name="settings_random_scope_presets">预设</string>
     <string name="settings_show_click_count">显示点击计数</string>
-    <string name="settings_show_click_count_desc">在悬浮窗下方显示点击次数</string>
-    <string name="settings_chest_visibility">悬浮窗宝箱显示</string>
+    <string name="settings_chest_visibility">显示宝箱</string>
     <string name="settings_chest_visibility_always">常开</string>
     <string name="settings_chest_visibility_never">常关</string>
     <string name="settings_chest_visibility_ready">宝箱可用时显示</string>
@@ -265,7 +265,7 @@
     <string name="settings_version_value">%1$s</string>
     <string name="settings_original_version_value">WuwaTappo 1.0.6 (Windows / Tauri)</string>
     <string name="settings_github">应用源码</string>
-    <string name="settings_about_text">本应用移植了点击、宝箱、背包、图鉴、合成、房间、悬浮窗、窗口穿透等核心玩法。</string>
+    <string name="settings_github_link">github.com/Ali-Ericpu/WuwaTappo-Android</string>
     <string name="settings_presets_title">造型预设</string>
     <string name="settings_presets_subtitle">游戏内保存的角色 / 配饰 / 表情组合（共 %1$d 套）</string>
     <string name="settings_presets_loading">正在读取…</string>

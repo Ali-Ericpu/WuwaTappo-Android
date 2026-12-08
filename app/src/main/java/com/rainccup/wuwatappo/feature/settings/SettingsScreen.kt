@@ -82,6 +82,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sessionRepository = koinInject<SessionRepository>()
     val session by sessionRepository.session.collectAsStateWithLifecycle()
+    val uidLogin = session != null && session?.account?.phone.isNullOrBlank()
     val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -149,10 +150,18 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             title = stringResource(R.string.settings_account_name),
                             value = state.me?.nickname.orEmpty(),
                         )
-                        ValueRow(
-                            title = stringResource(R.string.settings_phone),
-                            value = maskedPhone(session?.account?.phone),
-                        )
+                        if (uidLogin) {
+                            ValueRow(
+                                title = stringResource(R.string.settings_uid),
+                                value = session?.player?.playerId?.toString().orEmpty()
+                                    .ifBlank { state.me?.playerId.orEmpty() },
+                            )
+                        } else {
+                            ValueRow(
+                                title = stringResource(R.string.settings_phone),
+                                value = maskedPhone(session?.account?.phone),
+                            )
+                        }
                         ValueRow(
                             title = stringResource(R.string.settings_server),
                             value = session?.player?.serverId.orEmpty()
@@ -304,14 +313,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             },
                             insideMargin = PreferencePadding,
                         )
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_show_click_count),
-                            summary = stringResource(R.string.settings_show_click_count_desc),
-                            checked = state.showClickCount,
-                            onCheckedChange = viewModel::setShowClickCount,
-                            switchColors = preferenceSwitchColors(),
-                            insideMargin = PreferencePadding,
-                        )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_chest_visibility),
                             items = listOf(
@@ -323,6 +324,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             onSelectedIndexChange = { index ->
                                 ChestVisibility.entries.getOrNull(index)?.let(viewModel::setChestVisibility)
                             },
+                            insideMargin = PreferencePadding,
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_show_click_count),
+                            checked = state.showClickCount,
+                            onCheckedChange = viewModel::setShowClickCount,
+                            switchColors = preferenceSwitchColors(),
                             insideMargin = PreferencePadding,
                         )
                     }
@@ -437,6 +445,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         )
                         ArrowPreference(
                             title = stringResource(R.string.settings_github),
+                            summary = stringResource(R.string.settings_github_link),
                             onClick = viewModel::openGithub,
                             insideMargin = PreferencePadding,
                         )
