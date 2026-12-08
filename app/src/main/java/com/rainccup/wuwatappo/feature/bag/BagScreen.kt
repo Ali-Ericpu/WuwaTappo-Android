@@ -53,7 +53,7 @@ import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.ItemDetailDialog
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
@@ -229,12 +229,15 @@ fun BagScreen(
     }
 
     selected?.let { item ->
-        BagDetailDialog(
-            item = item,
-            label = resolver.bagName(item) ?: stringResource(R.string.common_id_format, item.assetId),
+        val label = resolver.bagName(item) ?: stringResource(R.string.common_id_format, item.assetId)
+        val colors = MiuixTheme.colorScheme
+        ItemDetailDialog(
+            rarity = item.rarity,
             imageUrl = resolver.bagImageUrl(item),
             fallbackUrl = resolver.fallbackForBag(item),
+            fallbackText = label,
             saving = state.savingImage,
+            saveLabel = stringResource(R.string.bag_save_image),
             onSave = {
                 val needsPermission = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
                     ContextCompat.checkSelfPermission(
@@ -251,7 +254,23 @@ fun BagScreen(
                 }
             },
             onDismiss = { selected = null },
-        )
+        ) {
+            Text(label, color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.common_id_format, item.assetId),
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ValueTag(
+                    stringResource(rarityLabelRes(item.rarity)),
+                    rarityColor(item.rarity),
+                )
+                ValueTag("×${item.quantity}", colors.primary)
+            }
+        }
     }
 }
 
@@ -429,69 +448,6 @@ private fun BagCell(
                     maxLines = 1,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun BagDetailDialog(
-    item: BagItem,
-    label: String,
-    imageUrl: String?,
-    fallbackUrl: String?,
-    saving: Boolean,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    val rarity = rarityColor(item.rarity)
-    WuwaDialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(rarityBackground(item.rarity)),
-            ) {
-                RemoteImage(
-                    url = imageUrl,
-                    fallbackUrl = fallbackUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
-                    showPlaceholder = imageUrl != null,
-                    showBackground = false,
-                    fallbackText = label,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(label, color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.common_id_format, item.assetId),
-                color = colors.onSurfaceVariantSummary,
-                fontSize = 10.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ValueTag(
-                    stringResource(rarityLabelRes(item.rarity)),
-                    rarity,
-                )
-                ValueTag("×${item.quantity}", colors.primary)
-            }
-            Spacer(Modifier.height(14.dp))
-            GoldButton(
-                text = stringResource(R.string.bag_save_image),
-                onClick = onSave,
-                modifier = Modifier.fillMaxWidth(),
-                loading = saving,
-            )
-            Spacer(Modifier.height(8.dp))
-            GhostButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
         }
     }
 }

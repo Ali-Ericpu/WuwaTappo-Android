@@ -120,6 +120,8 @@
     <string name="atlas_save_album">保存到相册</string>
     <string name="atlas_filter_character">角色</string>
     <string name="atlas_filter_series">系列</string>
+    <string name="atlas_filter_rarity">稀有度</string>
+    <string name="atlas_filter_empty">没有符合筛选条件的物品</string>
     <string name="atlas_title">图鉴</string>
     <string name="atlas_summary">已收集 %1$d / %2$d</string>
     <string name="atlas_owned">已拥有</string>

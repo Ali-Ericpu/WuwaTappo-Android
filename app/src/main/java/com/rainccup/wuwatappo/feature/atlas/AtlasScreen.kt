@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,11 +46,9 @@ import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
-import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.ItemDetailDialog
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
-import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
@@ -64,6 +63,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resolver = koinInject<AssetResolver>()
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
+    var rarityFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var seriesFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var roleFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selected by remember { mutableStateOf<AtlasItem?>(null) }
@@ -83,11 +83,19 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     val roleOptions = remember(state.atlas) {
         state.atlas.mapNotNull { it.roleCode() }.distinct().sorted()
     }
+    val rarityOptions = listOf("common", "uncommon", "rare", "epic")
+    val rarityLabels = mapOf(
+        "common" to stringResource(R.string.rarity_common),
+        "uncommon" to stringResource(R.string.rarity_uncommon),
+        "rare" to stringResource(R.string.rarity_rare),
+        "epic" to stringResource(R.string.rarity_epic),
+    )
     val ownedNames = remember(state.bag) { state.bag.map { it.assetName.lowercase() }.toSet() }
-    val items = remember(state.atlas, filter, seriesFilter, roleFilter, ownedNames) {
+    val items = remember(state.atlas, filter, rarityFilter, seriesFilter, roleFilter, ownedNames) {
         val rarityOrder = mapOf("epic" to 0, "rare" to 1, "uncommon" to 2, "common" to 3)
         state.atlas
             .filter { filter == FILTER_ALL || it.baseType == filter }
+            .filter { rarityFilter == FILTER_ALL || it.rarity.equals(rarityFilter, ignoreCase = true) }
             .filter { seriesFilter == FILTER_ALL || (it.baseType == TYPE_CHARACTER && it.assetCode == seriesFilter) }
             .filter { roleFilter == FILTER_ALL || it.roleCode() == roleFilter }
             .sortedWith(
@@ -151,6 +159,15 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             Chip(stringResource(R.string.bag_filter_emote), filter == TYPE_EMOTE) { filter = TYPE_EMOTE }
         }
 
+        FilterRow(
+            label = stringResource(R.string.atlas_filter_rarity),
+            allLabel = stringResource(R.string.bag_filter_all),
+            selected = rarityFilter,
+            options = rarityOptions,
+            optionLabel = { rarityLabels[it] ?: it },
+            onSelect = { rarityFilter = it },
+        )
+
         if (filter == TYPE_CHARACTER) {
             FilterRow(
                 label = stringResource(R.string.atlas_filter_series),
@@ -176,7 +193,11 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
 
         when {
             state.atlasLoading && state.atlas.isEmpty() -> LoadingBar()
-            items.isEmpty() -> EmptyHint(stringResource(R.string.atlas_loading))
+            items.isEmpty() -> EmptyHint(
+                stringResource(
+                    if (state.atlas.isEmpty()) R.string.atlas_loading else R.string.atlas_filter_empty
+                )
+            )
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier
@@ -212,16 +233,32 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
 
     selected?.let { item ->
         val owned = item.assetName.lowercase() in ownedNames
-        AtlasDetail(
-            item = item,
-            label = resolver.atlasName(item) ?: stringResource(R.string.common_id_format, item.assetId),
+        val label = resolver.atlasName(item) ?: stringResource(R.string.common_id_format, item.assetId)
+        val colors = MiuixTheme.colorScheme
+        ItemDetailDialog(
+            rarity = item.rarity,
             imageUrl = resolver.atlasImageUrl(item),
             fallbackUrl = resolver.fallbackForName(item.assetName),
-            owned = owned,
+            fallbackText = label,
             saving = state.savingImage,
+            saveLabel = stringResource(R.string.atlas_save_album),
             onSave = { viewModel.exportImage(resolver.atlasImageUrl(item), "atlas_${item.assetId}") },
             onDismiss = { selected = null },
-        )
+        ) {
+            Text(
+                stringResource(rarityLabelRes(item.rarity)),
+                color = rarityColor(item.rarity),
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(label, color = colors.onSurface, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(if (owned) R.string.atlas_owned else R.string.atlas_not_owned),
+                color = if (owned) successColor() else colors.onSurfaceVariantSummary,
+                fontSize = 11.sp,
+            )
+        }
     }
 }
 
@@ -263,10 +300,20 @@ private fun AtlasCell(
                 fallbackText = label,
             )
             if (!owned) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f))
+                )
                 Text(
                     stringResource(R.string.atlas_not_collected),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 9.sp,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                 )
             }
         }
@@ -278,71 +325,6 @@ private fun AtlasCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun AtlasDetail(
-    item: AtlasItem,
-    label: String,
-    imageUrl: String?,
-    fallbackUrl: String?,
-    owned: Boolean,
-    saving: Boolean,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    WuwaDialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(rarityBackground(item.rarity)),
-            ) {
-                RemoteImage(
-                    url = imageUrl,
-                    fallbackUrl = fallbackUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
-                    showBackground = false,
-                    fallbackText = label,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                stringResource(rarityLabelRes(item.rarity)),
-                color = rarityColor(item.rarity),
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(label, color = colors.onSurface, fontSize = 14.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(if (owned) R.string.atlas_owned else R.string.atlas_not_owned),
-                color = if (owned) successColor() else colors.onSurfaceVariantSummary,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GoldButton(
-                    text = stringResource(R.string.atlas_save_album),
-                    onClick = onSave,
-                    modifier = Modifier.weight(1f),
-                    enabled = !saving,
-                )
-                GhostButton(
-                    text = stringResource(R.string.common_close),
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
     }
 }
 
