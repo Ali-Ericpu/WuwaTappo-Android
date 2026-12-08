@@ -127,8 +127,14 @@ data class Appearance(
 )
 
 
+@Serializable
+enum class LootSource {
+    CHEST,
+    SYNTHESIS,
+}
+
 /**
- * 一次宝箱掉落记录，持久化用于「掉落记录」页面展示。
+ * 一次掉落记录，持久化用于「掉落记录」页面展示。
  */
 @Serializable
 data class LootRecord(
@@ -137,4 +143,5 @@ data class LootRecord(
     val assetType: String,
     val rarity: String,
     val createdAt: Long,
+    val source: LootSource = LootSource.CHEST,
 )

@@ -11,7 +11,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * 保存最近开箱获得的物品，供背包页的「掉落记录」查看。
+ * 保存最近开箱或合成获得的物品，供背包页的「掉落记录」查看。
  *
  * 使用 DataStore 单 key 存 JSON，避免为少量记录引入 Room；最多保留 100 条。
  */

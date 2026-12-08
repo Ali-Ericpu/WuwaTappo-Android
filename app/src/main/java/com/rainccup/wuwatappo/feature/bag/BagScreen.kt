@@ -65,6 +65,7 @@ import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.LootRecord
+import com.rainccup.wuwatappo.core.model.LootSource
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import org.koin.compose.koinInject
 import java.text.SimpleDateFormat
@@ -343,6 +344,18 @@ private fun LootRow(
         else -> stringResource(R.string.loot_type_other)
     }
     val accent = rarityColor(record.rarity)
+    val sourceLabel = stringResource(
+        if (record.source == LootSource.SYNTHESIS) {
+            R.string.loot_source_synthesis
+        } else {
+            R.string.loot_source_chest
+        }
+    )
+    val sourceColor = if (record.source == LootSource.SYNTHESIS) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -377,11 +390,24 @@ private fun LootRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                "$type · ${stringResource(rarityLabelRes(record.rarity))}",
-                color = accent,
-                fontSize = 10.sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    sourceLabel,
+                    color = sourceColor,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(sourceColor.copy(alpha = 0.12f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "$type · ${stringResource(rarityLabelRes(record.rarity))}",
+                    color = accent,
+                    fontSize = 10.sp,
+                )
+            }
         }
         Text(
             formatter.format(Date(record.createdAt)),

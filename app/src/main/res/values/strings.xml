@@ -230,8 +230,10 @@
     <string name="settings_screen_click_permission">请在系统设置中启用 Wuwa Tappo 的无障碍服务</string>
     <string name="bag_loot_history">掉落记录</string>
     <string name="loot_history_title">掉落记录</string>
-    <string name="loot_history_empty">还没有开箱记录</string>
+    <string name="loot_history_empty">还没有掉落记录</string>
     <string name="loot_history_clear">清空记录</string>
+    <string name="loot_source_chest">开箱</string>
+    <string name="loot_source_synthesis">合成</string>
     <string name="loot_type_character">角色</string>
     <string name="loot_type_accessory">配饰</string>
     <string name="loot_type_emote">表情</string>

@@ -9,6 +9,7 @@ import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.LootRecord
+import com.rainccup.wuwatappo.core.model.LootSource
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.core.ui.UiMessage
@@ -84,6 +85,20 @@ class CollectionViewModel(
             runCatching { repository.synthesize(assetIds) }
                 .onSuccess { result ->
                     state.update { it.copy(synthesisResult = result, synthesisBusy = false) }
+                    viewModelScope.launch {
+                        runCatching {
+                            lootHistory.add(
+                                LootRecord(
+                                    assetId = result.assetId,
+                                    assetName = result.assetName,
+                                    assetType = result.assetType,
+                                    rarity = result.rarity,
+                                    createdAt = System.currentTimeMillis(),
+                                    source = LootSource.SYNTHESIS,
+                                )
+                            )
+                        }
+                    }
                     runCatching { repository.refreshBag() }
                 }
                 .onFailure { error ->

@@ -6,7 +6,7 @@
 [![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://www.jetbrains.com/compose/)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DA639?style=flat)](LICENSE)
 
-- 版本：**1.0.6**（versionCode 1000）
+- 版本：**1.0.6.2**（versionCode 1000）
 - 目标版本：compileSdk 37.2 / minSdk 26 / targetSdk 37
 
 ## 功能
@@ -22,7 +22,7 @@
 | 房间 | 创建/随机加入/房间号加入、成员列表、点击广播、残留房间自动退出重试 |
 | 设置 | 深色模式、自动开箱、开箱点击数不足自动补充 1000、悬浮窗宝箱显示（常开/常关/可用时）、刷新数据、造型预设、清缓存、退出房间/登录 |
 | 悬浮窗 | 角色/宝箱/点击计数悬浮在其他应用上，可拖出屏幕、调尺寸/透明度/触摸穿透、重置位置 |
-| 掉落记录 | 开箱获得角色/配饰/表情时记录名称、分类、稀有度，可在背包右上角查看 |
+| 掉落记录 | 开箱或合成获得角色/配饰/表情时记录名称、分类、稀有度与来源，可在背包右上角查看 |
 
 亮色为默认主题，深色模式在「设置 → 深色模式」切换。界面组件为 Miuix（HyperOS 风格）。
 

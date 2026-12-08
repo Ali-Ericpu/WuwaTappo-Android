@@ -24,7 +24,7 @@ val hasReleaseSigning = releaseKeystore != null &&
 val releaseVersionName = System.getenv("RELEASE_VERSION")
     ?.removePrefix("v")
     ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?""")) }
-    ?: "1.0.6.1"
+    ?: "1.0.6.2"
 
 version = releaseVersionName
 
