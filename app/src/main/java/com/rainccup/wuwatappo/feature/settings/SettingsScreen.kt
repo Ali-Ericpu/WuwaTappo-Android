@@ -1,8 +1,11 @@
 package com.rainccup.wuwatappo.feature.settings
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -91,11 +95,22 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val accessoryRandomEnabled = !(state.randomCharacter && state.randomScope == "presets")
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            viewModel.startOverlay()
+        }
+    }
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
         if (Settings.canDrawOverlays(context)) {
-            viewModel.startOverlay()
+            if (needsNotificationPermission(context)) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.startOverlay()
+            }
         } else {
             Toast.makeText(context, R.string.settings_overlay_permission_denied, Toast.LENGTH_SHORT)
                 .show()
@@ -176,13 +191,15 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             onCheckedChange = { checked ->
                                 when {
                                     !checked -> viewModel.stopOverlay()
-                                    Settings.canDrawOverlays(context) -> viewModel.startOverlay()
-                                    else -> overlayPermissionLauncher.launch(
+                                    !Settings.canDrawOverlays(context) -> overlayPermissionLauncher.launch(
                                         Intent(
                                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                             "package:${context.packageName}".toUri(),
                                         )
                                     )
+                                    needsNotificationPermission(context) ->
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    else -> viewModel.startOverlay()
                                 }
                             },
                             switchColors = preferenceSwitchColors(),
@@ -472,6 +489,13 @@ private fun preferenceSwitchColors() = SwitchDefaults.switchColors(
     uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
 )
+
+private fun needsNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
 
 private fun isClickAccessibilityEnabled(context: Context): Boolean {
     val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false

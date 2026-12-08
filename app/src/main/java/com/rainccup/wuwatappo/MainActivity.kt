@@ -1,13 +1,17 @@
 package com.rainccup.wuwatappo
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
@@ -29,6 +33,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        startOverlayServiceIfAllowed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -40,10 +50,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val overlayEnabled = getKoin().get<SettingsRepository>().overlayEnabled.first()
             if (overlayEnabled && Settings.canDrawOverlays(this@MainActivity)) {
-                ContextCompat.startForegroundService(
-                    this@MainActivity,
-                    Intent(this@MainActivity, OverlayService::class.java),
-                )
+                if (needsNotificationPermission()) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    startOverlayServiceIfAllowed()
+                }
             }
         }
         setContent {
@@ -73,6 +84,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun needsNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+
+    private fun startOverlayServiceIfAllowed() {
+        if (!Settings.canDrawOverlays(this)) return
+        ContextCompat.startForegroundService(
+            this,
+            Intent(this, OverlayService::class.java),
+        )
     }
 
     private companion object {
