@@ -15,6 +15,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -34,27 +36,37 @@ class RoomViewModel(
         field = MutableStateFlow(RoomUiState())
 
     private var syncedFromProfile = false
+    private var leavingRoom = false
 
     init {
         viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) {
                     syncedFromProfile = false
+                    leavingRoom = false
                     state.value = RoomUiState()
                     return@collect
+                }
+                // 退房后服务端 me 可能还会短暂返回旧 roomNo，先屏蔽，避免界面又显示“仍在房间”。
+                val profileMe = if (leavingRoom && me.roomNo.isNotBlank()) {
+                    me.copy(roomNo = "")
+                } else {
+                    if (me.roomNo.isBlank()) leavingRoom = false
+                    me
                 }
                 val ownerId = socket.ownerId.value
                 state.update {
                     it.copy(
-                        me = me,
-                        room = it.room.copy(isOwner = ownerId != null && ownerId == me.id),
+                        me = profileMe,
+                        room = it.room.copy(isOwner = ownerId != null && ownerId == profileMe.id),
                     )
                 }
-                if (!syncedFromProfile && me.roomNo.isNotBlank() &&
+                if (!syncedFromProfile && profileMe.roomNo.isNotBlank() &&
                     state.value.room.roomNo.isBlank()
                 ) {
+                    // 应用启动时不再自动恢复旧房间；把服务端遗留的房间主动退掉。
                     syncedFromProfile = true
-                    enterRoom(me.roomNo, 0)
+                    cleanupStaleRoom(profileMe.roomNo)
                 }
             }
         }
@@ -143,8 +155,10 @@ class RoomViewModel(
     }
 
     fun leaveRoom() {
+        syncedFromProfile = true
+        leavingRoom = true
         socket.leaveRoom()
-        state.update { it.copy(room = RoomState()) }
+        state.update { it.copy(me = it.me?.copy(roomNo = ""), room = RoomState()) }
         viewModelScope.launch {
             runCatching { repository.refreshMe() }
         }
@@ -179,6 +193,9 @@ class RoomViewModel(
     }
 
     private fun enterRoom(roomNo: String, memberCount: Int) {
+        // 主动创建/加入后标记已同步，避免退房时旧的 me.roomNo 又把界面拉回房间。
+        syncedFromProfile = true
+        leavingRoom = false
         socket.joinRoom(roomNo)
         state.update {
             it.copy(
@@ -186,6 +203,21 @@ class RoomViewModel(
             )
         }
         viewModelScope.launch { runCatching { repository.refreshMe() } }
+    }
+
+    private fun cleanupStaleRoom(roomNo: String) {
+        leavingRoom = true
+        state.update {
+            it.copy(me = it.me?.copy(roomNo = ""), room = RoomState())
+        }
+        viewModelScope.launch {
+            socket.status.filter { it == ClickSocket.Status.Online }.first()
+            // 如果等待期间用户已经开了新房间，不要把新房间误退掉。
+            if (state.value.room.roomNo.isNotBlank()) return@launch
+            socket.forceLeave(roomNo)
+            delay(500)
+            runCatching { repository.refreshMe() }
+        }
     }
 
     private fun applyMembers(members: List<RoomMember>) {
