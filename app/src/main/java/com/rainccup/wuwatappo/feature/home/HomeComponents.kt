@@ -118,6 +118,11 @@ internal fun CharacterStage(
     widthFraction: Float = 0.90f,
     heightFraction: Float = 0.78f,
     tapPulse: Int = 0,
+    /**
+     * 悬浮窗宿主可能在前后台切换时被重建；由 ViewModel 提供眨眼状态，
+     * 避免 ComposeView 重新挂载后丢失眨眼循环。
+     */
+    blinkOverride: Boolean? = null,
 ) {
     val context = LocalContext.current
     val resolver = org.koin.compose.koinInject<com.rainccup.wuwatappo.core.data.AssetResolver>()
@@ -149,7 +154,8 @@ internal fun CharacterStage(
 
     var tapActive by remember(art) { mutableStateOf(false) }
     var tapSide by remember(art) { mutableIntStateOf(0) }
-    var blinking by remember(art) { mutableStateOf(false) }
+    var localBlinking by remember(art) { mutableStateOf(false) }
+    val blinking = blinkOverride ?: localBlinking
 
     LaunchedEffect(tapPulse) {
         if (tapPulse == 0 || frames.size < 2) return@LaunchedEffect
@@ -159,13 +165,17 @@ internal fun CharacterStage(
         delay(TAP_FRAME_MILLIS.milliseconds)
         tapActive = false
     }
-    LaunchedEffect(frames.size) {
-        if (frames.size < 2) return@LaunchedEffect
-        while (isActive) {
-            delay(BLINK_INTERVAL_MILLIS.milliseconds)
-            blinking = true
-            delay(BLINK_DURATION_MILLIS.milliseconds)
-            blinking = false
+    LaunchedEffect(frames.size, blinkOverride == null) {
+        if (blinkOverride != null || frames.size < 2) return@LaunchedEffect
+        try {
+            while (isActive) {
+                delay(BLINK_INTERVAL_MILLIS.milliseconds)
+                localBlinking = true
+                delay(BLINK_DURATION_MILLIS.milliseconds)
+                localBlinking = false
+            }
+        } finally {
+            localBlinking = false
         }
     }
 

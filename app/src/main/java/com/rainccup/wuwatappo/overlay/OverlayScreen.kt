@@ -120,6 +120,7 @@ fun OverlayScreen(
                     accessoryName = state.accessoryName,
                     modifier = Modifier.fillMaxSize(),
                     tapPulse = tapPulse,
+                    blinkOverride = state.blinking,
                 )
             }
 
