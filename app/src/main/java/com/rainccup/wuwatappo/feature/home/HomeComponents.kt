@@ -101,6 +101,7 @@ private const val TAP_FRAME_MILLIS = 80L
 private const val BLINK_INTERVAL_MILLIS = 5_000L
 private const val BLINK_DURATION_MILLIS = 120L
 private const val ACCESSORY_DROP_FRACTION = 0.04f
+private const val ART_CANVAS_SIZE = 560
 
 /**
  * 用桌面端的分层素材绘制角色。
@@ -434,10 +435,17 @@ private suspend fun loadBitmap(context: android.content.Context, url: String): B
     val loader = SingletonImageLoader.get(context)
     val result = loader.execute(ImageRequest.Builder(context).data(url).build())
     val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return null
-    return if (bitmap.config == Bitmap.Config.HARDWARE) {
-        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+    val software = if (bitmap.config == Bitmap.Config.HARDWARE) {
+        bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return null
     } else {
         bitmap
+    }
+    // 官方素材绝大多数是 560 画布；新素材可能是 1500 画布，
+    // 不归一会被按原始像素放大并偏离角色坐标系。
+    return if (software.width == ART_CANVAS_SIZE && software.height == ART_CANVAS_SIZE) {
+        software
+    } else {
+        Bitmap.createScaledBitmap(software, ART_CANVAS_SIZE, ART_CANVAS_SIZE, true)
     }
 }
 
