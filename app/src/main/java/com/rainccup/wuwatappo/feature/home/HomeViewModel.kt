@@ -73,11 +73,16 @@ class HomeViewModel(
         }
         viewModelScope.launch {
             repository.me.collect { me ->
-                if (me == null) return@collect
+                if (me == null) {
+                    appearanceJob?.cancel()
+                    appearanceJob = null
+                    state.update { it.copy(me = null, reward = null, appearance = null) }
+                    return@collect
+                }
                 clickCounter.syncFromServer(me.totalClickCount)
                 state.update { current ->
                     current.copy(
-                        me = me.mergeChestCooldown(current.me),
+                        me = me,
                         clicks = maxOf(current.clicks, me.totalClickCount),
                         consume = maxOf(current.consume, me.totalClickConsume),
                     )
@@ -120,7 +125,7 @@ class HomeViewModel(
                 state.update { it.copy(now = now) }
 
                 val current = state.value
-                if (current.autoClaim && !current.busy && current.reward == null &&
+                if (current.autoClaim && !current.busy &&
                     now - lastOpenFailureAt > 30_000
                 ) {
                     val availableForCheck =
@@ -361,23 +366,11 @@ class HomeViewModel(
             clickCounter.syncFromServer(me.totalClickCount)
             state.update {
                 it.copy(
-                    me = me.mergeChestCooldown(it.me),
+                    me = me,
                     clicks = maxOf(it.clicks, me.totalClickCount),
                 )
             }
         }
-    }
-
-    /**
-     * 服务端刷新可能晚于 openChest 返回，短时间内保留本地更晚的宝箱冷却，
-     * 避免开箱后宝箱倒计时回跳到开启前。
-     */
-    private fun Me.mergeChestCooldown(previous: Me?): Me {
-        if (System.currentTimeMillis() - lastOpenAt >= CHEST_COOLDOWN_GUARD) return this
-        return copy(
-            leftChest = maxOf(leftChest, previous?.leftChest ?: 0),
-            rightChest = maxOf(rightChest, previous?.rightChest ?: 0),
-        )
     }
 
     private fun postMessage(error: Throwable) {
@@ -399,7 +392,6 @@ class HomeViewModel(
 
     private companion object {
         const val CHEST_COST = 1_000L
-        const val CHEST_COOLDOWN_GUARD = 30_000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
     }

@@ -40,6 +40,7 @@ data class OverlayUiState(
     val consume: Long = 0,
     val online: Boolean = false,
     val autoClaim: Boolean = false,
+    val autoReplenishClicks: Boolean = false,
     val chestVisibility: ChestVisibility = ChestVisibility.READY,
     val showClickCount: Boolean = true,
     val blinking: Boolean = false,
@@ -110,7 +111,7 @@ class OverlayViewModel(
                 clickCounter.syncFromServer(me.totalClickCount)
                 state.update {
                     it.copy(
-                        me = me.mergeChestCooldown(it.me),
+                        me = me,
                         clicks = maxOf(it.clicks, me.totalClickCount),
                         consume = maxOf(it.consume, me.totalClickConsume),
                     )
@@ -121,6 +122,11 @@ class OverlayViewModel(
         }
         viewModelScope.launch {
             settings.autoClaim.collect { enabled -> state.update { it.copy(autoClaim = enabled) } }
+        }
+        viewModelScope.launch {
+            settings.autoReplenishClicks.collect { enabled ->
+                state.update { it.copy(autoReplenishClicks = enabled) }
+            }
         }
         viewModelScope.launch {
             settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
@@ -173,7 +179,9 @@ class OverlayViewModel(
                 state.update { it.copy(now = now) }
                 val current = state.value
                 if (current.autoClaim && now - lastOpenFailureAt > 30_000) {
-                    val place = nextChest(current.me, now, current.availableClicks)
+                    val availableForCheck =
+                        if (current.autoReplenishClicks) CHEST_COST else current.availableClicks
+                    val place = nextChest(current.me, now, availableForCheck)
                     if (place != null) openChest(place)
                 }
             }
@@ -190,10 +198,19 @@ class OverlayViewModel(
         if (openInFlight) return
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > current.now) return
-        if (current.availableClicks < CHEST_COST) return
+
+        var clickNum = maxOf(current.clicks, clickCounter.clicks.value)
+        if (clickNum - current.consume < CHEST_COST) {
+            if (!current.autoReplenishClicks) return
+            clickCounter.add(CHEST_COST)
+            clickNum = maxOf(clickNum, clickCounter.clicks.value)
+            state.update { it.copy(clicks = maxOf(it.clicks, clickNum)) }
+        }
+        if (clickNum - current.consume < CHEST_COST) return
+
         openInFlight = true
         viewModelScope.launch {
-            runCatching { repository.openChest(place, current.clicks) }
+            runCatching { repository.openChest(place, clickNum) }
                 .onSuccess { result ->
                     openInFlight = false
                     lastOpenAt = System.currentTimeMillis()
@@ -299,17 +316,6 @@ class OverlayViewModel(
         }
     }
 
-    /**
-     * 开箱后短时间内的刷新可能带回旧冷却时间，保留本地更晚的冷却值。
-     */
-    private fun Me.mergeChestCooldown(previous: Me?): Me {
-        if (System.currentTimeMillis() - lastOpenAt >= CHEST_COOLDOWN_GUARD) return this
-        return copy(
-            leftChest = maxOf(leftChest, previous?.leftChest ?: 0),
-            rightChest = maxOf(rightChest, previous?.rightChest ?: 0),
-        )
-    }
-
     private fun nextChest(me: Me?, now: Long, available: Long): String? {
         if (me == null || available < CHEST_COST) return null
         return when {
@@ -321,7 +327,6 @@ class OverlayViewModel(
 
     private companion object {
         const val CHEST_COST = 1_000L
-        const val CHEST_COOLDOWN_GUARD = 30_000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
         const val REWARD_DURATION_MILLIS = 2_500L

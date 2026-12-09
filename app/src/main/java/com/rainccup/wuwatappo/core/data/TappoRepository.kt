@@ -43,8 +43,14 @@ class TappoRepository(
     val config: StateFlow<ActivityConfig?>
         field = MutableStateFlow<ActivityConfig?>(null)
 
+    @Volatile
+    private var leftChestOverride = 0L
+
+    @Volatile
+    private var rightChestOverride = 0L
+
     suspend fun refreshMe(): Me = withContext(Dispatchers.IO) {
-        call { api.userMe() }.toModel().also { me.value = it }
+        call { api.userMe() }.toModel().mergeChestCooldown().also { me.value = it }
     }
 
     suspend fun refreshConfig(): ActivityConfig = withContext(Dispatchers.IO) {
@@ -130,7 +136,7 @@ class TappoRepository(
                     clickConsume = it.clickConsume,
                     leftNextTime = it.leftNextTime,
                     rightNextTime = it.rightNextTime,
-                )
+                ).also { result -> recordChestCooldown(place, result) }
             }
         }
 
@@ -153,7 +159,7 @@ class TappoRepository(
     ): Me = withContext(Dispatchers.IO) {
         call {
             api.updateAppearance(AppearanceRequest(characterId, accessoryId, emoteIds))
-        }.toModel().also { me.value = it }
+        }.toModel().mergeChestCooldown().also { me.value = it }
     }
 
     suspend fun createRoom(): String = withContext(Dispatchers.IO) {
@@ -169,8 +175,42 @@ class TappoRepository(
         call { api.randomJoin() }.let { it.roomNo to it.memberCount }
     }
 
+    /**
+     * 开箱响应中的下一次可开时间先写入本地覆盖，避免紧接着的 /user/me
+     * 刷新仍返回旧时间时把宝箱倒计时回滚。
+     */
+    private fun recordChestCooldown(place: String, result: ChestResult) {
+        val fallback = System.currentTimeMillis() + CHEST_COOLDOWN_MILLIS
+        val left = when {
+            result.leftNextTime > 0 -> result.leftNextTime
+            place == PLACE_LEFT -> fallback
+            else -> 0L
+        }
+        val right = when {
+            result.rightNextTime > 0 -> result.rightNextTime
+            place == PLACE_RIGHT -> fallback
+            else -> 0L
+        }
+        if (left > 0) leftChestOverride = maxOf(leftChestOverride, left)
+        if (right > 0) rightChestOverride = maxOf(rightChestOverride, right)
+        me.value = me.value?.mergeChestCooldown()
+    }
+
+    private fun Me.mergeChestCooldown(): Me {
+        val now = System.currentTimeMillis()
+        if (leftChestOverride <= now) leftChestOverride = 0L
+        if (rightChestOverride <= now) rightChestOverride = 0L
+        if (leftChestOverride == 0L && rightChestOverride == 0L) return this
+        return copy(
+            leftChest = maxOf(leftChest, leftChestOverride),
+            rightChest = maxOf(rightChest, rightChestOverride),
+        )
+    }
+
     fun clear() {
         me.value = null
+        leftChestOverride = 0L
+        rightChestOverride = 0L
         bag.value = emptyList()
         atlas.value = emptyList()
         presets.value = emptyList()
@@ -204,6 +244,9 @@ class TappoRepository(
     )
 
     private companion object {
+        const val CHEST_COOLDOWN_MILLIS = 30 * 60 * 1000L
+        const val PLACE_LEFT = "left"
+        const val PLACE_RIGHT = "right"
         val AUTH_ERROR_CODES = setOf(401, 403, 10003)
     }
 }
