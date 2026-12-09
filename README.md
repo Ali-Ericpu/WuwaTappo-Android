@@ -2,11 +2,12 @@
 
 《鸣潮》桌宠 **Wuwa Tappo** 的 Android 原生重写版本：登录、点击/宝箱、背包、图鉴、合成、房间联机、换装全部可用。
 
+![](https://img.shields.io/github/v/release/Ali-Ericpu/WuwaTappo-Android?style=flat)
 [![Kotlin 2.5.0](https://img.shields.io/badge/kotlin-2.5.0-7F52FF?style=flat)](https://kotlinlang.org/)
-[![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://www.jetbrains.com/compose/)
+[![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://developer.android.com/compose)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DA639?style=flat)](LICENSE)
 
-- 版本：**1.0.6.2**（versionCode 1000）
+- 版本：**1.0.6.3**（versionCode 1003）
 - 目标版本：compileSdk 37.2 / minSdk 26 / targetSdk 37
 
 ## 功能
