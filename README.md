@@ -1,4 +1,7 @@
-# Wuwa Tappo · Android 移植版
+<h1 align="center">
+  <img src="docs/icon.png" alt="Wuwa Tappo 图标" width="80" height="80" align="middle">
+  Wuwa Tappo · Android 移植版
+</h1>
 
 《鸣潮》桌宠 **Wuwa Tappo** 的 Android 原生重写版本：登录、点击/宝箱、背包、图鉴、合成、房间联机、换装全部可用。
 
