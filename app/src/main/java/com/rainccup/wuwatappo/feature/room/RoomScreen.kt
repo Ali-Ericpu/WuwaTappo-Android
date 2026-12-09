@@ -370,53 +370,65 @@ private fun ActionCard(title: String, description: String, content: @Composable 
 
 @Composable
 private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier = Modifier) {
-    Column(
+    Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MiuixTheme.colorScheme.surface)
-            .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
     ) {
-        Box(
+        Column(
             Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (imageUrl != null) {
-                RemoteImage(
-                    url = imageUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = CircleShape,
-                )
-            } else {
-                Text(
-                    member.nickname.take(1),
-                    color = MiuixTheme.colorScheme.primary,
-                    fontSize = 20.sp,
-                )
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (imageUrl != null) {
+                    RemoteImage(
+                        url = imageUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = CircleShape,
+                    )
+                } else {
+                    Text(
+                        member.nickname.take(1),
+                        color = MiuixTheme.colorScheme.primary,
+                        fontSize = 20.sp,
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            member.nickname.ifBlank { stringResource(R.string.room_player) },
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 11.sp,
-            maxLines = 1,
-        )
-        if (member.isOwner) {
+            Spacer(Modifier.height(6.dp))
             Text(
-                stringResource(R.string.room_owner),
-                color = MiuixTheme.colorScheme.primary,
+                member.nickname.ifBlank { stringResource(R.string.room_player) },
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
+            Text(
+                stringResource(R.string.room_player_id, member.userId),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 9.sp,
             )
         }
-        Text(
-            stringResource(R.string.room_player_id, member.userId),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 9.sp,
-        )
+        if (member.isOwner) {
+            Text(
+                stringResource(R.string.room_owner),
+                color = MiuixTheme.colorScheme.onPrimary,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MiuixTheme.colorScheme.primary)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
     }
 }
