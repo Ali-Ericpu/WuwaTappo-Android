@@ -44,6 +44,7 @@ data class SettingsUiState(
     val overlayOpacity: Float = 1f,
     val overlayTouchThrough: Boolean = false,
     val overlayAutoHideFullscreen: Boolean = false,
+    val overlayNotification: Boolean = true,
     val emoteChance: Float = 0.30f,
     val screenClickListen: Boolean = false,
     val rootInputEnabled: Boolean = false,
@@ -117,6 +118,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settings.overlayAutoHideFullscreen.collect { enabled ->
                 state.update { it.copy(overlayAutoHideFullscreen = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.overlayNotification.collect { enabled ->
+                state.update { it.copy(overlayNotification = enabled) }
             }
         }
         viewModelScope.launch {
@@ -252,6 +258,10 @@ class SettingsViewModel(
 
     fun setOverlayAutoHideFullscreen(enabled: Boolean) {
         viewModelScope.launch { settings.setOverlayAutoHideFullscreen(enabled) }
+    }
+
+    fun setOverlayNotification(enabled: Boolean) {
+        viewModelScope.launch { settings.setOverlayNotification(enabled) }
     }
 
     fun setEmoteChance(chance: Float) {

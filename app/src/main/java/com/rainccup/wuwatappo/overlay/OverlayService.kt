@@ -93,6 +93,7 @@ class OverlayService : Service() {
     private var touchThrough = false
     private var appIsForeground = false
     private var hiddenForFullscreen = false
+    private var notificationVisible = true
     private var lastScreenFrame: ScreenFrame? = null
 
     private val settings: SettingsRepository by lazy { getKoin().get() }
@@ -298,6 +299,11 @@ class OverlayService : Service() {
                 Log.i(TAG, "overlay fullscreen auto-hide=$hidden")
             }
         }
+        serviceScope.launch {
+            settings.overlayNotification.distinctUntilChanged().collect { show ->
+                applyNotificationVisibility(show)
+            }
+        }
     }
 
     /**
@@ -462,7 +468,19 @@ class OverlayService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    private fun applyNotificationVisibility(show: Boolean) {
+        if (show == notificationVisible) return
+        if (show) {
+            startForegroundCompat()
+        } else {
+            notificationVisible = false
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            Log.i(TAG, "overlay notification removed")
+        }
+    }
+
     private fun startForegroundCompat() {
+        notificationVisible = true
         val openIntent = PendingIntent.getActivity(
             this,
             0,

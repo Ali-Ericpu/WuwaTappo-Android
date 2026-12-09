@@ -220,6 +220,8 @@
     <string name="settings_overlay_touch_through_desc">启用无障碍服务可避免系统降低窗口透明度</string>
     <string name="settings_overlay_auto_hide_fullscreen">全屏时自动隐藏</string>
     <string name="settings_overlay_auto_hide_fullscreen_desc">检测到其他应用全屏时隐藏悬浮窗（需启用无障碍服务）</string>
+    <string name="settings_overlay_notification">显示悬浮窗通知</string>
+    <string name="settings_overlay_notification_desc">关闭后使用静默前台服务，不再显示通知栏消息</string>
     <string name="settings_overlay_move">移动悬浮窗</string>
     <string name="overlay_edit_position">移动悬浮窗</string>
     <string name="overlay_edit_hint">拖动悬浮窗调整位置，15 秒后恢复触摸穿透</string>

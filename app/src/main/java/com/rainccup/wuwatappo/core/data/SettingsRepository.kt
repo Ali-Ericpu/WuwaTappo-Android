@@ -69,6 +69,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val overlayAutoHideFullscreen: Flow<Boolean> =
         dataStore.data.map { it[PrefKeys.overlayAutoHideFullscreen] ?: false }
 
+    val overlayNotification: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.overlayNotification] ?: true }
+
     val screenClickListen: Flow<Boolean> = dataStore.data.map { it[PrefKeys.screenClickListen] ?: false }
 
     /** 可选实验功能：用 root getevent 读取原始触摸，替代无障碍/手动点击。 */
@@ -152,6 +155,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setOverlayAutoHideFullscreen(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.overlayAutoHideFullscreen] = enabled }
+    }
+
+    suspend fun setOverlayNotification(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.overlayNotification] = enabled }
     }
 
     suspend fun setScreenClickListen(enabled: Boolean) {

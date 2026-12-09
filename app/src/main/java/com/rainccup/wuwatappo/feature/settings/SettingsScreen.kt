@@ -256,6 +256,14 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             switchColors = preferenceSwitchColors(),
                             insideMargin = PreferencePadding,
                         )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_overlay_notification),
+                            summary = stringResource(R.string.settings_overlay_notification_desc),
+                            checked = state.overlayNotification,
+                            onCheckedChange = viewModel::setOverlayNotification,
+                            switchColors = preferenceSwitchColors(),
+                            insideMargin = PreferencePadding,
+                        )
                         if (state.overlayEnabled) {
                             ArrowPreference(
                                 title = stringResource(R.string.settings_overlay_move),

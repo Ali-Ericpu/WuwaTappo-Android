@@ -46,6 +46,7 @@ object PrefKeys {
     val overlayOpacity = floatPreferencesKey("overlay_opacity")
     val overlayTouchThrough = booleanPreferencesKey("overlay_touch_through")
     val overlayAutoHideFullscreen = booleanPreferencesKey("overlay_auto_hide_fullscreen")
+    val overlayNotification = booleanPreferencesKey("overlay_notification")
     val screenClickListen = booleanPreferencesKey("screen_click_listen")
     val rootInput = booleanPreferencesKey("root_input")
     val emoteChance = floatPreferencesKey("emote_chance")

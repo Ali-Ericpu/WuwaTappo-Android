@@ -10,7 +10,7 @@
 [![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://developer.android.com/compose)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DA639?style=flat)](LICENSE)
 
-- 版本：**1.0.6.3**（versionCode 1003）
+- 版本：**1.0.6.4**（versionCode 1004）
 - 目标版本：compileSdk 37.2 / minSdk 26 / targetSdk 37
 
 ## 功能
