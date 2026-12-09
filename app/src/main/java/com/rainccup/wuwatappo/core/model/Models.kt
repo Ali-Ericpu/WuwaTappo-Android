@@ -108,6 +108,7 @@ data class RoomMember(
     val nickname: String,
     val characterAssetId: Long,
     val accessoryAssetId: Long,
+    val isOwner: Boolean = false,
 )
 
 data class RoomState(

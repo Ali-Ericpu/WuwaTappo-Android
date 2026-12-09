@@ -406,6 +406,13 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
             fontSize = 11.sp,
             maxLines = 1,
         )
+        if (member.isOwner) {
+            Text(
+                stringResource(R.string.room_owner),
+                color = MiuixTheme.colorScheme.primary,
+                fontSize = 9.sp,
+            )
+        }
         Text(
             stringResource(R.string.room_player_id, member.userId),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

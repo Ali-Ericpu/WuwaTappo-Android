@@ -41,6 +41,15 @@ class ClickSocket(
     private val membersState = MutableStateFlow<List<RoomMember>>(emptyList())
     val members: StateFlow<List<RoomMember>> = membersState
 
+    private val joinedRoomState = MutableStateFlow<String?>(null)
+    val joinedRoom: StateFlow<String?> = joinedRoomState
+
+    private val ownerIdState = MutableStateFlow<Long?>(null)
+    val ownerId: StateFlow<Long?> = ownerIdState
+
+    private val roomPublicState = MutableStateFlow(false)
+    val roomPublic: StateFlow<Boolean> = roomPublicState
+
     private val tapsState = MutableSharedFlow<Long>(extraBufferCapacity = 64)
     val taps: SharedFlow<Long> = tapsState
 
@@ -76,6 +85,9 @@ class ClickSocket(
         loopJob?.cancel()
         loopJob = null
         roomNo = null
+        joinedRoomState.value = null
+        ownerIdState.value = null
+        roomPublicState.value = false
         membersState.value = emptyList()
         statusState.value = Status.Offline
     }
@@ -86,6 +98,9 @@ class ClickSocket(
 
     fun joinRoom(room: String) {
         roomNo = room
+        joinedRoomState.value = room
+        ownerIdState.value = null
+        roomPublicState.value = false
         membersState.value = emptyList()
         send("42${nextAck()}[\"rm\",{\"r\":\"$room\"}]")
     }
@@ -95,11 +110,17 @@ class ClickSocket(
             send("42${nextAck()}[\"rl\",{\"r\":\"$room\"}]")
         }
         roomNo = null
+        joinedRoomState.value = null
+        ownerIdState.value = null
+        roomPublicState.value = false
         membersState.value = emptyList()
     }
 
     fun forceLeave(room: String) {
         roomNo = null
+        joinedRoomState.value = null
+        ownerIdState.value = null
+        roomPublicState.value = false
         membersState.value = emptyList()
         send("42${nextAck()}[\"rl\",{\"r\":\"$room\"}]")
     }
@@ -183,11 +204,20 @@ class ClickSocket(
         }
         array.forEach { element ->
             val obj = element as? kotlinx.serialization.json.JsonObject ?: return@forEach
-            (obj["d"] as? kotlinx.serialization.json.JsonObject)?.get("m")?.let { list ->
-                membersState.value = parseMembers(list.jsonArray, withUserId = false)
+            (obj["d"] as? kotlinx.serialization.json.JsonObject)?.let { room ->
+                room["p"]?.jsonPrimitive?.content?.toIntOrNull()?.let { publicFlag ->
+                    roomPublicState.value = publicFlag == 1
+                }
+                room["m"]?.let { list ->
+                    val members = parseMembers(list.jsonArray, withUserId = false, withOwner = true)
+                    ownerIdState.value = members.firstOrNull { it.isOwner }?.userId
+                    membersState.value = members
+                }
             }
             obj["l"]?.let { list ->
+                val ownerId = ownerIdState.value
                 membersState.value = parseMembers(list.jsonArray, withUserId = true)
+                    .map { it.copy(isOwner = ownerId != null && it.userId == ownerId) }
             }
             obj["a"]?.jsonPrimitive?.content?.let { emitTaps(it) }
         }
@@ -202,6 +232,7 @@ class ClickSocket(
     private fun parseMembers(
         array: kotlinx.serialization.json.JsonArray,
         withUserId: Boolean,
+        withOwner: Boolean = false,
     ): List<RoomMember> = array.mapNotNull { element ->
         val obj = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
         val userId = obj[if (withUserId) "a" else "u"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0
@@ -212,6 +243,7 @@ class ClickSocket(
             nickname = nickname,
             characterAssetId = obj["b"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
             accessoryAssetId = obj["c"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
+            isOwner = withOwner && obj["o"]?.jsonPrimitive?.content?.toIntOrNull() == 1,
         )
     }
 }

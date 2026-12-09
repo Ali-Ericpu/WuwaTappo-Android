@@ -42,7 +42,7 @@ class AppViewModel(
         // 进入房间后，角色点击（手动/无障碍/Root）全部同步给房间，不再依赖单独互动按钮。
         viewModelScope.launch {
             clickCounter.tapEvents.collect {
-                if (tappo.me.value?.roomNo?.isNotBlank() == true) socket.broadcastTap()
+                if (!socket.joinedRoom.value.isNullOrBlank()) socket.broadcastTap()
             }
         }
     }

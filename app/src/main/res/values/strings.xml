@@ -176,6 +176,7 @@
     <string name="room_members_title">房间成员</string>
     <string name="room_waiting_members">正在等待成员列表…</string>
     <string name="room_player">玩家</string>
+    <string name="room_owner">房主</string>
     <string name="room_player_id">ID %1$d</string>
     <string name="room_enter_code">请输入房间号</string>
 

@@ -43,7 +43,13 @@ class RoomViewModel(
                     state.value = RoomUiState()
                     return@collect
                 }
-                state.update { it.copy(me = me) }
+                val ownerId = socket.ownerId.value
+                state.update {
+                    it.copy(
+                        me = me,
+                        room = it.room.copy(isOwner = ownerId != null && ownerId == me.id),
+                    )
+                }
                 if (!syncedFromProfile && me.roomNo.isNotBlank() &&
                     state.value.room.roomNo.isBlank()
                 ) {
@@ -59,6 +65,28 @@ class RoomViewModel(
         }
         viewModelScope.launch {
             socket.members.collect { members -> applyMembers(members) }
+        }
+        viewModelScope.launch {
+            socket.ownerId.collect { ownerId ->
+                state.update { current ->
+                    current.copy(
+                        room = current.room.copy(
+                            isOwner = ownerId != null && ownerId == current.me?.id,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            socket.roomPublic.collect { isPublic ->
+                state.update { current ->
+                    if (current.room.publicBusy) {
+                        current
+                    } else {
+                        current.copy(room = current.room.copy(isPublic = isPublic))
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             socket.taps.collect { userId ->
@@ -81,7 +109,7 @@ class RoomViewModel(
         state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.createRoom() }
-                .onSuccess { roomNo -> enterRoom(roomNo, 1, isOwner = true) }
+                .onSuccess { roomNo -> enterRoom(roomNo, 1) }
                 .onFailure { error -> fail(error) }
         }
     }
@@ -150,18 +178,13 @@ class RoomViewModel(
         state.update { it.copy(message = null) }
     }
 
-    private fun enterRoom(roomNo: String, memberCount: Int, isOwner: Boolean = false) {
+    private fun enterRoom(roomNo: String, memberCount: Int) {
         socket.joinRoom(roomNo)
         state.update {
             it.copy(
-                room = RoomState(
-                    roomNo = roomNo,
-                    memberCount = memberCount,
-                    isOwner = isOwner,
-                ),
+                room = RoomState(roomNo = roomNo, memberCount = memberCount),
             )
         }
-        // 让 AppViewModel 能通过 me.roomNo 判断当前是否在房间内，从而同步所有点击。
         viewModelScope.launch { runCatching { repository.refreshMe() } }
     }
 
