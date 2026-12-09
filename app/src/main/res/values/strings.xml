@@ -221,10 +221,11 @@
     <string name="settings_overlay_reset_desc">把悬浮窗移回右上角</string>
     <string name="settings_screen_click_section">辅助功能</string>
     <string name="settings_root_input">Root 输入监听（实验性）</string>
-    <string name="settings_root_input_desc">通过 su/getevent 统计全局原始触摸；需要 root，开启后替代无障碍/手动计数</string>
+    <string name="settings_root_input_desc">通过 su/getevent 统计全局原始触摸；需要 Root，开启后替代无障碍/手动计数</string>
     <string name="settings_root_starting">正在请求 root 权限…</string>
     <string name="settings_root_running">运行中：通过 /dev/input 统计原始触摸</string>
     <string name="settings_root_error">启动失败：请确认已授权 root 且 getevent 可用</string>
+    <string name="settings_root_failed_disabled">Root 启动失败，已自动关闭 Root 开关</string>
     <string name="settings_screen_click">监听屏幕点击</string>
     <string name="settings_screen_click_desc">需在系统设置启用本应用的无障碍服务；仅统计可点击控件</string>
     <string name="settings_screen_click_permission">请在系统设置中启用 Wuwa Tappo 的无障碍服务</string>

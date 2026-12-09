@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
@@ -44,6 +45,12 @@ class RootInputListener(
         scope.launch {
             settings.rootInput.distinctUntilChanged().collectLatest { enabled ->
                 if (enabled) start() else stop()
+            }
+        }
+        // Root 启动失败时由监听器自身回写开关，避免用户离开设置页后开关仍停留在开启状态。
+        scope.launch {
+            statusState.filter { it == Status.Error }.collect {
+                settings.setRootInput(false)
             }
         }
     }

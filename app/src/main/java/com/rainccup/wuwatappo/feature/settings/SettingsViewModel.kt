@@ -133,7 +133,12 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            rootInput.status.collect { status -> state.update { it.copy(rootInputStatus = status) } }
+            rootInput.status.collect { status ->
+                state.update { it.copy(rootInputStatus = status) }
+                if (status == RootInputListener.Status.Error) {
+                    postMessage(R.string.settings_root_failed_disabled)
+                }
+            }
         }
         viewModelScope.launch {
             settings.randomCharacter.collect { enabled ->
@@ -273,10 +278,8 @@ class SettingsViewModel(
     }
 
     fun setRootInput(enabled: Boolean) {
-        viewModelScope.launch {
-            if (enabled) settings.setScreenClickListen(false)
-            settings.setRootInput(enabled)
-        }
+        // 不直接关闭无障碍开关：无障碍还负责全屏检测；Root 运行时只由 ClickCounter 忽略点击计数。
+        viewModelScope.launch { settings.setRootInput(enabled) }
     }
 
     fun startOverlay() {
