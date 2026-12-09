@@ -115,6 +115,9 @@ data class RoomState(
     val memberCount: Int = 0,
     val members: List<RoomMember> = emptyList(),
     val busy: Boolean = false,
+    val isOwner: Boolean = false,
+    val isPublic: Boolean = false,
+    val publicBusy: Boolean = false,
     val lastTapBy: String = "",
 )
 

@@ -3,7 +3,6 @@ package com.rainccup.wuwatappo.feature.room
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +12,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,12 +28,15 @@ import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +74,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
     val clipboard = LocalClipboard.current
     val codeState = rememberTextFieldState()
     val coroutineScope = rememberCoroutineScope()
+    val codeBringIntoView = remember { BringIntoViewRequester() }
     val room = state.room
     val me = state.me
 
@@ -76,6 +82,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
         Column(
             Modifier
                 .fillMaxSize()
+                .imePadding()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
@@ -149,7 +156,17 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 ) {
                     TextField(
                         state = codeState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bringIntoViewRequester(codeBringIntoView)
+                            .onFocusChanged { focus ->
+                                if (focus.isFocused) {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.delay(120)
+                                        codeBringIntoView.bringIntoView()
+                                    }
+                                }
+                            },
                         label = stringResource(R.string.room_code_hint),
                         useLabelAsPlaceholder = true,
                         inputTransformation = remember { roomCodeInput() },
@@ -207,6 +224,41 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     )
                 }
 
+                if (room.isOwner) {
+                    Spacer(Modifier.height(12.dp))
+                    SurfaceCard(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.room_public_title),
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    stringResource(R.string.room_public_desc),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Switch(
+                                checked = room.isPublic,
+                                onCheckedChange = viewModel::setRoomPublic,
+                                enabled = !room.publicBusy,
+                                colors = SwitchDefaults.switchColors(
+                                    checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
+                                    checkedTrackColor = MiuixTheme.colorScheme.primary,
+                                    uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.room_members_title),
@@ -252,8 +304,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                         .height(120.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(MiuixTheme.colorScheme.surface)
-                        .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(18.dp))
-                        .clickable { viewModel.tap() },
+                        .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

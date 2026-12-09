@@ -14,6 +14,7 @@ import com.rainccup.wuwatappo.core.network.AppearanceRequest
 import com.rainccup.wuwatappo.core.network.ChestOpenRequest
 import com.rainccup.wuwatappo.core.network.PresetUpdateRequest
 import com.rainccup.wuwatappo.core.network.RoomJoinRequest
+import com.rainccup.wuwatappo.core.network.RoomPublicRequest
 import com.rainccup.wuwatappo.core.network.SynthesisRequest
 import com.rainccup.wuwatappo.core.network.TappoApi
 import com.rainccup.wuwatappo.core.network.apiCall
@@ -180,6 +181,11 @@ class TappoRepository(
     suspend fun randomJoin(): Pair<String, Int> = withContext(Dispatchers.IO) {
         call { api.randomJoin() }.let { it.roomNo to it.memberCount }
     }
+
+    suspend fun setRoomPublic(roomNo: String, isPublic: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            call { api.setRoomPublic(RoomPublicRequest(roomNo, isPublic)) }.isPublic
+        }
 
     /**
      * 开箱响应中的下一次可开时间先写入本地覆盖，避免紧接着的 /user/me

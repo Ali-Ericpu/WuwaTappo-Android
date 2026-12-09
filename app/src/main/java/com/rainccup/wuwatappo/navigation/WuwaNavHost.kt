@@ -48,6 +48,8 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     val session by appViewModel.session.collectAsStateWithLifecycle()
     // HomeViewModel 需要跨 tab 存活，自动开箱和宝箱冷却不能随首页 nav entry 一起被回收。
     val homeViewModel: HomeViewModel = koinViewModel()
+    // 房间同理：跨 tab 保留房主身份和公开房开关状态。
+    val roomViewModel: RoomViewModel = koinViewModel()
     val initialRoute: NavKey = if (session == null) Route.Login else initialTab.toRoute()
     val backStack = remember { mutableStateListOf(initialRoute) }
     var sessionInitialized by remember { mutableStateOf(false) }
@@ -99,7 +101,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                             )
                         }
                         entry<Route.Room> {
-                            RoomScreen(viewModel = koinViewModel<RoomViewModel>())
+                            RoomScreen(viewModel = roomViewModel)
                         }
                         entry<Route.Settings> {
                             SettingsScreen(viewModel = koinViewModel<SettingsViewModel>())

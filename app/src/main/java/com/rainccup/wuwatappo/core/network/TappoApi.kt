@@ -47,4 +47,7 @@ interface TappoApi {
 
     @POST("api/frontend/rooms/random-join")
     suspend fun randomJoin(@Body body: EmptyRequest = EmptyRequest()): ApiEnvelope<RandomJoinDataDto>
+
+    @POST("api/frontend/rooms/public")
+    suspend fun setRoomPublic(@Body body: RoomPublicRequest): ApiEnvelope<RoomPublicDataDto>
 }

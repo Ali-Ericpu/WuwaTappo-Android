@@ -165,6 +165,17 @@ data class RoomCreateDataDto(
 )
 
 @Serializable
+data class RoomPublicRequest(
+    @SerialName("room_no") val roomNo: String,
+    @SerialName("is_public") val isPublic: Boolean,
+)
+
+@Serializable
+data class RoomPublicDataDto(
+    @SerialName("is_public") val isPublic: Boolean = false,
+)
+
+@Serializable
 data class RoomJoinRequest(
     @SerialName("room_no") val roomNo: String,
 )
