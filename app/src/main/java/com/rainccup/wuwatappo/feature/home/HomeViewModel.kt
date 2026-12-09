@@ -77,7 +77,7 @@ class HomeViewModel(
                 clickCounter.syncFromServer(me.totalClickCount)
                 state.update { current ->
                     current.copy(
-                        me = me,
+                        me = me.mergeChestCooldown(current.me),
                         clicks = maxOf(current.clicks, me.totalClickCount),
                         consume = maxOf(current.consume, me.totalClickConsume),
                     )
@@ -358,19 +358,26 @@ class HomeViewModel(
 
     private suspend fun refreshUser() {
         runCatching { repository.refreshMe() }.onSuccess { me ->
-            val current = state.value
-            val keepCooldown = System.currentTimeMillis() - lastOpenAt < 15_000
-            val merged = if (keepCooldown && current.me != null) {
-                me.copy(
-                    leftChest = maxOf(me.leftChest, current.me.leftChest),
-                    rightChest = maxOf(me.rightChest, current.me.rightChest),
-                )
-            } else {
-                me
-            }
             clickCounter.syncFromServer(me.totalClickCount)
-            state.update { it.copy(me = merged, clicks = maxOf(it.clicks, me.totalClickCount)) }
+            state.update {
+                it.copy(
+                    me = me.mergeChestCooldown(it.me),
+                    clicks = maxOf(it.clicks, me.totalClickCount),
+                )
+            }
         }
+    }
+
+    /**
+     * 服务端刷新可能晚于 openChest 返回，短时间内保留本地更晚的宝箱冷却，
+     * 避免开箱后宝箱倒计时回跳到开启前。
+     */
+    private fun Me.mergeChestCooldown(previous: Me?): Me {
+        if (System.currentTimeMillis() - lastOpenAt >= CHEST_COOLDOWN_GUARD) return this
+        return copy(
+            leftChest = maxOf(leftChest, previous?.leftChest ?: 0),
+            rightChest = maxOf(rightChest, previous?.rightChest ?: 0),
+        )
     }
 
     private fun postMessage(error: Throwable) {
@@ -392,6 +399,7 @@ class HomeViewModel(
 
     private companion object {
         const val CHEST_COST = 1_000L
+        const val CHEST_COOLDOWN_GUARD = 30_000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
     }

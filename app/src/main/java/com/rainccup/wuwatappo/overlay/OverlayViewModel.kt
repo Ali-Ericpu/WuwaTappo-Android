@@ -109,7 +109,7 @@ class OverlayViewModel(
                 clickCounter.syncFromServer(me.totalClickCount)
                 state.update {
                     it.copy(
-                        me = me,
+                        me = me.mergeChestCooldown(it.me),
                         clicks = maxOf(it.clicks, me.totalClickCount),
                         consume = maxOf(it.consume, me.totalClickConsume),
                     )
@@ -285,6 +285,17 @@ class OverlayViewModel(
         }
     }
 
+    /**
+     * 开箱后短时间内的刷新可能带回旧冷却时间，保留本地更晚的冷却值。
+     */
+    private fun Me.mergeChestCooldown(previous: Me?): Me {
+        if (System.currentTimeMillis() - lastOpenAt >= CHEST_COOLDOWN_GUARD) return this
+        return copy(
+            leftChest = maxOf(leftChest, previous?.leftChest ?: 0),
+            rightChest = maxOf(rightChest, previous?.rightChest ?: 0),
+        )
+    }
+
     private fun nextChest(me: Me?, now: Long, available: Long): String? {
         if (me == null || available < CHEST_COST) return null
         return when {
@@ -296,6 +307,7 @@ class OverlayViewModel(
 
     private companion object {
         const val CHEST_COST = 1_000L
+        const val CHEST_COOLDOWN_GUARD = 30_000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
         const val REWARD_DURATION_MILLIS = 2_500L
