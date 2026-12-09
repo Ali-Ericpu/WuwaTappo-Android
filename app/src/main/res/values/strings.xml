@@ -131,17 +131,20 @@
 
     <!-- synthesis -->
     <string name="synthesis_title">合成</string>
-    <string name="synthesis_subtitle">10 个同品类同稀有度 → 随机 1 个高一级同品类物品</string>
+    <string name="synthesis_subtitle">10个同品类同稀有度物品合成随机1个高一级稀有度同品类物品</string>
+    <string name="synthesis_same_subtitle">5个同品类同稀有度物品合成随机1个同稀有度同品类物品</string>
+    <string name="synthesis_mode_upgrade">升阶合成</string>
+    <string name="synthesis_mode_same">同阶合成</string>
     <string name="synthesis_available">可拿出 %1$d 个多余物品（共 %2$d 种）</string>
     <string name="synthesis_hint">每个物品必须保留 1 个，只有大于1的部分能参与合成</string>
     <string name="synthesis_auto_add">一键添加</string>
     <string name="synthesis_undo">撤销</string>
-    <string name="synthesis_selected">已选 %1$d / 10</string>
+    <string name="synthesis_selected">已选 %1$d / %2$d</string>
     <string name="synthesis_action">合成</string>
     <string name="synthesis_success_title">合成成功</string>
-    <string name="synthesis_not_enough">该分类的多余物品只有 %1$d 个，凑不满 10 个</string>
+    <string name="synthesis_not_enough">该分类的多余物品只有 %1$d 个，凑不满 %2$d 个</string>
     <string name="synthesis_only_one">「%1$s」只剩 %2$d 个，不能再选</string>
-    <string name="synthesis_full">已经选满 10 个</string>
+    <string name="synthesis_full">已经选满 %1$d 个</string>
     <string name="synthesis_held">持%1$d</string>
 
     <!-- room -->
@@ -314,6 +317,4 @@
     <string name="rarity_uncommon">精良</string>
     <string name="rarity_rare">稀有</string>
     <string name="rarity_epic">史诗</string>
-    <string name="rarity_legendary">传说</string>
-    <string name="rarity_mythic">神话</string>
 </resources>

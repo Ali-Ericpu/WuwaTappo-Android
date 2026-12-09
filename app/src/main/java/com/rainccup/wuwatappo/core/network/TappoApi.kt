@@ -33,6 +33,9 @@ interface TappoApi {
     @POST("api/frontend/assets/synthesis")
     suspend fun synthesis(@Body body: SynthesisRequest): ApiEnvelope<SynthesisDataDto>
 
+    @POST("api/frontend/assets/synthesis/same-level")
+    suspend fun synthesisSameLevel(@Body body: SynthesisRequest): ApiEnvelope<SynthesisDataDto>
+
     @PUT("api/frontend/user/me/appearance")
     suspend fun updateAppearance(@Body body: AppearanceRequest): ApiEnvelope<MeDto>
 

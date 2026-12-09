@@ -78,11 +78,13 @@ class CollectionViewModel(
         }
     }
 
-    fun synthesize(assetIds: List<Long>) {
+    fun synthesize(assetIds: List<Long>, sameLevel: Boolean = false) {
         if (state.value.synthesisBusy) return
         state.update { it.copy(synthesisBusy = true) }
         viewModelScope.launch {
-            runCatching { repository.synthesize(assetIds) }
+            runCatching {
+                if (sameLevel) repository.synthesizeSameLevel(assetIds) else repository.synthesize(assetIds)
+            }
                 .onSuccess { result ->
                     state.update { it.copy(synthesisResult = result, synthesisBusy = false) }
                     viewModelScope.launch {

@@ -185,8 +185,6 @@ fun rarityLabelRes(rarity: String): Int = when (rarity.lowercase()) {
     "uncommon" -> com.rainccup.wuwatappo.R.string.rarity_uncommon
     "rare" -> com.rainccup.wuwatappo.R.string.rarity_rare
     "epic" -> com.rainccup.wuwatappo.R.string.rarity_epic
-    "legendary" -> com.rainccup.wuwatappo.R.string.rarity_legendary
-    "mythic" -> com.rainccup.wuwatappo.R.string.rarity_mythic
     else -> com.rainccup.wuwatappo.R.string.rarity_common
 }
 

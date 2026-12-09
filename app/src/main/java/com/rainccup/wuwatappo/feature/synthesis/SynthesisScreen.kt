@@ -69,6 +69,7 @@ fun SynthesisScreen(
     val resolver = koinInject<AssetResolver>()
     var type by rememberSaveable { mutableStateOf(TYPE_CHARACTER) }
     var rarity by rememberSaveable { mutableStateOf("common") }
+    var sameLevel by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
     var hint by remember { mutableStateOf<Int?>(null) }
     var hintArgs by remember { mutableStateOf<List<Any>>(emptyList()) }
@@ -78,13 +79,14 @@ fun SynthesisScreen(
     val items = remember(state.bag, type, rarity) {
         state.bag.filter { it.assetType == type && it.rarity.lowercase() == rarity }
     }
+    val need = if (sameLevel) SynthesisRules.SAME_LEVEL_NEED else SynthesisRules.NEED
     val available = remember(items) { SynthesisRules.availableTotal(items) }
     val autoFill = {
-        val filled = SynthesisRules.autoFill(items)
+        val filled = SynthesisRules.autoFill(items, need)
         selected = filled
-        if (filled.size < SynthesisRules.NEED) {
+        if (filled.size < need) {
             hint = R.string.synthesis_not_enough
-            hintArgs = listOf(filled.size)
+            hintArgs = listOf(filled.size, need)
         } else {
             hint = null
         }
@@ -93,7 +95,7 @@ fun SynthesisScreen(
     LaunchedEffect(state.synthesisResult) {
         if (state.synthesisResult != null) selected = emptyList()
     }
-    LaunchedEffect(type, rarity) {
+    LaunchedEffect(type, rarity, sameLevel) {
         selected = emptyList()
         hint = null
     }
@@ -133,13 +135,26 @@ fun SynthesisScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        stringResource(R.string.synthesis_subtitle),
+                        stringResource(
+                            if (sameLevel) R.string.synthesis_same_subtitle else R.string.synthesis_subtitle
+                        ),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 10.sp,
+                        lineHeight = 15.sp,
                     )
                 }
             }
 
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip(stringResource(R.string.synthesis_mode_upgrade), !sameLevel) { sameLevel = false }
+                Chip(stringResource(R.string.synthesis_mode_same), sameLevel) { sameLevel = true }
+            }
+            Spacer(Modifier.height(8.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -182,7 +197,7 @@ fun SynthesisScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.synthesis_available, available, items.size),
-                        color = if (available >= SynthesisRules.NEED) {
+                        color = if (available >= need) {
                             MiuixTheme.colorScheme.onSurfaceVariantSummary
                         } else {
                             MiuixTheme.colorScheme.error
@@ -243,9 +258,9 @@ fun SynthesisScreen(
                                         hintArgs = listOf(resolver.bagName(item).orEmpty(), SynthesisRules.extra(item))
                                     }
 
-                                    selected.size >= SynthesisRules.NEED -> {
+                                    selected.size >= need -> {
                                         hint = R.string.synthesis_full
-                                        hintArgs = emptyList()
+                                        hintArgs = listOf(need)
                                     }
 
                                     else -> {
@@ -267,8 +282,8 @@ fun SynthesisScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.synthesis_selected, selected.size),
-                    color = if (selected.size == SynthesisRules.NEED) {
+                    stringResource(R.string.synthesis_selected, selected.size, need),
+                    color = if (selected.size == need) {
                         successColor()
                     } else {
                         MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -286,8 +301,8 @@ fun SynthesisScreen(
                 }
                 GoldButton(
                     text = stringResource(R.string.synthesis_action),
-                    onClick = { viewModel.synthesize(selected) },
-                    enabled = selected.size == SynthesisRules.NEED,
+                    onClick = { viewModel.synthesize(selected, sameLevel) },
+                    enabled = selected.size == need,
                     loading = state.synthesisBusy,
                     modifier = Modifier.height(44.dp),
                 )

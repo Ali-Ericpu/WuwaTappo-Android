@@ -142,15 +142,21 @@ class TappoRepository(
 
     suspend fun synthesize(assetIds: List<Long>): SynthesisResult =
         withContext(Dispatchers.IO) {
-            call { api.synthesis(SynthesisRequest(assetIds)) }.let {
-                SynthesisResult(
-                    assetId = it.assetId,
-                    assetName = it.assetName,
-                    assetType = it.assetType,
-                    rarity = it.rarity,
-                )
-            }
+            call { api.synthesis(SynthesisRequest(assetIds)) }.toSynthesisResult()
         }
+
+    suspend fun synthesizeSameLevel(assetIds: List<Long>): SynthesisResult =
+        withContext(Dispatchers.IO) {
+            call { api.synthesisSameLevel(SynthesisRequest(assetIds)) }.toSynthesisResult()
+        }
+
+    private fun com.rainccup.wuwatappo.core.network.SynthesisDataDto.toSynthesisResult() =
+        SynthesisResult(
+            assetId = assetId,
+            assetName = assetName,
+            assetType = assetType,
+            rarity = rarity,
+        )
 
     suspend fun updateAppearance(
         characterId: Long,
