@@ -54,6 +54,7 @@ import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.AtlasItem
+import com.rainccup.wuwatappo.core.model.CharacterSeries
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
@@ -76,7 +77,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     val seriesOptions = remember(state.atlas) {
         state.atlas.asSequence().filter { it.baseType == TYPE_CHARACTER }
             .map { it.assetCode }
-            .filter { it in SERIES_CODES }
+            .filter { it in CharacterSeries.codes }
             .distinct()
             .sorted().toList()
     }
@@ -174,7 +175,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
                 allLabel = stringResource(R.string.bag_filter_all),
                 selected = seriesFilter,
                 options = seriesOptions,
-                optionLabel = { seriesLabel(it) },
+                optionLabel = { CharacterSeries.label(it) ?: it },
                 onSelect = { seriesFilter = it },
             )
         }
@@ -240,6 +241,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
             imageUrl = resolver.atlasImageUrl(item),
             fallbackUrl = resolver.fallbackForName(item.assetName),
             fallbackText = label,
+            series = CharacterSeries.labelFor(item.baseType, item.assetCode),
             saving = state.savingImage,
             saveLabel = stringResource(R.string.atlas_save_album),
             onSave = { viewModel.exportImage(resolver.atlasImageUrl(item), "atlas_${item.assetId}") },
@@ -358,18 +360,7 @@ private fun FilterRow(
     }
 }
 
-private fun seriesLabel(code: String): String = when (code) {
-    "1001" -> "经典"
-    "1002" -> "团团团团转"
-    "1003" -> "ARE"
-    "1004" -> "CHUBBY"
-    "1005" -> "像素"
-    else -> "Miratsu"
-}
-
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 
 private fun AtlasItem.roleCode(): String? =
     ROLE_REGEX.find(assetName)?.groupValues?.getOrNull(1)
-
-private val SERIES_CODES = setOf("1001", "1002", "1003", "1004", "1005", "1006")

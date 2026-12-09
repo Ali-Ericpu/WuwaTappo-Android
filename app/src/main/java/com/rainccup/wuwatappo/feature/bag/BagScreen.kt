@@ -64,6 +64,7 @@ import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityColor
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.CharacterSeries
 import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.LootSource
 import com.rainccup.wuwatappo.core.data.AssetResolver
@@ -237,6 +238,7 @@ fun BagScreen(
             imageUrl = resolver.bagImageUrl(item),
             fallbackUrl = resolver.fallbackForBag(item),
             fallbackText = label,
+            series = CharacterSeries.labelFor(item.assetType, item.assetCode),
             saving = state.savingImage,
             saveLabel = stringResource(R.string.bag_save_image),
             onSave = {
