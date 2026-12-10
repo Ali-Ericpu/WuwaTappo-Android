@@ -53,6 +53,7 @@ import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
+import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.ItemDetailDialog
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
@@ -285,6 +286,7 @@ private fun LootHistoryDialog(
     onDismiss: () -> Unit,
 ) {
     val formatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    var confirmClear by remember { mutableStateOf(false) }
     WuwaDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.heightIn(max = 520.dp),
@@ -305,7 +307,7 @@ private fun LootHistoryDialog(
                         fontSize = 11.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onClear)
+                            .clickable { confirmClear = true }
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                     )
                 }
@@ -329,6 +331,50 @@ private fun LootHistoryDialog(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onDismiss,
             )
+        }
+    }
+
+    if (confirmClear) {
+        WuwaDialog(onDismissRequest = { confirmClear = false }) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.loot_history_clear_confirm_title),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.loot_history_clear_confirm_message),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GhostButton(
+                        text = stringResource(R.string.common_cancel),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        onClick = { confirmClear = false },
+                    )
+                    GoldButton(
+                        text = stringResource(R.string.loot_history_clear_confirm_action),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        onClick = {
+                            confirmClear = false
+                            onClear()
+                        },
+                    )
+                }
+            }
         }
     }
 }

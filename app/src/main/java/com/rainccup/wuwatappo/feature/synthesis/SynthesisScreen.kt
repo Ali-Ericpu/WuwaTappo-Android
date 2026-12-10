@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,16 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.designsystem.theme.successColor
+import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
@@ -53,12 +49,16 @@ import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.SynthesisRules
-import com.rainccup.wuwatappo.core.ui.asText
-import com.rainccup.wuwatappo.core.data.AssetResolver
-import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SynthesisScreen(
@@ -145,15 +145,21 @@ fun SynthesisScreen(
                 }
             }
 
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Chip(stringResource(R.string.synthesis_mode_upgrade), !sameLevel) { sameLevel = false }
-                Chip(stringResource(R.string.synthesis_mode_same), sameLevel) { sameLevel = true }
-            }
+            TabRowWithContour(
+                tabs = listOf(
+                    stringResource(R.string.synthesis_mode_upgrade),
+                    stringResource(R.string.synthesis_mode_same),
+                ),
+                colors = TabRowDefaults.tabRowColors(
+                    backgroundColor = MiuixTheme.colorScheme.background,
+                    selectedBackgroundColor = MiuixTheme.colorScheme.primary
+                ),
+                selectedTabIndex = if (sameLevel) 1 else 0,
+                onTabSelected = { sameLevel = it == 1 },
+                modifier = Modifier.padding(horizontal = 16.dp),
+                minWidth = 120.dp,
+                maxWidth = 200.dp,
+            )
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier

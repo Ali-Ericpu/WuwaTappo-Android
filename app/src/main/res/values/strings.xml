@@ -242,6 +242,9 @@
     <string name="loot_history_title">掉落记录</string>
     <string name="loot_history_empty">还没有掉落记录</string>
     <string name="loot_history_clear">清空记录</string>
+    <string name="loot_history_clear_confirm_title">确认清空掉落记录？</string>
+    <string name="loot_history_clear_confirm_message">清空后无法恢复。</string>
+    <string name="loot_history_clear_confirm_action">确认清空</string>
     <string name="loot_source_chest">开箱</string>
     <string name="loot_source_synthesis">合成</string>
     <string name="loot_type_character">角色</string>
