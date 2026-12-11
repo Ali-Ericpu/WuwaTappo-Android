@@ -48,6 +48,9 @@ object PrefKeys {
     val phantomThief = booleanPreferencesKey("phantom_thief")
     val overlayX = intPreferencesKey("overlay_x")
     val overlayY = intPreferencesKey("overlay_y")
+    /** 横屏位置，与竖屏位置分开保存。 */
+    val overlayLandscapeX = intPreferencesKey("overlay_landscape_x")
+    val overlayLandscapeY = intPreferencesKey("overlay_landscape_y")
     val overlayWidthDp = intPreferencesKey("overlay_width_dp")
     val overlayHeightDp = intPreferencesKey("overlay_height_dp")
     val overlayScale = floatPreferencesKey("overlay_scale")

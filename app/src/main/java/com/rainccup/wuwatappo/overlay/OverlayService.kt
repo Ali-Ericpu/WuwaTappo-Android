@@ -107,6 +107,12 @@ class OverlayService : Service() {
     private var notificationVisible = true
     private var lastScreenFrame: ScreenFrame? = null
 
+    @Volatile
+    private var portraitPosition: Pair<Int, Int>? = null
+
+    @Volatile
+    private var landscapePosition: Pair<Int, Int>? = null
+
     private val settings: SettingsRepository by lazy { getKoin().get() }
     private val appForeground: AppForegroundState by lazy { getKoin().get() }
 
@@ -227,22 +233,44 @@ class OverlayService : Service() {
         val newFrame = screenFrame()
         if (newFrame.width <= 0 || newFrame.height <= 0) return
         if (newFrame == oldFrame) return
-        val oldUsableWidth = (oldFrame.width - oldFrame.left - oldFrame.right).coerceAtLeast(1)
-        val oldUsableHeight = (oldFrame.height - oldFrame.top - oldFrame.bottom).coerceAtLeast(1)
-        val newUsableWidth = (newFrame.width - newFrame.left - newFrame.right).coerceAtLeast(1)
-        val newUsableHeight = (newFrame.height - newFrame.top - newFrame.bottom).coerceAtLeast(1)
-        // 相对位置按去掉状态栏/导航栏后的可用区域计算。
-        val relativeX = (params.x - oldFrame.left).toFloat() / oldUsableWidth
-        // 以悬浮窗底边为锚点，避免旋转后因窗口高度变化产生上下偏移。
-        val relativeBottom = (params.y + params.height - oldFrame.top).toFloat() / oldUsableHeight
-        params.x = (newFrame.left + relativeX * newUsableWidth).roundToInt()
-        params.y = (newFrame.top + relativeBottom * newUsableHeight).roundToInt() - params.height
+        val toLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val saved = if (toLandscape) landscapePosition else portraitPosition
+        if (saved != null) {
+            // 保存的是用户实际拖动后的 view 坐标，恢复时不再做负坐标钳制，
+            // 否则会与 Compose 内容位置产生偏移。边界只用于首次换算的 fallback。
+            params.x = saved.first
+            params.y = saved.second
+            AppLog.i(TAG, "overlay restored saved position: ${params.x},${params.y} landscape=$toLandscape")
+        } else {
+            val oldUsableWidth = (oldFrame.width - oldFrame.left - oldFrame.right).coerceAtLeast(1)
+            val oldUsableHeight = (oldFrame.height - oldFrame.top - oldFrame.bottom).coerceAtLeast(1)
+            val newUsableWidth = (newFrame.width - newFrame.left - newFrame.right).coerceAtLeast(1)
+            val newUsableHeight = (newFrame.height - newFrame.top - newFrame.bottom).coerceAtLeast(1)
+            // 相对位置按去掉状态栏/导航栏后的可用区域计算。
+            val relativeX = (params.x - oldFrame.left).toFloat() / oldUsableWidth
+            // 以悬浮窗底边为锚点，保留用户原本放置的相对底部位置。
+            val relativeBottom = (params.y + params.height - oldFrame.top).toFloat() / oldUsableHeight
+            val targetX = (newFrame.left + relativeX * newUsableWidth).roundToInt()
+            val targetY = (newFrame.top + relativeBottom * newUsableHeight).roundToInt() - params.height
+            // 窗口按最大缩放尺寸创建，横屏可用高度可能小于窗口高度；
+            // 限制在系统栏以内，避免整体跑到屏幕外。
+            val clamped = clampPosition(targetX, targetY, newFrame)
+            params.x = clamped.first
+            params.y = clamped.second
+            // 竖屏/横屏各存一份，旋转后下次直接回到该方向的位置。
+            if (toLandscape) {
+                landscapePosition = params.x to params.y
+                serviceScope.launch { settings.setOverlayLandscapePosition(params.x, params.y) }
+            } else {
+                portraitPosition = params.x to params.y
+                serviceScope.launch { settings.setOverlayPosition(params.x, params.y) }
+            }
+        }
         lastScreenFrame = newFrame
         updateLayout()
-        serviceScope.launch { settings.setOverlayPosition(params.x, params.y) }
         AppLog.i(
             TAG,
-            "overlay moved for rotation: ${params.x},${params.y} usable=${newUsableWidth}x$newUsableHeight insets=${newFrame.left}/${newFrame.top}/${newFrame.right}/${newFrame.bottom}",
+            "overlay moved for rotation: ${params.x},${params.y} landscape=$toLandscape",
         )
     }
 
@@ -281,8 +309,20 @@ class OverlayService : Service() {
         dragging = false
         val x = params.x
         val y = params.y
-        serviceScope.launch { settings.setOverlayPosition(x, y) }
-        AppLog.d(TAG, "overlay position persisted: $x,$y")
+        val landscape = isLandscape()
+        if (landscape) {
+            landscapePosition = x to y
+        } else {
+            portraitPosition = x to y
+        }
+        serviceScope.launch {
+            if (landscape) {
+                settings.setOverlayLandscapePosition(x, y)
+            } else {
+                settings.setOverlayPosition(x, y)
+            }
+        }
+        AppLog.d(TAG, "overlay position persisted: $x,$y landscape=$landscape")
     }
 
     private fun observeSettings() {
@@ -291,15 +331,20 @@ class OverlayService : Service() {
         }
         serviceScope.launch {
             settings.overlayPosition.distinctUntilChanged().collect { position ->
-                if (dragging) return@collect
+                portraitPosition = position
+                if (dragging || isLandscape()) return@collect
                 if (position == null) {
-                    params.x = defaultX()
-                    params.y = dp(DEFAULT_Y_DP)
+                    applyPosition(defaultX(), dp(DEFAULT_Y_DP))
                 } else {
-                    params.x = position.first
-                    params.y = position.second
+                    applyPosition(position.first, position.second)
                 }
-                updateLayout()
+            }
+        }
+        serviceScope.launch {
+            settings.overlayLandscapePosition.distinctUntilChanged().collect { position ->
+                landscapePosition = position
+                if (dragging || !isLandscape()) return@collect
+                position?.let { applyPosition(it.first, it.second) }
             }
         }
         serviceScope.launch {
@@ -406,12 +451,34 @@ class OverlayService : Service() {
     private fun resetPosition() {
         serviceScope.launch {
             settings.resetOverlayPosition()
+            portraitPosition = null
+            landscapePosition = null
             params.x = defaultX()
             params.y = dp(DEFAULT_Y_DP)
             updateLayout()
             AppLog.i(TAG, "overlay position reset")
         }
     }
+
+    /** 把位置限制在系统栏以内的可交互区域。 */
+    private fun clampPosition(x: Int, y: Int, frame: ScreenFrame = screenFrame()): Pair<Int, Int> {
+        val minX = frame.left
+        val maxX = (frame.width - frame.right - params.width).coerceAtLeast(minX)
+        val minY = frame.top
+        val maxY = (frame.height - frame.bottom - params.height).coerceAtLeast(minY)
+        return x.coerceIn(minX, maxX) to y.coerceIn(minY, maxY)
+    }
+
+    private fun applyPosition(x: Int, y: Int) {
+        if (!::params.isInitialized) return
+        // 普通拖动和恢复保存位置都允许拖出屏幕；只有无保存位置时的旋转换算才 clamp。
+        params.x = x
+        params.y = y
+        updateLayout()
+    }
+
+    private fun isLandscape(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     private fun updateLayout() {
         if (!viewAdded) return

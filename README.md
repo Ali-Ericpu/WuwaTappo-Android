@@ -10,7 +10,7 @@
 [![Compose 1.13.0](https://img.shields.io/badge/compose-1.13.0-4285F4?style=flat)](https://developer.android.com/compose)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3DA639?style=flat)](LICENSE)
 
-- 版本：**1.0.6.4**（versionCode 1004）
+- 版本：**1.0.6.5**（versionCode 1005）
 - 目标版本：compileSdk 37.2 / minSdk 26 / targetSdk 37
 
 ## 功能
@@ -86,6 +86,7 @@ app/src/main/java/com/rainccup/wuwatappo/
 - Android 13 及以上首次开启悬浮窗会请求通知权限，用于显示前台服务通知；拒绝后悬浮窗仍可用，但通知栏不会显示常驻通知
 - 设置页可调整悬浮窗宽高、透明度、触摸穿透，并可一键重置位置
 - 悬浮窗允许拖出屏幕；触摸穿透开启后请从通知栏的「重置位置」或「关闭悬浮窗」恢复操作
+- 横屏和竖屏分别保存悬浮窗位置；在横屏拖动后会自动记住，下次旋转到横屏回到该位置
 - 应用界面在前台时，悬浮窗会自动变为不可触摸，避免遮挡首页刷新、底栏等控件；回到桌面/其他应用后恢复交互
 - 在设置页或通知栏点「移动悬浮窗」，会进入 15 秒编辑模式，此时可在应用内拖动悬浮窗；超时后自动恢复穿透
 - 「监听屏幕点击」是可选项，需要在系统无障碍设置中启用 Wuwa Tappo。Android 没有公开的全局原始触摸接口，此功能只能统计其他应用里可点击控件产生的 `TYPE_VIEW_CLICKED` 事件，不能统计游戏内的原始触摸

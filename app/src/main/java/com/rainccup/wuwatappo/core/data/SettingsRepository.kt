@@ -53,6 +53,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         if (x == null || y == null) null else x to y
     }
 
+    /** 横屏位置；null 表示还没保存过，旋转时按竖屏相对位置换算。 */
+    val overlayLandscapePosition: Flow<Pair<Int, Int>?> = dataStore.data.map { preferences ->
+        val x = preferences[PrefKeys.overlayLandscapeX]
+        val y = preferences[PrefKeys.overlayLandscapeY]
+        if (x == null || y == null) null else x to y
+    }
+
     /**
      * 单一缩放参数，窗口宽高和 Compose 内容都按它等比缩放。
      * 旧版本保存的是独立宽高，这里用宽度/基准宽度迁移到 scale。
@@ -142,10 +149,19 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setOverlayLandscapePosition(x: Int, y: Int) {
+        dataStore.edit {
+            it[PrefKeys.overlayLandscapeX] = x
+            it[PrefKeys.overlayLandscapeY] = y
+        }
+    }
+
     suspend fun resetOverlayPosition() {
         dataStore.edit {
             it.remove(PrefKeys.overlayX)
             it.remove(PrefKeys.overlayY)
+            it.remove(PrefKeys.overlayLandscapeX)
+            it.remove(PrefKeys.overlayLandscapeY)
         }
     }
 
