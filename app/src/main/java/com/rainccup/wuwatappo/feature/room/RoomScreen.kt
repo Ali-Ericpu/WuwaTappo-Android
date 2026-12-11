@@ -225,6 +225,33 @@ fun RoomScreen(viewModel: RoomViewModel) {
                     )
                 }
 
+                Spacer(Modifier.height(12.dp))
+                SurfaceCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.room_phantom_title),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                stringResource(R.string.room_phantom_desc),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        Switch(
+                            checked = state.phantomThief,
+                            onCheckedChange = viewModel::setPhantomThief,
+                            colors = roomSwitchColors(),
+                        )
+                    }
+                }
+
                 if (room.isOwner) {
                     Spacer(Modifier.height(12.dp))
                     SurfaceCard(Modifier.fillMaxWidth()) {
@@ -249,12 +276,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                                 checked = room.isPublic,
                                 onCheckedChange = viewModel::setRoomPublic,
                                 enabled = !room.publicBusy,
-                                colors = SwitchDefaults.switchColors(
-                                    checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
-                                    checkedTrackColor = MiuixTheme.colorScheme.primary,
-                                    uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-                                ),
+                                colors = roomSwitchColors(),
                             )
                         }
                     }
@@ -350,6 +372,14 @@ fun RoomScreen(viewModel: RoomViewModel) {
         )
     }
 }
+
+@Composable
+private fun roomSwitchColors() = SwitchDefaults.switchColors(
+    checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
+    checkedTrackColor = MiuixTheme.colorScheme.primary,
+    uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+)
 
 @Composable
 private fun ActionCard(title: String, description: String, content: @Composable () -> Unit) {

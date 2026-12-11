@@ -3,6 +3,8 @@ package com.rainccup.wuwatappo.feature.room
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.ClickCounter
+import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.diagnostics.LogFormat
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
@@ -21,10 +23,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * 怪盗模式的单次点击判定：只在房间内、开关开启、且点击来自其他玩家时计入。
+ *
+ * 抽成纯函数便于单测，避免服务端回显自己的点击时被重复计数。
+ */
+internal fun shouldStealClick(
+    phantomThief: Boolean,
+    roomNo: String,
+    userId: Long,
+    selfId: Long?,
+): Boolean = phantomThief && roomNo.isNotBlank() && userId != 0L && userId != selfId
+
 data class RoomUiState(
     val me: Me? = null,
     val room: RoomState = RoomState(),
     val online: Boolean = false,
+    val phantomThief: Boolean = false,
     val message: UiMessage? = null,
 )
 
@@ -38,6 +53,8 @@ data class RoomUiState(
 class RoomViewModel(
     private val repository: TappoRepository,
     private val socket: ClickSocket,
+    private val settings: SettingsRepository,
+    private val clickCounter: ClickCounter,
 ) : ViewModel() {
 
     val state: StateFlow<RoomUiState>
@@ -52,7 +69,8 @@ class RoomViewModel(
                 if (me == null) {
                     syncedFromProfile = false
                     leavingRoom = false
-                    state.value = RoomUiState()
+                    val phantomThief = state.value.phantomThief
+                    state.value = RoomUiState(phantomThief = phantomThief)
                     return@collect
                 }
                 // 退房后服务端 me 可能还会短暂返回旧 roomNo，先屏蔽，避免界面又显示“仍在房间”。
@@ -76,6 +94,11 @@ class RoomViewModel(
                     syncedFromProfile = true
                     cleanupStaleRoom(profileMe.roomNo)
                 }
+            }
+        }
+        viewModelScope.launch {
+            settings.phantomThief.collect { enabled ->
+                state.update { it.copy(phantomThief = enabled) }
             }
         }
         viewModelScope.launch {
@@ -110,13 +133,19 @@ class RoomViewModel(
         }
         viewModelScope.launch {
             socket.taps.collect { userId ->
-                val name = state.value.room.members.firstOrNull { it.userId == userId }?.nickname
+                val current = state.value
+                val selfId = current.me?.id
+                if (shouldStealClick(current.phantomThief, current.room.roomNo, userId, selfId)) {
+                    // 怪盗模式：其他玩家每点一次，自己的点击数 +1，由 ClickCounter 统一上报。
+                    clickCounter.steal()
+                }
+                val name = current.room.members.firstOrNull { it.userId == userId }?.nickname
                 val text = if (name.isNullOrBlank()) null else name
-                state.update { current ->
-                    current.copy(
-                        room = current.room.copy(
-                            lastTapBy = text ?: current.room.lastTapBy,
-                            memberCount = current.room.memberCount,
+                state.update { state ->
+                    state.copy(
+                        room = state.room.copy(
+                            lastTapBy = text ?: state.room.lastTapBy,
+                            memberCount = state.room.memberCount,
                         )
                     )
                 }
@@ -200,6 +229,12 @@ class RoomViewModel(
                     }
                 }
         }
+    }
+
+    fun setPhantomThief(enabled: Boolean) {
+        Telemetry.event("room.phantom_toggle", "enabled" to enabled)
+        state.update { it.copy(phantomThief = enabled) }
+        viewModelScope.launch { settings.setPhantomThief(enabled) }
     }
 
     fun clearMessage() {

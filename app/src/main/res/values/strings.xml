@@ -167,6 +167,8 @@
     <string name="room_note">房间内所有点击都会广播给同房间玩家；成员列表由 Socket 推送。</string>
     <string name="room_public_title">公开房间</string>
     <string name="room_public_desc">允许其他玩家随机加入</string>
+    <string name="room_phantom_title">怪盗模式</string>
+    <string name="room_phantom_desc">开启后，房间内其他玩家每次点击都会计入自己的点击数并上传</string>
     <string name="room_number">房间 %1$s</string>
     <string name="room_members_count">%1$d 人在房间 · %2$s</string>
     <string name="room_copy_code">复制房间号</string>

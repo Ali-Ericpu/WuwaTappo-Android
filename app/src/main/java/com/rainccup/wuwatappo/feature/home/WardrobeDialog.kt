@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,8 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +46,8 @@ import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.Preset
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val TYPE_CHARACTER = "character_skin"
 private const val TYPE_ACCESSORY = "accessory"
@@ -94,7 +93,7 @@ internal fun WardrobeDialog(
     var selectedEmotes by remember(emoteIds) { mutableStateOf(emoteIds.take(EMOTE_SLOT_COUNT)) }
 
     val currentRole = remember(selectedCharacter, characterName) {
-        roleOf(selectedCharacter?.roleId ?: selectedCharacter?.assetName ?: characterName)
+        roleOf(selectedCharacter?.roleId ?: characterName)
     }
     val allowedEmotes = remember(bag, currentRole) {
         bag.filter { item ->

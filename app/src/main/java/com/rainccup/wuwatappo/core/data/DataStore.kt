@@ -44,6 +44,8 @@ object PrefKeys {
     val alwaysShowChest = booleanPreferencesKey("always_show_chest")
     val chestVisibility = stringPreferencesKey("chest_visibility")
     val showClickCount = booleanPreferencesKey("show_click_count")
+    /** 房间怪盗模式：把其他玩家的点击计入自己的总数并上传。 */
+    val phantomThief = booleanPreferencesKey("phantom_thief")
     val overlayX = intPreferencesKey("overlay_x")
     val overlayY = intPreferencesKey("overlay_y")
     val overlayWidthDp = intPreferencesKey("overlay_width_dp")

@@ -96,6 +96,17 @@ class ClickCounter(private val socket: ClickSocket) {
         Telemetry.event("clicks.replenished", "amount" to amount, "total" to clicks.value)
     }
 
+    /**
+     * 怪盗模式：把房间内其他玩家的点击累加到本机总数。
+     *
+     * 不触发 [tapEvents]，因此不会把“偷来”的点击再广播回房间，也不会播放点击动画；
+     * 只让 [clicks] 增长，随下一次 Socket 上报同步到服务端。
+     */
+    fun steal(amount: Long = 1) {
+        if (amount <= 0) return
+        clicks.update { it + amount }
+    }
+
     fun setManualTapsEnabled(enabled: Boolean) {
         manualTapsEnabled = enabled
         Telemetry.event("clicks.manual_taps", "enabled" to enabled)

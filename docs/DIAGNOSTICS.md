@@ -70,7 +70,7 @@
 | `socket.start` / `stop` / `status` / `connected` / `failed` | Socket 生命周期 | status / type / message |
 | `room.join.request` / `leave.request` / `force_leave.request` | 房间帧 | room(mask) |
 | `room.created` / `joined` / `random_joined` / `entered` | 房间业务 | room(mask) / members |
-| `room.public_changed` / `room.stale_cleanup` | 公开房/残留房间 | room(mask) / isPublic |
+| `room.public_changed` / `room.stale_cleanup` / `room.phantom_toggle` | 公开房/残留房间/怪盗模式 | room(mask) / isPublic / enabled |
 | `chest.request` / `chest.auto_trigger` / `chest.opened` | 开箱 | place / type / rarity / consume |
 | `synthesis.request` / `synthesis.completed` | 合成 | mode / count / type / rarity |
 | `appearance.applied` / `preset.applied` / `preset.replaced` | 换装 | character / accessory / slot |

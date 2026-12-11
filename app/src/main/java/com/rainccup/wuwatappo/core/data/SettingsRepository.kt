@@ -43,6 +43,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val showClickCount: Flow<Boolean> = dataStore.data.map { it[PrefKeys.showClickCount] ?: true }
 
+    /** 房间怪盗模式：开启后把其他玩家的点击计入自己的点击数。 */
+    val phantomThief: Flow<Boolean> = dataStore.data.map { it[PrefKeys.phantomThief] ?: false }
+
     /** 悬浮窗位置；null 表示使用默认右上角位置。 */
     val overlayPosition: Flow<Pair<Int, Int>?> = dataStore.data.map { preferences ->
         val x = preferences[PrefKeys.overlayX]
@@ -126,6 +129,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowClickCount(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.showClickCount] = enabled }
+    }
+
+    suspend fun setPhantomThief(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.phantomThief] = enabled }
     }
 
     suspend fun setOverlayPosition(x: Int, y: Int) {
