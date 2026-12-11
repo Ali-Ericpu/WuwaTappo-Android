@@ -62,6 +62,12 @@ import com.rainccup.wuwatappo.core.data.SessionRepository
 import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
 
+/**
+ * 首页：角色台、点击按钮、宝箱倒计时、在线状态与换装入口。
+ *
+ * 页面只消费 [HomeViewModel] 的 UiState；点击动画由 ClickCounter 的 tapEvents 驱动，
+ * 避免把高频点击写入 Compose 状态。
+ */
 @Composable
 fun HomeScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()

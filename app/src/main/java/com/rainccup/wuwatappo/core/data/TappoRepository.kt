@@ -1,5 +1,8 @@
 package com.rainccup.wuwatappo.core.data
 
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ActivityConfig
 import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.AtlasItem
@@ -7,7 +10,6 @@ import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.ChestResult
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
-import com.rainccup.wuwatappo.core.model.RoomState
 import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.core.network.ApiEnvelope
 import com.rainccup.wuwatappo.core.network.AppearanceRequest
@@ -24,6 +26,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
+/**
+ * 业务接口仓库：把 Retrofit DTO 映射成领域模型，并维护跨页面共享的 me/背包/图鉴/
+ * 预设/活动配置。
+ *
+ * 开箱与合成都属于「不可逆」操作，成功/失败都会写埋点；服务端返回的宝箱冷却时间
+ * 会先写入本地覆盖（[recordChestCooldown]），避免紧接着的 /user/me 把倒计时拉回旧值。
+ */
 class TappoRepository(
     private val api: TappoApi,
     private val json: Json,
@@ -51,7 +60,10 @@ class TappoRepository(
     private var rightChestOverride = 0L
 
     suspend fun refreshMe(): Me = withContext(Dispatchers.IO) {
-        call { api.userMe() }.toModel().mergeChestCooldown().also { me.value = it }
+        call { api.userMe() }.toModel().mergeChestCooldown().also {
+            me.value = it
+            AppLog.d(TAG, "me refreshed, clicks=${it.totalClickCount} consume=${it.totalClickConsume}")
+        }
     }
 
     suspend fun refreshConfig(): ActivityConfig = withContext(Dispatchers.IO) {
@@ -61,7 +73,10 @@ class TappoRepository(
                 assetsHost = it.assetsHost,
                 assetsJsonTs = it.assetsJsonTs,
             )
-        }.also { config.value = it }
+        }.also {
+            config.value = it
+            AppLog.d(TAG, "config refreshed, assetsTs=${it.assetsJsonTs}")
+        }
     }
 
     suspend fun refreshBag(): List<BagItem> = withContext(Dispatchers.IO) {
@@ -75,7 +90,10 @@ class TappoRepository(
                 roleId = it.roleId,
                 assetCode = it.assetCode,
             )
-        }.also { bag.value = it }
+        }.also {
+            bag.value = it
+            AppLog.d(TAG, "bag refreshed, items=${it.size}")
+        }
     }
 
     suspend fun refreshAtlas(): List<AtlasItem> = withContext(Dispatchers.IO) {
@@ -112,18 +130,20 @@ class TappoRepository(
         characterId: Long,
         accessoryId: Long,
         emoteIds: List<Long>,
-    ): Unit = withContext(Dispatchers.IO) {
-        call {
-            api.updatePreset(
-                PresetUpdateRequest(
-                    presetId = presetId,
-                    characterAssetId = characterId,
-                    accessoryAssetId = accessoryId,
-                    emoteAssetIds = emoteIds.take(5),
+    ) {
+        withContext(Dispatchers.IO) {
+            call {
+                api.updatePreset(
+                    PresetUpdateRequest(
+                        presetId = presetId,
+                        characterAssetId = characterId,
+                        accessoryAssetId = accessoryId,
+                        emoteAssetIds = emoteIds.take(5),
+                    )
                 )
-            )
+            }
+            Unit
         }
-        Unit
     }
 
     suspend fun openChest(place: String, clickNum: Long): ChestResult =
@@ -137,18 +157,43 @@ class TappoRepository(
                     clickConsume = it.clickConsume,
                     leftNextTime = it.leftNextTime,
                     rightNextTime = it.rightNextTime,
-                ).also { result -> recordChestCooldown(place, result) }
+                ).also { result ->
+                    recordChestCooldown(place, result)
+                    Telemetry.event(
+                        "chest.opened",
+                        "place" to place,
+                        "type" to result.assetType,
+                        "rarity" to result.rarity,
+                        "consume" to result.clickConsume,
+                    )
+                }
             }
         }
 
     suspend fun synthesize(assetIds: List<Long>): SynthesisResult =
         withContext(Dispatchers.IO) {
-            call { api.synthesis(SynthesisRequest(assetIds)) }.toSynthesisResult()
+            call { api.synthesis(SynthesisRequest(assetIds)) }.toSynthesisResult().also { result ->
+                Telemetry.event(
+                    "synthesis.completed",
+                    "mode" to "upgrade",
+                    "count" to assetIds.size,
+                    "type" to result.assetType,
+                    "rarity" to result.rarity,
+                )
+            }
         }
 
     suspend fun synthesizeSameLevel(assetIds: List<Long>): SynthesisResult =
         withContext(Dispatchers.IO) {
-            call { api.synthesisSameLevel(SynthesisRequest(assetIds)) }.toSynthesisResult()
+            call { api.synthesisSameLevel(SynthesisRequest(assetIds)) }.toSynthesisResult().also { result ->
+                Telemetry.event(
+                    "synthesis.completed",
+                    "mode" to "same_level",
+                    "count" to assetIds.size,
+                    "type" to result.assetType,
+                    "rarity" to result.rarity,
+                )
+            }
         }
 
     private fun com.rainccup.wuwatappo.core.network.SynthesisDataDto.toSynthesisResult() =
@@ -166,25 +211,47 @@ class TappoRepository(
     ): Me = withContext(Dispatchers.IO) {
         call {
             api.updateAppearance(AppearanceRequest(characterId, accessoryId, emoteIds))
-        }.toModel().mergeChestCooldown().also { me.value = it }
+        }.toModel().mergeChestCooldown().also {
+            me.value = it
+            Telemetry.event(
+                "appearance.synced",
+                "character" to (it.characterId ?: 0),
+                "accessory" to (it.accessoryId ?: 0),
+            )
+        }
     }
 
     suspend fun createRoom(): String = withContext(Dispatchers.IO) {
-        call { api.createRoom() }.roomNo
+        call { api.createRoom() }.roomNo.also { room ->
+            Telemetry.event("room.created", "room" to LogFormat.maskId(room))
+        }
     }
 
     suspend fun joinRoom(roomNo: String) = withContext(Dispatchers.IO) {
         call { api.joinRoom(RoomJoinRequest(roomNo)) }
-        Unit
+        Telemetry.event("room.joined", "room" to LogFormat.maskId(roomNo))
     }
 
     suspend fun randomJoin(): Pair<String, Int> = withContext(Dispatchers.IO) {
-        call { api.randomJoin() }.let { it.roomNo to it.memberCount }
+        call { api.randomJoin() }.let { data ->
+            Telemetry.event(
+                "room.random_joined",
+                "room" to LogFormat.maskId(data.roomNo),
+                "members" to data.memberCount,
+            )
+            data.roomNo to data.memberCount
+        }
     }
 
     suspend fun setRoomPublic(roomNo: String, isPublic: Boolean): Boolean =
         withContext(Dispatchers.IO) {
-            call { api.setRoomPublic(RoomPublicRequest(roomNo, isPublic)) }.isPublic
+            call { api.setRoomPublic(RoomPublicRequest(roomNo, isPublic)) }.isPublic.also { confirmed ->
+                Telemetry.event(
+                    "room.public_changed",
+                    "room" to LogFormat.maskId(roomNo),
+                    "isPublic" to confirmed,
+                )
+            }
         }
 
     /**
@@ -220,6 +287,7 @@ class TappoRepository(
     }
 
     fun clear() {
+        AppLog.d(TAG, "repository state cleared")
         me.value = null
         leftChestOverride = 0L
         rightChestOverride = 0L
@@ -233,7 +301,10 @@ class TappoRepository(
         try {
             apiCall(json, block)
         } catch (error: ApiException) {
-            if (error.code in AUTH_ERROR_CODES) onSessionExpired()
+            if (error.code in AUTH_ERROR_CODES) {
+                Telemetry.event("session.expired", "code" to error.code)
+                onSessionExpired()
+            }
             throw error
         }
 
@@ -256,6 +327,7 @@ class TappoRepository(
     )
 
     private companion object {
+        const val TAG = "TappoRepository"
         const val CHEST_COOLDOWN_MILLIS = 30 * 60 * 1000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"

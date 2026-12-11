@@ -3,6 +3,12 @@ package com.rainccup.wuwatappo.core.network
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * 网络 DTO。
+ *
+ * 服务端字段是 snake_case，这里通过 @SerialName 映射成 Kotlin 属性；所有字段都
+ * 带默认值，配合 Json(ignoreUnknownKeys, coerceInputValues) 兼容接口演进。
+ */
 @Serializable
 data class ApiEnvelope<T>(
     val code: Int = 0,
@@ -52,12 +58,6 @@ data class LoginTokenDto(
 
 @Serializable
 data class CharacterDto(
-    val id: Long = 0,
-    val name: String = "",
-)
-
-@Serializable
-data class EmoteDto(
     val id: Long = 0,
     val name: String = "",
 )
@@ -186,23 +186,10 @@ data class RandomJoinDataDto(
     @SerialName("member_count") val memberCount: Int = 0,
 )
 
-
-@Serializable
-data class PresetCreateRequest(
-    @SerialName("character_asset_id") val characterAssetId: Long,
-    @SerialName("accessory_asset_id") val accessoryAssetId: Long,
-    @SerialName("emote_asset_ids") val emoteAssetIds: List<Long>,
-)
-
 @Serializable
 data class PresetUpdateRequest(
     @SerialName("preset_id") val presetId: Long,
     @SerialName("character_asset_id") val characterAssetId: Long,
     @SerialName("accessory_asset_id") val accessoryAssetId: Long,
     @SerialName("emote_asset_ids") val emoteAssetIds: List<Long>,
-)
-
-@Serializable
-data class PresetCreatedDto(
-    @SerialName("preset_id") val presetId: Long = 0,
 )

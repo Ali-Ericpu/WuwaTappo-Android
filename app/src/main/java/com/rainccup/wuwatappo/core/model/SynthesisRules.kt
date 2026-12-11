@@ -1,5 +1,11 @@
 package com.rainccup.wuwatappo.core.model
 
+/**
+ * 合成规则（纯函数，便于 JVM 单测）。
+ *
+ * 每个物品至少保留 1 个，只有多出来的部分可以参与合成；升阶需要 10 个，同阶需要
+ * 5 个。选择列表用 assetId 重复出现来表示数量。
+ */
 object SynthesisRules {
     const val NEED = 10
     const val SAME_LEVEL_NEED = 5

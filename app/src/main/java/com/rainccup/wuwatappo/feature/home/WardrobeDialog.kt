@@ -57,6 +57,11 @@ private const val EMOTE_SLOT_COUNT = 5
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 
+/**
+ * 换装弹窗：角色/配饰/表情三个 tab，加 6 个服务端预设槽位。
+ *
+ * 选择后立即写入本机并异步推送服务端；预设槽位支持覆盖，表情最多 5 个。
+ */
 @Composable
 internal fun WardrobeDialog(
     bag: List<BagItem>,

@@ -53,6 +53,12 @@ import com.rainccup.wuwatappo.feature.home.formatDuration
 import com.rainccup.wuwatappo.feature.home.formatNumber
 import org.koin.compose.koinInject
 
+/**
+ * 悬浮窗内容：角色立绘、点击计数、宝箱按钮和短暂的开箱奖励。
+ *
+ * 所有尺寸按 [OverlayUiState.overlayScale] 缩放，窗口本身保持最大尺寸；
+ * 点击/拖动通过回调交给 OverlayService 和 OverlayViewModel。
+ */
 @Composable
 fun OverlayScreen(
     state: OverlayUiState,

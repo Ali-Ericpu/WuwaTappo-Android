@@ -5,6 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.first
 
+/**
+ * 素材/名称字典的版本标记，用于判断服务端 JSON 是否需要重新下载。
+ */
 class CacheRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun assetsTs(): Long = dataStore.data.first()[PrefKeys.assetsTs] ?: 0L

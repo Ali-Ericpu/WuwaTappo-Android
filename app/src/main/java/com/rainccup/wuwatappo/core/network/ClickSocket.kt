@@ -1,6 +1,9 @@
 package com.rainccup.wuwatappo.core.network
 
 import com.rainccup.wuwatappo.core.data.SessionHolder
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.RoomMember
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +20,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -27,6 +29,18 @@ import okhttp3.WebSocketListener
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 
+/**
+ * 点击同步与房间状态的 Socket.IO 客户端。
+ *
+ * 服务端使用 Socket.IO v3 协议，但项目没有引入 Socket.IO 客户端，而是直接用
+ * OkHttp WebSocket 手写帧解析：
+ * - `0` 表示握手，回应 `40` 加入默认命名空间；
+ * - `2` / `3` 是 ping/pong；
+ * - `4x` 开头的帧去掉长度前缀后是 JSON 事件数组。
+ *
+ * 重连由 [start] 中的循环负责（失败后 5 秒重试）。所有对外状态都是 StateFlow，
+ * 首页、房间、悬浮窗共享同一连接，避免重复上报点击。
+ */
 class ClickSocket(
     private val client: OkHttpClient,
     private val holder: SessionHolder,
@@ -65,20 +79,25 @@ class ClickSocket(
 
     private var userId: Long = 0
 
+    @Volatile
+    private var lastFailureLogAt = 0L
+
     fun start(userId: Long) {
         if (active && this.userId == userId) return
         stop()
         this.userId = userId
         active = true
+        Telemetry.event("socket.start", "user" to LogFormat.maskId(userId.toString()))
         loopJob = scope.launch {
             while (isActive && active) {
                 connectOnce()
-                if (active) delay(5_000)
+                if (active) delay(RECONNECT_DELAY_MILLIS)
             }
         }
     }
 
     fun stop() {
+        if (active) Telemetry.event("socket.stop")
         active = false
         socket?.close(1000, "bye")
         socket = null
@@ -89,7 +108,7 @@ class ClickSocket(
         ownerIdState.value = null
         roomPublicState.value = false
         membersState.value = emptyList()
-        statusState.value = Status.Offline
+        updateStatus(Status.Offline)
     }
 
     fun report(totalClicks: Long) {
@@ -102,11 +121,13 @@ class ClickSocket(
         ownerIdState.value = null
         roomPublicState.value = false
         membersState.value = emptyList()
+        Telemetry.event("room.join.request", "room" to LogFormat.maskId(room))
         send("42${nextAck()}[\"rm\",{\"r\":\"$room\"}]")
     }
 
     fun leaveRoom() {
         roomNo?.let { room ->
+            Telemetry.event("room.leave.request", "room" to LogFormat.maskId(room))
             send("42${nextAck()}[\"rl\",{\"r\":\"$room\"}]")
         }
         roomNo = null
@@ -122,6 +143,7 @@ class ClickSocket(
         ownerIdState.value = null
         roomPublicState.value = false
         membersState.value = emptyList()
+        Telemetry.event("room.force_leave.request", "room" to LogFormat.maskId(room))
         send("42${nextAck()}[\"rl\",{\"r\":\"$room\"}]")
     }
 
@@ -131,26 +153,37 @@ class ClickSocket(
 
     private fun nextAck(): Long = ackId.getAndIncrement() % 1000
 
+    /**
+     * 发送一帧。掉线时静默丢弃：点击是高频操作，不能因为 Socket 不可用而阻塞 UI。
+     * 仅用 VERBOSE 记录，避免反馈日志被大量 "frame dropped" 淹没。
+     */
     private fun send(frame: String) {
-        runCatching { socket?.send(frame) }
+        val sent = runCatching { socket?.send(frame) }.getOrNull() == true
+        if (!sent) AppLog.v(TAG, "socket frame dropped (offline)")
     }
 
     private suspend fun connectOnce() {
-        val token = holder.token ?: return
-        val url = "wss://api-mc-wuwatappo.kurogames-global.com/socket.io/" +
-            "?token=$token&rm=$userId&EIO=3&transport=websocket"
+        val token = holder.token
+        if (token.isNullOrBlank()) {
+            AppLog.d(TAG, "connect skipped: no token")
+            return
+        }
+        val url = "wss://api-mc-wuwatappo.kurogames-global.com/socket.io/?token=$token&rm=$userId&EIO=3&transport=websocket"
+        // 只输出脱敏后的地址，查询串中的 token 不会进入日志文件。
+        AppLog.v(TAG, "connecting to ${LogFormat.sanitizeUrl(url)}")
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", NetworkModule.USER_AGENT)
             .header("Origin", "http://tauri.localhost")
             .build()
 
-        statusState.value = Status.Connecting
+        updateStatus(Status.Connecting)
         suspendCancellableCoroutine { continuation ->
             val listener = object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     socket = webSocket
-                    statusState.value = Status.Online
+                    updateStatus(Status.Online)
+                    Telemetry.event("socket.connected")
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -159,13 +192,24 @@ class ClickSocket(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     socket = null
-                    statusState.value = Status.Offline
+                    updateStatus(Status.Offline)
+                    val now = System.currentTimeMillis()
+                    if (now - lastFailureLogAt > FAILURE_LOG_INTERVAL_MILLIS) {
+                        lastFailureLogAt = now
+                        AppLog.w(TAG, "socket failure: ${t.message}", t)
+                        Telemetry.event(
+                            "socket.failed",
+                            "type" to t.javaClass.simpleName,
+                            "message" to t.message.orEmpty(),
+                        )
+                    }
                     if (continuation.isActive) continuation.resume(Unit)
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     socket = null
-                    statusState.value = Status.Offline
+                    updateStatus(Status.Offline)
+                    AppLog.d(TAG, "socket closed code=$code reason=$reason")
                     if (continuation.isActive) continuation.resume(Unit)
                 }
             }
@@ -177,10 +221,15 @@ class ClickSocket(
         }
     }
 
+    /**
+     * Socket.IO 帧分发：心跳、握手和事件帧。事件帧形如
+     * `42["rc",{"a":"123|456"}]` 或 `42["rm",{...}]`。
+     */
     private fun handleFrame(text: String) {
         when {
             text == "2" -> send("3")
             text.startsWith("0") -> {
+                // 握手成功后加入默认命名空间，并恢复当前房间订阅。
                 send("40")
                 roomNo?.let { send("42${nextAck()}[\"rm\",{\"r\":\"$it\"}]") }
             }
@@ -192,8 +241,19 @@ class ClickSocket(
         }
     }
 
+    /** 状态只在变化时写日志/埋点，避免心跳导致日志抖动。 */
+    private fun updateStatus(status: Status) {
+        if (statusState.value == status) return
+        statusState.value = status
+        Telemetry.event("socket.status", "status" to status.name)
+    }
+
     private fun parsePayload(payload: String) {
-        val array = runCatching { json.parseToJsonElement(payload).jsonArray }.getOrNull() ?: return
+        val array = runCatching { json.parseToJsonElement(payload).jsonArray }.getOrNull()
+            ?: run {
+                AppLog.v(TAG, "ignored malformed socket payload")
+                return
+            }
         val first = array.firstOrNull()
         if (first is JsonPrimitive && first.content == "rc") {
             val value = (array.getOrNull(1) as? kotlinx.serialization.json.JsonObject)
@@ -245,5 +305,11 @@ class ClickSocket(
             accessoryAssetId = obj["c"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
             isOwner = withOwner && obj["o"]?.jsonPrimitive?.content?.toIntOrNull() == 1,
         )
+    }
+
+    private companion object {
+        const val TAG = "ClickSocket"
+        const val RECONNECT_DELAY_MILLIS = 5_000L
+        const val FAILURE_LOG_INTERVAL_MILLIS = 60_000L
     }
 }

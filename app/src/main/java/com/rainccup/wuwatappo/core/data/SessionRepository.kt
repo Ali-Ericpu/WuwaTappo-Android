@@ -3,6 +3,8 @@ package com.rainccup.wuwatappo.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Player
 import com.rainccup.wuwatappo.core.model.SdkAccount
@@ -25,6 +27,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
+/**
+ * 登录态仓库：短信/UUID 两条登录链路、角色查询、会话持久化与过期处理。
+ *
+ * 会话同时保存在 DataStore（跨进程重启）和 [SessionHolder]（给同步拦截器读取）。
+ * 日志只记录登录阶段与脱敏后的 UID，不记录手机号、验证码、access_token。
+ */
 class SessionRepository(
     private val dataStore: DataStore<Preferences>,
     private val holder: SessionHolder,
@@ -48,6 +56,9 @@ class SessionRepository(
     val sessionExpired: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    /** 上一次记录的会话玩家，避免 DataStore 每次写入都重复打日志。 */
+    private var lastRestoredPlayerId: Long? = null
+
     init {
         scope.launch {
             dataStore.data.collect { prefs ->
@@ -56,17 +67,28 @@ class SessionRepository(
                 holder.token = restored?.token
                 lastPhone.value = prefs[PrefKeys.lastPhone].orEmpty()
                 ready.value = true
+                val playerId = restored?.player?.playerId
+                if (playerId != lastRestoredPlayerId) {
+                    lastRestoredPlayerId = playerId
+                    Telemetry.event(
+                        "session.restored",
+                        "loggedIn" to (restored != null),
+                        "player" to LogFormat.maskId(playerId?.toString().orEmpty()),
+                    )
+                }
             }
         }
     }
 
-    suspend fun sendPhoneCode(phone: String) = withContext(Dispatchers.IO) {
+    suspend fun sendPhoneCode(phone: String): Unit = withContext(Dispatchers.IO) {
+        Telemetry.event("login.phone_code.request")
         apiCall(json) { sdkApi.getPhoneCode(baseForm() + mapOf("phone" to phone)) }
-        Unit
+        Telemetry.event("login.phone_code.sent")
     }
 
     suspend fun verifyPhoneCode(phone: String, code: String): SdkAccount =
         withContext(Dispatchers.IO) {
+            Telemetry.event("login.phone_code.verify_start")
             val login = apiCall(json) {
                 sdkApi.loginByPhoneCode(
                     baseForm() + mapOf(
@@ -91,6 +113,10 @@ class SessionRepository(
                 )
             }
             if (token.accessToken.isBlank()) throw ApiException(-1, "")
+            Telemetry.event(
+                "login.phone_code.verified",
+                "uid" to LogFormat.maskId(login.id.toString()),
+            )
             SdkAccount(
                 uid = login.id,
                 cuid = login.cuid.ifBlank { login.id.toString() },
@@ -111,6 +137,7 @@ class SessionRepository(
                 )
             )
         }
+        Telemetry.event("login.players.fetched", "count" to data.items.size)
         data.items.map {
             Player(
                 playerId = it.playerId,
@@ -147,17 +174,25 @@ class SessionRepository(
                 account = account,
             )
             saveSession(session)
+            Telemetry.event(
+                "login.session.created",
+                "player" to LogFormat.maskId(player.playerId.toString()),
+                "server" to LogFormat.maskId(player.serverId),
+            )
             session
         }
 
     suspend fun sendUidCode(playerId: Long) = withContext(Dispatchers.IO) {
+        Telemetry.event("login.uid_code.request", "player" to LogFormat.maskId(playerId.toString()))
         apiCallNoData(json) {
             accountApi.uidSendCode(UidSendCodeRequest(playerId))
         }
+        Telemetry.event("login.uid_code.sent")
     }
 
     suspend fun loginByUid(playerId: Long, code: String): Session =
         withContext(Dispatchers.IO) {
+            Telemetry.event("login.uid.start", "player" to LogFormat.maskId(playerId.toString()))
             val codeValue = code.toIntOrNull() ?: throw ApiException(-1, "")
             val token = apiCall(json) {
                 accountApi.uidLogin(UidLoginRequest(playerId, codeValue))
@@ -191,10 +226,15 @@ class SessionRepository(
                 ),
             )
             saveSession(session)
+            Telemetry.event(
+                "login.uid.success",
+                "player" to LogFormat.maskId(playerId.toString()),
+            )
             session
         }
 
     fun logout(expired: Boolean = false) {
+        Telemetry.event("session.logout", "expired" to expired)
         sessionExpired.value = expired
         holder.token = null
         scope.launch {
@@ -226,6 +266,10 @@ class SessionRepository(
     private suspend fun saveSession(session: Session) {
         holder.token = session.token
         sessionExpired.value = false
+        Telemetry.event(
+            "session.saved",
+            "player" to LogFormat.maskId(session.player.playerId.toString()),
+        )
         dataStore.edit { prefs ->
             prefs[PrefKeys.sessionToken] = session.token
             prefs[PrefKeys.sessionExpire] = session.expireTime

@@ -60,6 +60,12 @@ import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * 合成页：升阶/同阶两种模式，每件物品至少保留 1 个。
+ *
+ * 选择状态保存在页面内（assetId 列表），规则由 [SynthesisRules] 保证；提交后由
+ * CollectionViewModel 调接口并刷新背包。
+ */
 @Composable
 fun SynthesisScreen(
     viewModel: CollectionViewModel,

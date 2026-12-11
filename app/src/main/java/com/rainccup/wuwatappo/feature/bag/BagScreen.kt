@@ -75,6 +75,11 @@ import java.util.Date
 import java.util.Locale
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
+/**
+ * 背包页：按分类/稀有度浏览藏品，支持保存图片、查看掉落记录和进入合成。
+ *
+ * 图片与名称都通过 AssetResolver 解析，缺失时显示 FallbackArt，不阻塞列表滚动。
+ */
 @Composable
 fun BagScreen(
     viewModel: CollectionViewModel,

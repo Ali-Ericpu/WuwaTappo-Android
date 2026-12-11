@@ -77,6 +77,13 @@ import kotlin.math.roundToInt
 
 private val PreferencePadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
 
+/**
+ * 设置页。
+ *
+ * 页面按「账号 → 数据 → 悬浮窗 → 辅助功能 → 操作 → 反馈与诊断 → 关于」分组。
+ * 反馈区把用户描述、设备状态和日志组合成一份可复制/分享/导出的报告；所有敏感
+ * 字段（手机号、token、验证码）在生成报告前已经脱敏。
+ */
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -117,6 +124,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             Toast.makeText(context, R.string.settings_overlay_permission_denied, Toast.LENGTH_SHORT)
                 .show()
         }
+    }
+    var showFeedback by remember { mutableStateOf(false) }
+    var feedbackNote by remember { mutableStateOf("") }
+    var showLogs by remember { mutableStateOf(false) }
+    var logText by remember { mutableStateOf("") }
+    var confirmClearLogs by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        uri?.let(viewModel::exportDiagnostics)
     }
     val density = LocalDensity.current
     CompositionLocalProvider(
@@ -437,6 +454,53 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     }
 
                     Spacer(Modifier.height(18.dp))
+                    SectionLabel(stringResource(R.string.settings_feedback_section))
+                    Spacer(Modifier.height(8.dp))
+                    SurfaceCard(Modifier.fillMaxWidth()) {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_feedback),
+                            summary = stringResource(R.string.settings_feedback_desc),
+                            onClick = { showFeedback = true },
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_diagnostics_copy),
+                            summary = stringResource(R.string.settings_diagnostics_copy_desc),
+                            onClick = viewModel::copyDiagnostics,
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_diagnostics_share),
+                            onClick = viewModel::shareDiagnostics,
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_diagnostics_export),
+                            summary = stringResource(R.string.settings_diagnostics_export_desc),
+                            onClick = { exportLauncher.launch(viewModel.newExportFileName()) },
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_diagnostics_view),
+                            summary = stringResource(
+                                R.string.settings_diagnostics_view_desc,
+                                state.logCount,
+                            ),
+                            onClick = {
+                                logText = viewModel.logSnapshot()
+                                viewModel.refreshLogCount()
+                                showLogs = true
+                            },
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_diagnostics_clear),
+                            onClick = { confirmClearLogs = true },
+                            insideMargin = PreferencePadding,
+                        )
+                    }
+
+                    Spacer(Modifier.height(18.dp))
                     SectionLabel(stringResource(R.string.settings_about))
                     Spacer(Modifier.height(8.dp))
                     SurfaceCard(Modifier.fillMaxWidth()) {
@@ -476,6 +540,38 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
         }
+    }
+
+    if (showFeedback) {
+        FeedbackDialog(
+            note = feedbackNote,
+            onNoteChange = { feedbackNote = it },
+            busy = state.diagnosticsBusy,
+            onDismiss = { showFeedback = false },
+            onSubmit = {
+                viewModel.openFeedback(feedbackNote)
+                showFeedback = false
+            },
+        )
+    }
+    if (showLogs) {
+        LogViewerDialog(
+            text = logText,
+            busy = state.diagnosticsBusy,
+            onDismiss = { showLogs = false },
+            onCopy = { viewModel.copyLogText(logText) },
+            onShare = { viewModel.shareLogText(logText) },
+        )
+    }
+    if (confirmClearLogs) {
+        ClearLogsDialog(
+            onDismiss = { confirmClearLogs = false },
+            onConfirm = {
+                confirmClearLogs = false
+                logText = ""
+                viewModel.clearDiagnostics()
+            },
+        )
     }
 }
 
@@ -533,7 +629,7 @@ private fun isClickAccessibilityEnabled(context: Context): Boolean {
 
 private fun maskedPhone(phone: String?): String {
     if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()
-    return phone.take(2) + "*******" + phone.takeLast(2)
+    return "${phone.take(2)}*******${phone.takeLast(2)}"
 }
 
 private fun formatClock(ms: Long): String {

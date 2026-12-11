@@ -5,6 +5,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 
+/** 业务接口（api-mc-wuwatappo）：用户、背包、图鉴、预设、宝箱、合成、房间。 */
 interface TappoApi {
     @GET("api/frontend/user/me")
     suspend fun userMe(): ApiEnvelope<MeDto>
@@ -20,9 +21,6 @@ interface TappoApi {
 
     @GET("api/frontend/presets")
     suspend fun presets(): ApiEnvelope<List<PresetDto>>
-
-    @POST("api/frontend/presets")
-    suspend fun createPreset(@Body body: PresetCreateRequest): ApiEnvelope<PresetCreatedDto>
 
     @PUT("api/frontend/presets")
     suspend fun updatePreset(@Body body: PresetUpdateRequest): ApiEnvelope<Boolean>

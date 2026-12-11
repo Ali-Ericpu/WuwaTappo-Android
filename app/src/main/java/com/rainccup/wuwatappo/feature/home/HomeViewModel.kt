@@ -8,6 +8,7 @@ import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.BagItem
@@ -45,6 +46,14 @@ data class HomeUiState(
     val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
 }
 
+/**
+ * 首页 ViewModel。
+ *
+ * 负责点击计数展示、宝箱倒计时/自动开箱、换装同步和造型预设。自动开箱使用一个
+ * 1 秒 ticker，但真正的开箱请求有 [HomeUiState.busy] 与 30 秒失败退避保护，
+ * 不会因为网络慢而并发开箱。形象的权威副本在本机 DataStore，服务端同步失败会
+ * 保留 pending 状态，下次刷新或启动时补推。
+ */
 class HomeViewModel(
     private val repository: TappoRepository,
     private val settings: SettingsRepository,
@@ -128,7 +137,10 @@ class HomeViewModel(
                 val availableForCheck =
                     if (current.autoReplenishClicks) CHEST_COST else current.availableClicks
                 val place = nextChest(current.me, now, availableForCheck)
-                if (place != null) openChest(place)
+                if (place != null) {
+                    Telemetry.event("chest.auto_trigger", "place" to place)
+                    openChest(place)
+                }
             }
         }
     }
@@ -141,6 +153,7 @@ class HomeViewModel(
     fun openChest(place: String) {
         val current = state.value
         if (current.busy) return
+        Telemetry.event("chest.request", "place" to place)
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > System.currentTimeMillis()) {
             postMessage(R.string.toast_chest_cooling)
@@ -218,6 +231,7 @@ class HomeViewModel(
     }
 
     fun toggleAutoClaim(enabled: Boolean) {
+        Telemetry.event("settings.auto_claim", "enabled" to enabled)
         viewModelScope.launch { settings.setAutoClaim(enabled) }
         postMessage(if (enabled) R.string.toast_auto_on else R.string.toast_auto_off)
     }
@@ -240,6 +254,12 @@ class HomeViewModel(
             accessoryName = accessoryName ?: me.accessoryName.orEmpty(),
             emoteIds = emoteIds.take(5),
         )
+        Telemetry.event(
+            "appearance.applied",
+            "character" to resolvedCharacterId,
+            "accessory" to resolvedAccessoryId,
+            "emotes" to appearance.emoteIds.size,
+        )
         viewModelScope.launch { appearanceRepository.save(me.id, appearance) }
         state.update { it.copy(appearance = appearance) }
         pushAppearance(appearance)
@@ -253,6 +273,11 @@ class HomeViewModel(
             accessoryId = preset.accessoryAssetId,
             accessoryName = preset.accessoryName,
             emoteIds = preset.emoteIds,
+        )
+        Telemetry.event(
+            "preset.applied",
+            "slot" to preset.presetId,
+            "character" to preset.characterAssetId,
         )
         viewModelScope.launch { appearanceRepository.save(me.id, appearance) }
         state.update { it.copy(appearance = appearance) }
@@ -269,15 +294,20 @@ class HomeViewModel(
         viewModelScope.launch {
             runCatching { repository.replacePreset(presetId, characterId, accessoryId, emoteIds) }
                 .onSuccess {
+                    Telemetry.event("preset.replaced", "slot" to presetId)
                     runCatching { repository.refreshPresets() }
                     postMessage(R.string.wardrobe_preset_replaced)
                 }
-                .onFailure { postMessage(it) }
+                .onFailure {
+                    Telemetry.failure("preset.replace", it)
+                    postMessage(it)
+                }
         }
     }
 
     fun resetAppearance() {
         val me = state.value.me ?: return
+        Telemetry.event("appearance.reset")
         viewModelScope.launch { appearanceRepository.save(me.id, null) }
         state.update { it.copy(appearance = null) }
         postMessage(R.string.wardrobe_reset_done)
@@ -285,12 +315,14 @@ class HomeViewModel(
 
     fun refresh() {
         if (state.value.busy) return
+        Telemetry.event("home.refresh")
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
             var failed = false
             runCatching { repository.refreshMe() }
                 .onFailure {
                     failed = true
+                    Telemetry.failure("home.refresh.me", it)
                     postMessage(it)
                 }
             runCatching { repository.refreshBag() }
@@ -303,7 +335,10 @@ class HomeViewModel(
     fun loadPresets() {
         if (state.value.presets.isNotEmpty()) return
         viewModelScope.launch {
-            runCatching { repository.refreshPresets() }.onFailure { postMessage(it) }
+            runCatching { repository.refreshPresets() }.onFailure {
+                Telemetry.failure("home.presets", it)
+                postMessage(it)
+            }
         }
     }
 
@@ -343,8 +378,14 @@ class HomeViewModel(
                 )
             }.onSuccess {
                 pendingSync = null
+                Telemetry.event(
+                    "appearance.push.success",
+                    "character" to appearance.characterId,
+                    "accessory" to appearance.accessoryId,
+                )
                 state.update { it.copy(message = UiMessage.Resource(R.string.wardrobe_synced)) }
             }.onFailure { error ->
+                Telemetry.failure("appearance.push", error)
                 pendingSync = appearance
                 val message = if (error is ApiException) {
                     UiMessage.Resource(R.string.wardrobe_sync_failed)
@@ -370,6 +411,7 @@ class HomeViewModel(
     }
 
     private fun postMessage(error: Throwable) {
+        Telemetry.failure("home", error)
         state.update { it.copy(message = error.toUiMessage()) }
     }
 

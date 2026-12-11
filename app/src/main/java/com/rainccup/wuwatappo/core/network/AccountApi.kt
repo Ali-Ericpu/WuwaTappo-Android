@@ -38,6 +38,7 @@ data class AuthLoginRequest(
     @SerialName("is_domestic") val isDomestic: Int,
 )
 
+/** 库洛账号接口：角色查询、短信/UUID 登录。 */
 interface AccountApi {
     @POST("api/auth/player/query")
     suspend fun playerQuery(@Body body: PlayerQueryRequest): ApiEnvelope<PlayerQueryDataDto>

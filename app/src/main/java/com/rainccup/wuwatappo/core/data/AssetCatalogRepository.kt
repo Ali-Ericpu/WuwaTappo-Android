@@ -1,7 +1,8 @@
 package com.rainccup.wuwatappo.core.data
 
 import android.content.Context
-import android.util.Log
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ArtLayer
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
@@ -21,6 +22,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 
+/**
+ * 角色/配饰/表情素材目录。
+ *
+ * 数据来自 APK 内置的 `appearance_asset.json` 与服务端同名文件，内存里按名称和
+ * assetId 建立多张索引，供背包、图鉴、换装、悬浮窗复用。服务端版本通过
+ * [CacheRepository.assetsTs] 判断是否需要重新下载。
+ */
 class AssetCatalogRepository(
     private val context: Context,
     private val client: OkHttpClient,
@@ -55,15 +63,18 @@ class AssetCatalogRepository(
             context.assets.open("appearance_asset.json").bufferedReader().use { reader ->
                 parse(reader.readText(), merge = false)
             }
-            Log.i(TAG, "bundled catalog loaded: ${charactersById.size} characters")
-        }.onFailure { Log.e(TAG, "bundled catalog load failed", it) }
+            AppLog.i(TAG, "bundled catalog loaded: ${charactersById.size} characters")
+        }.onFailure { AppLog.e(TAG, "bundled catalog load failed", it) }
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
         loadBundled()
         val cachedTs = cache.assetsTs()
         val fresh = charactersById.isNotEmpty() && cachedTs == assetsJsonTs
-        if (fresh) return@withContext
+        if (fresh) {
+            AppLog.d(TAG, "catalog cache hit, ts=$assetsJsonTs")
+            return@withContext
+        }
         val base = host.trimEnd('/')
         val text = download("$base/appearance_asset.json?ts=$assetsJsonTs")
             ?: download("$base/appearance_asset.json")
@@ -72,7 +83,10 @@ class AssetCatalogRepository(
             parse(text, merge = true)
             runCatching { cacheFile.writeText(text) }
             cache.setAssetsTs(assetsJsonTs)
-            Log.i(TAG, "remote catalog merged: ${charactersById.size} characters")
+            AppLog.i(TAG, "remote catalog merged: ${charactersById.size} characters")
+            Telemetry.event("catalog.updated", "ts" to assetsJsonTs, "characters" to charactersById.size)
+        } else {
+            AppLog.w(TAG, "remote catalog unavailable, keeping bundled data")
         }
     }
 
@@ -128,7 +142,7 @@ class AssetCatalogRepository(
         val thumbIdMap = if (merge) HashMap(thumbsById) else HashMap()
         val emoteAtlasMap = if (merge) HashMap(emoteAtlasById) else HashMap()
 
-        root["character_skin"]?.jsonObject?.forEach { (assetId, element) ->
+        root["character_skin"]?.jsonObject?.forEach { [assetId, element] ->
             val entry = element as? JsonObject ?: return@forEach
             val full = layer(entry)
             val body1 = layer(entry["body1"] as? JsonObject)
@@ -157,7 +171,7 @@ class AssetCatalogRepository(
             }
         }
 
-        root["accessory"]?.jsonObject?.forEach { (assetId, element) ->
+        root["accessory"]?.jsonObject?.forEach { [assetId, element] ->
             val entry = element as? JsonObject ?: return@forEach
             val layer = layer(entry) ?: return@forEach
             val id = assetId.toLongOrNull()
@@ -170,7 +184,7 @@ class AssetCatalogRepository(
             thumbMap.putIfAbsent(name, layer.url)
         }
 
-        root["emote"]?.jsonObject?.forEach { (assetId, element) ->
+        root["emote"]?.jsonObject?.forEach { [assetId, element] ->
             val entry = element as? JsonObject ?: return@forEach
             val layer = layer(entry) ?: return@forEach
             val id = assetId.toLongOrNull()
@@ -179,7 +193,7 @@ class AssetCatalogRepository(
             thumbMap.putIfAbsent(name, layer.url)
         }
 
-        root["emote_atlas"]?.jsonObject?.forEach { (_, element) ->
+        root["emote_atlas"]?.jsonObject?.forEach { [_, element] ->
             val entry = element as? JsonObject ?: return@forEach
             val layer = layer(entry) ?: return@forEach
             val sourceId = entry["height_light_id"]?.jsonPrimitive?.longOrNull ?: return@forEach
@@ -187,7 +201,7 @@ class AssetCatalogRepository(
         }
 
         listOf("character_skin_atlas", "accessory_atlas", "emote_atlas").forEach { section ->
-            root[section]?.jsonObject?.forEach { (assetId, element) ->
+            root[section]?.jsonObject?.forEach { [assetId, element] ->
                 val entry = element as? JsonObject ?: return@forEach
                 val layer = layer(entry) ?: return@forEach
                 val id = assetId.toLongOrNull()

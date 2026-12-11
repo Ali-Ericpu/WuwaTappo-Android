@@ -23,6 +23,7 @@ import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.data.wuwaDataStore
+import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.network.NetworkModule
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
@@ -34,6 +35,13 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
+/**
+ * Koin 依赖图。
+ *
+ * 单例按「网络 → 持久化 → 仓库 → 服务」排列；ViewModel 只依赖仓库/服务，不直接
+ * 持有 OkHttp 或 DataStore，方便测试和替换。DiagnosticsCollector 也作为单例，
+ * 这样设置页和未来的反馈入口共享同一份读取逻辑。
+ */
 val appModule = module {
     single<DataStore<Preferences>> { androidContext().wuwaDataStore }
     single { DeviceIdentity(androidContext()) }
@@ -73,6 +81,18 @@ val appModule = module {
     single { ClickCounter(get()) }
     single { RootInputListener(get(), get()) }
     single {
+        DiagnosticsCollector(
+            context = androidContext(),
+            sessionRepository = get(),
+            settings = get(),
+            tappo = get(),
+            socket = get(),
+            clickCounter = get(),
+            rootInput = get(),
+            appForeground = get(),
+        )
+    }
+    single {
         ImageLoader.Builder(androidContext())
             .components {
                 add(
@@ -85,7 +105,7 @@ val appModule = module {
             .build()
     }
 
-    viewModel { LoginViewModel(get()) }
+    viewModel { LoginViewModel(get(), get(), androidContext()) }
     viewModel {
         HomeViewModel(
             repository = get(),
@@ -108,6 +128,7 @@ val appModule = module {
             context = androidContext(),
             randomizer = get(),
             rootInput = get(),
+            diagnostics = get(),
         )
     }
     viewModel {

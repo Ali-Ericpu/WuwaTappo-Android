@@ -8,11 +8,20 @@ import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+/**
+ * 应用级 ViewModel：把「会话」作为唯一事实来源，负责在登录/退出时启动或停止 Socket，
+ * 并在启动后拉取用户信息、活动配置、素材目录和背包。
+ *
+ * 这里只做编排，不保存页面级 UI 状态；首页/房间等页面各自持有自己的 ViewModel。
+ */
 class AppViewModel(
     private val sessionRepository: SessionRepository,
     private val settings: SettingsRepository,
@@ -31,10 +40,15 @@ class AppViewModel(
         viewModelScope.launch {
             session.collectLatest { current ->
                 if (current == null) {
+                    Telemetry.event("session.cleared")
                     socket.stop()
                     clickCounter.reset()
                     tappo.clear()
                 } else {
+                    Telemetry.event(
+                        "session.active",
+                        "player" to LogFormat.maskId(current.player.playerId.toString()),
+                    )
                     bootstrap()
                 }
             }
@@ -48,23 +62,43 @@ class AppViewModel(
     }
 
     fun setDarkTheme(enabled: Boolean) {
+        Telemetry.event("settings.dark_theme", "enabled" to enabled)
         viewModelScope.launch { settings.setDarkTheme(enabled) }
     }
 
     fun logout() {
+        Telemetry.event("session.logout")
         socket.stop()
         sessionRepository.logout()
         tappo.clear()
     }
 
+    /**
+     * 会话恢复后的初始化顺序：先拿 me 才能建立 Socket，再拉活动配置和素材；
+     * 素材失败不阻塞首页，图片会退回内置目录。
+     */
     private suspend fun bootstrap() {
-        val me = runCatching { tappo.refreshMe() }.getOrNull() ?: return
+        val me = runCatching { tappo.refreshMe() }.getOrElse { error ->
+            Telemetry.failure("app.bootstrap.me", error)
+            return
+        }
         socket.start(me.id)
-        val config = runCatching { tappo.refreshConfig() }.getOrNull()
+        val config = runCatching { tappo.refreshConfig() }.getOrElse { error ->
+            Telemetry.failure("app.bootstrap.config", error)
+            null
+        }
         if (config != null) {
             runCatching { catalog.ensure(config.assetsHost, config.assetsJsonTs) }
+                .onFailure { Telemetry.failure("app.bootstrap.catalog", it) }
             runCatching { names.ensure(config.assetsHost, config.assetsJsonTs) }
+                .onFailure { Telemetry.failure("app.bootstrap.names", it) }
         }
         runCatching { tappo.refreshBag() }
+            .onFailure { Telemetry.failure("app.bootstrap.bag", it) }
+        AppLog.i(TAG, "bootstrap finished for player=${me.id}")
+    }
+
+    private companion object {
+        const val TAG = "AppViewModel"
     }
 }

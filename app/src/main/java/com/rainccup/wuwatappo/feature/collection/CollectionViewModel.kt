@@ -6,6 +6,7 @@ import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.ImageExportRepository
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.LootRecord
@@ -33,6 +34,12 @@ data class CollectionUiState(
     val message: UiMessage? = null,
 )
 
+/**
+ * 背包 / 图鉴 / 合成页共享的 ViewModel。
+ *
+ * 三个页面读取同一份仓库 StateFlow；合成成功后刷新背包并写入掉落记录，保存图片
+ * 交给 [ImageExportRepository] 处理 MediaStore/旧版存储差异。
+ */
 class CollectionViewModel(
     private val repository: TappoRepository,
     private val exporter: ImageExportRepository,
@@ -60,6 +67,7 @@ class CollectionViewModel(
     fun loadBag(force: Boolean = false) {
         if (state.value.bagLoading) return
         if (state.value.bag.isNotEmpty() && !force) return
+        Telemetry.event("bag.load", "force" to force)
         state.update { it.copy(bagLoading = true) }
         viewModelScope.launch {
             runCatching { repository.refreshBag() }
@@ -70,6 +78,7 @@ class CollectionViewModel(
 
     fun loadAtlas() {
         if (state.value.atlasLoading) return
+        Telemetry.event("atlas.load")
         state.update { it.copy(atlasLoading = true) }
         viewModelScope.launch {
             runCatching { repository.refreshAtlas() }
@@ -80,6 +89,11 @@ class CollectionViewModel(
 
     fun synthesize(assetIds: List<Long>, sameLevel: Boolean = false) {
         if (state.value.synthesisBusy) return
+        Telemetry.event(
+            "synthesis.request",
+            "mode" to if (sameLevel) "same_level" else "upgrade",
+            "count" to assetIds.size,
+        )
         state.update { it.copy(synthesisBusy = true) }
         viewModelScope.launch {
             runCatching {
@@ -123,12 +137,14 @@ class CollectionViewModel(
         state.update { it.copy(savingImage = true) }
         viewModelScope.launch {
             val saved = exporter.exportToGallery(url, baseName)
+            Telemetry.event("image.export", "success" to saved)
             state.update { it.copy(savingImage = false) }
             postMessage(if (saved) R.string.bag_saved_image else R.string.bag_save_failed)
         }
     }
 
     fun clearLoot() {
+        Telemetry.event("loot.clear")
         viewModelScope.launch { lootHistory.clear() }
     }
 
@@ -141,6 +157,7 @@ class CollectionViewModel(
     }
 
     private fun postMessage(error: Throwable) {
+        Telemetry.failure("collection", error)
         state.update { it.copy(message = error.toUiMessage()) }
     }
 }

@@ -6,6 +6,10 @@ import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.CharacterArt
 import com.rainccup.wuwatappo.core.model.Preset
 
+/**
+ * 素材解析门面：把「名称 / 图片 URL / 角色立绘」的查询统一到一处，界面层不直接
+ * 依赖 [AssetCatalogRepository] 或 [NameRepository] 的索引细节。
+ */
 class AssetResolver(
     private val catalog: AssetCatalogRepository,
     private val names: NameRepository,

@@ -7,6 +7,12 @@ import com.rainccup.wuwatappo.core.model.Appearance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/**
+ * 按玩家 ID 保存本机形象（角色/配饰/表情）。
+ *
+ * 服务端形象与本机不一致时以本机为准，因此这里既是缓存也是断网时的权威副本；
+ * 退出登录不会清除，方便同一账号下次登录恢复。
+ */
 class AppearanceRepository(private val dataStore: DataStore<Preferences>) {
 
     fun appearance(userId: Long): Flow<Appearance?> = dataStore.data.map { prefs ->

@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.core.designsystem.theme.WuwaTheme
 import com.rainccup.wuwatappo.core.data.SettingsRepository
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.navigation.WuwaNavHost
 import com.rainccup.wuwatappo.overlay.OverlayService
 import kotlinx.coroutines.flow.first
@@ -31,11 +33,18 @@ import org.koin.mp.KoinPlatform.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * 单 Activity 宿主：负责 edge-to-edge、主题切换、导航容器与悬浮窗的启动时机。
+ *
+ * 悬浮窗只在用户之前开启过、且系统已授予「显示在其他应用上层」时自动恢复；
+ * Android 13+ 还会先请求通知权限，被拒绝时仍然启动前台服务，只是不显示常驻通知。
+ */
 class MainActivity : ComponentActivity() {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) {
+    ) { granted ->
+        Telemetry.event("permission.notification", "granted" to granted)
         startOverlayServiceIfAllowed()
     }
 
@@ -46,6 +55,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         val initialTab = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_TAB) else null
+        Telemetry.event("activity.create", "tab" to (initialTab ?: "default"))
+        AppLog.i(TAG, "MainActivity created, initialTab=${initialTab ?: "default"}")
 
         lifecycleScope.launch {
             val overlayEnabled = getKoin().get<SettingsRepository>().overlayEnabled.first()
@@ -94,7 +105,12 @@ class MainActivity : ComponentActivity() {
             ) != PackageManager.PERMISSION_GRANTED
 
     private fun startOverlayServiceIfAllowed() {
-        if (!Settings.canDrawOverlays(this)) return
+        if (!Settings.canDrawOverlays(this)) {
+            AppLog.w(TAG, "overlay auto-start skipped: permission missing")
+            return
+        }
+        AppLog.i(TAG, "starting overlay service")
+        Telemetry.event("overlay.auto_start")
         ContextCompat.startForegroundService(
             this,
             Intent(this, OverlayService::class.java),
@@ -103,5 +119,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val EXTRA_TAB = "dsh_tab"
+        const val TAG = "MainActivity"
     }
 }

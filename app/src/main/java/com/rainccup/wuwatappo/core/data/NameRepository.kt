@@ -1,6 +1,8 @@
 package com.rainccup.wuwatappo.core.data
 
 import android.content.Context
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.network.NetworkModule
@@ -14,6 +16,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 
+/**
+ * 中文名称字典。
+ *
+ * 素材接口只返回文件名/assetCode，界面展示的中文名从 `dict_zh.json` 查询：
+ * 角色按 roleId、配饰/表情按 assetCode 或文件名匹配。字典优先读缓存，缺失时下载。
+ */
 class NameRepository(
     private val context: Context,
     private val client: OkHttpClient,
@@ -29,12 +37,16 @@ class NameRepository(
     fun loadFromDisk() {
         if (characters.isNotEmpty() || !cacheFile.exists()) return
         runCatching { parse(cacheFile.readText()) }
+        AppLog.d(TAG, "name dictionary loaded from cache")
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
         val cachedTs = cache.dictTs()
         val fresh = characters.isNotEmpty() && cachedTs == assetsJsonTs
-        if (fresh) return@withContext
+        if (fresh) {
+            AppLog.d(TAG, "name dictionary cache hit, ts=$assetsJsonTs")
+            return@withContext
+        }
         val base = host.trimEnd('/')
         val text = download("$base/app/dict/zh.json?t=${assetsJsonTs / 1000}")
             ?: download("$base/app/dict/zh.json")
@@ -43,6 +55,10 @@ class NameRepository(
             parse(text)
             runCatching { cacheFile.writeText(text) }
             cache.setDictTs(assetsJsonTs)
+            AppLog.i(TAG, "name dictionary updated, characters=${characters.size}")
+            Telemetry.event("names.updated", "characters" to characters.size)
+        } else {
+            AppLog.w(TAG, "name dictionary unavailable, keeping cached data")
         }
     }
 
@@ -114,6 +130,7 @@ class NameRepository(
     }
 
     private companion object {
+        const val TAG = "NameRepository"
         val ROLE_REGEX = Regex("role_(\\d{4})_")
     }
 }

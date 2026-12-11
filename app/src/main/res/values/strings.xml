@@ -39,6 +39,7 @@
     <string name="disclaimer_ready">我已阅读并同意</string>
     <string name="disclaimer_hint">阅读完成并确认后即可登录</string>
     <string name="login_footer">本应用为个人移植版本，登录信息仅保存在本机。\n仅用于个人学习与交流，与库洛游戏（Kuro Games）无任何隶属或合作关系。</string>
+    <string name="login_feedback">登录遇到问题？反馈并附上诊断信息</string>
     <string name="login_error_phone">请输入 11 位手机号</string>
     <string name="login_error_code">请输入短信验证码</string>
     <string name="login_error_uid">请输入游戏 UID</string>
@@ -286,6 +287,40 @@
     <string name="settings_presets_loading">正在读取…</string>
     <string name="settings_cache_cleared">图片缓存已清理</string>
     <string name="settings_phone_masked">%1$s****%2$s</string>
+
+    <!-- feedback / diagnostics -->
+    <string name="settings_feedback_section">反馈与诊断</string>
+    <string name="settings_feedback">问题反馈</string>
+    <string name="settings_feedback_desc">附带设备信息与最近运行日志，方便定位问题</string>
+    <string name="settings_diagnostics_copy">复制诊断信息</string>
+    <string name="settings_diagnostics_copy_desc">包含版本、设备、开关状态和最近日志</string>
+    <string name="settings_diagnostics_share">分享诊断信息</string>
+    <string name="settings_diagnostics_export">导出日志文件</string>
+    <string name="settings_diagnostics_export_desc">保存为 txt，可发送给开发者</string>
+    <string name="settings_diagnostics_view">查看运行日志</string>
+    <string name="settings_diagnostics_view_desc">已记录 %1$d 条</string>
+    <string name="settings_diagnostics_clear">清除诊断日志</string>
+    <string name="settings_diagnostics_clear_confirm_title">清除诊断日志？</string>
+    <string name="settings_diagnostics_clear_confirm_message">将删除本机保存的运行日志和上次崩溃记录，不会影响账号和背包数据。</string>
+    <string name="settings_diagnostics_clear_confirm_action">确认清除</string>
+    <string name="settings_diagnostics_clear_done">诊断日志已清除</string>
+    <string name="settings_diagnostics_copied">诊断信息已复制</string>
+    <string name="settings_diagnostics_copy_failed">复制失败，请重试</string>
+    <string name="settings_diagnostics_share_failed">没有可用的分享应用</string>
+    <string name="settings_diagnostics_exported">日志已导出</string>
+    <string name="settings_diagnostics_export_failed">导出失败，请重试</string>
+    <string name="settings_diagnostics_failed">诊断信息生成失败</string>
+    <string name="feedback_title">问题反馈</string>
+    <string name="feedback_hint">请描述问题出现的步骤、现象和期望结果</string>
+    <string name="feedback_privacy">诊断信息只包含设备型号、版本、开关状态与运行日志；不包含手机号、token 或验证码。</string>
+    <string name="feedback_copy_and_open">复制并打开反馈页</string>
+    <string name="feedback_copied">反馈内容已复制，请在 GitHub 页面粘贴</string>
+    <string name="feedback_no_browser">内容已复制，但没有可用的浏览器</string>
+    <string name="feedback_empty">请先描述遇到的问题</string>
+    <string name="log_viewer_title">运行日志</string>
+    <string name="log_viewer_empty">暂无运行日志</string>
+    <string name="log_viewer_copy">复制日志</string>
+    <string name="log_viewer_share">分享日志</string>
 
     <!-- toasts / errors -->
     <string name="toast_code_sent">验证码已发送</string>

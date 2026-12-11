@@ -1,5 +1,6 @@
 package com.rainccup.wuwatappo.core.data
 
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.Preset
@@ -53,6 +54,7 @@ class AppearanceRandomizer(
             while (isActive) {
                 delay(INTERVAL_MS.milliseconds)
                 runCatching { randomizeNow() }
+                    .onFailure { Telemetry.failure("appearance.randomize_tick", it) }
             }
         }
     }
@@ -118,7 +120,7 @@ class AppearanceRandomizer(
             }
         }
 
-        if (randomAccessory && !fullPresetApplied) {
+        if (randomAccessory) {
             val picked = when {
                 source == SettingsRepository.SCOPE_PRESETS ->
                     AppearancePicker.accessoryFromPresets(validAccessoryPresets)
@@ -143,13 +145,20 @@ class AppearanceRandomizer(
             emoteIds = emoteIds,
         )
         appearanceRepository.save(me.id, appearance)
+        Telemetry.event(
+            "appearance.randomized",
+            "scope" to source,
+            "characterChanged" to characterChanged,
+            "accessoryChanged" to accessoryChanged,
+            "preset" to fullPresetApplied,
+        )
         runCatching {
             tappo.updateAppearance(
                 characterId = appearance.characterId,
                 accessoryId = appearance.accessoryId,
                 emoteIds = appearance.emoteIds,
             )
-        }
+        }.onFailure { Telemetry.failure("appearance.randomize_push", it) }
     }
 
     private companion object {

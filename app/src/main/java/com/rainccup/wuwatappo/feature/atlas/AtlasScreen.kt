@@ -59,6 +59,10 @@ import com.rainccup.wuwatappo.core.data.AssetResolver
 import org.koin.compose.koinInject
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 
+/**
+ * 图鉴页：展示全量藏品与收集进度，支持按类型/系列/稀有度筛选；未获得的卡片
+ * 会叠加遮罩，但仍可查看详情。
+ */
 @Composable
 fun AtlasScreen(viewModel: CollectionViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -95,6 +99,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
     val items = remember(state.atlas, filter, rarityFilter, seriesFilter, roleFilter, ownedNames) {
         val rarityOrder = mapOf("epic" to 0, "rare" to 1, "uncommon" to 2, "common" to 3)
         state.atlas
+            .asSequence()
             .filter { filter == FILTER_ALL || it.baseType == filter }
             .filter { rarityFilter == FILTER_ALL || it.rarity.equals(rarityFilter, ignoreCase = true) }
             .filter { seriesFilter == FILTER_ALL || (it.baseType == TYPE_CHARACTER && it.assetCode == seriesFilter) }
@@ -104,6 +109,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
                     .thenBy { rarityOrder[it.rarity.lowercase()] ?: 4 }
                     .thenBy { it.assetId }
             )
+            .toList()
     }
     val ownedCount = remember(items, ownedNames) {
         items.count { it.assetName.lowercase() in ownedNames }

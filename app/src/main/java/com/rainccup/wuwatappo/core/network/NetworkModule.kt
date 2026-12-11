@@ -1,15 +1,25 @@
 package com.rainccup.wuwatappo.core.network
 
+import android.os.SystemClock
 import com.rainccup.wuwatappo.core.data.DeviceIdentity
 import com.rainccup.wuwatappo.core.data.SessionHolder
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
+/**
+ * 网络层装配：统一请求头、日志拦截器和 Retrofit 客户端。
+ *
+ * 这里不记录请求体、响应体或完整 URL——登录接口的查询串与响应里包含凭证，
+ * 日志只保留方法、路径、状态码和耗时，供用户反馈时定位网络问题。
+ */
 class NetworkModule(
     private val device: DeviceIdentity,
     private val holder: SessionHolder,
@@ -19,6 +29,41 @@ class NetworkModule(
         ignoreUnknownKeys = true
         coerceInputValues = true
         explicitNulls = false
+    }
+
+    /**
+     * 只对业务 API 打日志。Coil 图片请求也复用 [client]，如果不过滤素材域名，
+     * 一次背包刷新就会产生几十条无关日志。
+     */
+    private val apiLoggingInterceptor = Interceptor { chain ->
+        val request = chain.request()
+        if (request.url.host !in TRACE_HOSTS) return@Interceptor chain.proceed(request)
+        val startedAt = SystemClock.elapsedRealtime()
+        try {
+            val response = chain.proceed(request)
+            val cost = SystemClock.elapsedRealtime() - startedAt
+            val line = "${request.method} ${request.url.encodedPath} -> ${response.code} (${cost}ms)"
+            if (response.isSuccessful) {
+                AppLog.i(HTTP_TAG, line)
+            } else {
+                AppLog.w(HTTP_TAG, line)
+            }
+            response
+        } catch (error: java.io.IOException) {
+            val cost = SystemClock.elapsedRealtime() - startedAt
+            AppLog.w(
+                HTTP_TAG,
+                "${request.method} ${request.url.encodedPath} failed after ${cost}ms",
+                error,
+            )
+            Telemetry.event(
+                "http.failed",
+                "method" to request.method,
+                "path" to request.url.encodedPath,
+                "error" to error.javaClass.simpleName,
+            )
+            throw error
+        }
     }
 
     private val headersInterceptor = Interceptor { chain ->
@@ -39,7 +84,7 @@ class NetworkModule(
 
     private fun newFrid(): String {
         val chars = "0123456789abcdef"
-        val random = java.security.SecureRandom()
+        val random = SecureRandom()
         return buildString { repeat(32) { append(chars[random.nextInt(chars.length)]) } }
     }
 
@@ -48,6 +93,7 @@ class NetworkModule(
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
         .addInterceptor(headersInterceptor)
+        .addInterceptor(apiLoggingInterceptor)
         .build()
 
     val socketClient: OkHttpClient = OkHttpClient.Builder()
@@ -66,11 +112,14 @@ class NetworkModule(
     val sdk: KuroSdkApi = retrofit(SDK_BASE).create(KuroSdkApi::class.java)
 
     companion object {
+        private const val HTTP_TAG = "Http"
+        private val TRACE_HOSTS = setOf(
+            "sdkapi.kurogame.com",
+            "api-mc-wuwatappo.kurogames-global.com",
+        )
+
         const val SDK_BASE = "https://sdkapi.kurogame.com/"
         const val BIZ_BASE = "https://api-mc-wuwatappo.kurogames-global.com/"
-        const val ASSET_HOST = "https://mc-wuwatappo.kurogames-global.com"
-        const val USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
     }
 }

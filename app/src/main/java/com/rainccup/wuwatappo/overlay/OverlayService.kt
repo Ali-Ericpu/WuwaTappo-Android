@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -62,6 +61,8 @@ import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.theme.WuwaTheme
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +78,16 @@ import org.koin.mp.KoinPlatform.getKoin
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * 悬浮窗前台服务。
+ *
+ * 窗口始终按最大缩放尺寸创建，缩放只作用于 Compose 内容，避免 WindowManager
+ * resize 造成位置跳动。应用在前台、触摸穿透或全屏自动隐藏时，窗口会被切到无障碍
+ * 宿主（TYPE_ACCESSIBILITY_OVERLAY），因为 Android 12+ 会限制普通悬浮窗的透明度。
+ *
+ * 服务生命周期、窗口重挂载和通知开关都会写入诊断日志，方便用户反馈「悬浮窗消失/
+ * 无法点击」这类问题。
+ */
 class OverlayService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -104,6 +115,8 @@ class OverlayService : Service() {
         createChannel()
         startForegroundCompat()
         if (!Settings.canDrawOverlays(this)) {
+            AppLog.w(TAG, "overlay permission missing, closing service")
+            Telemetry.event("overlay.permission_missing")
             closeOverlay()
             return
         }
@@ -180,7 +193,17 @@ class OverlayService : Service() {
         windowManager.addView(composeView, params)
         viewAdded = true
         ClickAccessibilityService.hostListener = { serviceScope.launch { applyTouchFlags() } }
-        Log.i(TAG, "overlay attached at x=${params.x}, y=${params.y}, ${params.width}x${params.height}")
+        AppLog.i(
+            TAG,
+            "overlay attached at x=${params.x}, y=${params.y}, ${params.width}x${params.height}",
+        )
+        Telemetry.event(
+            "overlay.attached",
+            "x" to params.x,
+            "y" to params.y,
+            "width" to params.width,
+            "height" to params.height,
+        )
         observeSettings()
 
         serviceScope.launch {
@@ -217,16 +240,15 @@ class OverlayService : Service() {
         lastScreenFrame = newFrame
         updateLayout()
         serviceScope.launch { settings.setOverlayPosition(params.x, params.y) }
-        Log.i(
+        AppLog.i(
             TAG,
-            "overlay moved for rotation: ${params.x},${params.y} " +
-                "usable=${newUsableWidth}x$newUsableHeight " +
-                "insets=${newFrame.left}/${newFrame.top}/${newFrame.right}/${newFrame.bottom}",
+            "overlay moved for rotation: ${params.x},${params.y} usable=${newUsableWidth}x$newUsableHeight insets=${newFrame.left}/${newFrame.top}/${newFrame.right}/${newFrame.bottom}",
         )
     }
 
     override fun onDestroy() {
-        Log.i(TAG, "overlay destroyed")
+        Telemetry.event("overlay.destroyed")
+        AppLog.i(TAG, "overlay destroyed")
         ClickAccessibilityService.hostListener = null
         if (viewAdded) {
             if (hostedInAccessibility) {
@@ -260,7 +282,7 @@ class OverlayService : Service() {
         val x = params.x
         val y = params.y
         serviceScope.launch { settings.setOverlayPosition(x, y) }
-        Log.d(TAG, "overlay position persisted: $x,$y")
+        AppLog.d(TAG, "overlay position persisted: $x,$y")
     }
 
     private fun observeSettings() {
@@ -296,7 +318,8 @@ class OverlayService : Service() {
                 hiddenForFullscreen = hidden
                 composeView.visibility = if (hidden) View.GONE else View.VISIBLE
                 applyTouchFlags()
-                Log.i(TAG, "overlay fullscreen auto-hide=$hidden")
+                Telemetry.event("overlay.fullscreen_hidden", "hidden" to hidden)
+                AppLog.i(TAG, "overlay fullscreen auto-hide=$hidden")
             }
         }
         serviceScope.launch {
@@ -314,12 +337,14 @@ class OverlayService : Service() {
         editMode = true
         applyTouchFlags()
         Toast.makeText(this, R.string.overlay_edit_hint, Toast.LENGTH_SHORT).show()
-        Log.i(TAG, "overlay edit mode enabled")
+        Telemetry.event("overlay.edit_mode", "enabled" to true)
+        AppLog.i(TAG, "overlay edit mode enabled")
         editJob = serviceScope.launch {
             delay(EDIT_MODE_MILLIS.milliseconds)
             editMode = false
             applyTouchFlags()
-            Log.i(TAG, "overlay edit mode finished")
+            Telemetry.event("overlay.edit_mode", "enabled" to false)
+            AppLog.i(TAG, "overlay edit mode finished")
         }
     }
 
@@ -339,7 +364,7 @@ class OverlayService : Service() {
         params.alpha = 1f
         params.dimAmount = 0f
         updateLayout()
-        Log.d(TAG, "overlay notTouchable=$notTouchable editMode=$editMode accessibilityHost=$hostedInAccessibility")
+        AppLog.d(TAG, "overlay notTouchable=$notTouchable editMode=$editMode accessibilityHost=$hostedInAccessibility")
     }
 
     private fun reattachWindow(accessibility: Boolean) {
@@ -373,7 +398,8 @@ class OverlayService : Service() {
                     viewAdded = true
                     hostedInAccessibility = false
                 }
-            Log.w(TAG, "accessibility host failed, fallback to SAW")
+            AppLog.w(TAG, "accessibility host failed, fallback to SAW")
+            Telemetry.event("overlay.host_fallback")
         }
     }
 
@@ -383,7 +409,7 @@ class OverlayService : Service() {
             params.x = defaultX()
             params.y = dp(DEFAULT_Y_DP)
             updateLayout()
-            Log.i(TAG, "overlay position reset")
+            AppLog.i(TAG, "overlay position reset")
         }
     }
 
@@ -442,14 +468,8 @@ class OverlayService : Service() {
         )
     }
 
-    private fun openApp() {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        startActivity(intent)
-    }
-
     private fun closeOverlay() {
+        Telemetry.event("overlay.close", "drag" to dragging)
         serviceScope.launch {
             settings.setOverlayEnabled(false)
             stopSelf()
@@ -471,11 +491,13 @@ class OverlayService : Service() {
     private fun applyNotificationVisibility(show: Boolean) {
         if (show == notificationVisible) return
         if (show) {
+            Telemetry.event("overlay.notification", "visible" to true)
             startForegroundCompat()
         } else {
             notificationVisible = false
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            Log.i(TAG, "overlay notification removed")
+            Telemetry.event("overlay.notification", "visible" to false)
+            AppLog.i(TAG, "overlay notification removed")
         }
     }
 

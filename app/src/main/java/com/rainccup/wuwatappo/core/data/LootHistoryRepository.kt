@@ -1,9 +1,10 @@
 package com.rainccup.wuwatappo.core.data
 
-import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.LootRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,7 +25,7 @@ class LootHistoryRepository(
         if (raw.isBlank()) return@map emptyList()
         runCatching { json.decodeFromString<List<LootRecord>>(raw) }
             .getOrElse {
-                Log.w(TAG, "decode loot history failed", it)
+                AppLog.w(TAG, "decode loot history failed", it)
                 emptyList()
             }
     }
@@ -37,12 +38,17 @@ class LootHistoryRepository(
             val next = (listOf(record) + current).take(MAX_RECORDS)
             preferences[PrefKeys.lootHistory] = json.encodeToString(next)
         }
-        Log.d(TAG, "loot recorded: ${record.assetType}/${record.assetName} ${record.rarity}")
+        Telemetry.event(
+            "loot.recorded",
+            "type" to record.assetType,
+            "rarity" to record.rarity,
+            "source" to record.source.name,
+        )
     }
 
     suspend fun clear() {
         dataStore.edit { it.remove(PrefKeys.lootHistory) }
-        Log.d(TAG, "loot history cleared")
+        Telemetry.event("loot.cleared")
     }
 
     private companion object {

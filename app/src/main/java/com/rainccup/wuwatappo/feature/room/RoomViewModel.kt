@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.RoomMember
@@ -14,7 +16,6 @@ import com.rainccup.wuwatappo.core.ui.toUiMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -27,6 +28,13 @@ data class RoomUiState(
     val message: UiMessage? = null,
 )
 
+/**
+ * 房间页 ViewModel。
+ *
+ * 房间号是 Socket 房间的订阅键，服务端 me 里的 roomNo 可能与本地状态短暂不一致，
+ * 因此用 [syncedFromProfile]/[leavingRoom] 两个标记屏蔽「退房后又被旧数据拉回房间」。
+ * 创建/加入遇到 "User is still in a room" 时会先强制退旧房再重试一次。
+ */
 class RoomViewModel(
     private val repository: TappoRepository,
     private val socket: ClickSocket,
@@ -118,6 +126,7 @@ class RoomViewModel(
 
     fun createRoom() {
         if (state.value.room.busy) return
+        Telemetry.event("room.create.request")
         state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.createRoom() }
@@ -133,6 +142,7 @@ class RoomViewModel(
             return
         }
         if (state.value.room.busy) return
+        Telemetry.event("room.join.request", "room" to LogFormat.maskId(code))
         state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall {
@@ -146,6 +156,7 @@ class RoomViewModel(
 
     fun randomJoin() {
         if (state.value.room.busy) return
+        Telemetry.event("room.random.request")
         state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.randomJoin() }
@@ -155,6 +166,7 @@ class RoomViewModel(
     }
 
     fun leaveRoom() {
+        Telemetry.event("room.leave")
         syncedFromProfile = true
         leavingRoom = true
         socket.leaveRoom()
@@ -167,6 +179,7 @@ class RoomViewModel(
     fun setRoomPublic(isPublic: Boolean) {
         val current = state.value.room
         if (!current.isOwner || current.roomNo.isBlank() || current.publicBusy) return
+        Telemetry.event("room.public.request", "isPublic" to isPublic)
         state.update {
             it.copy(room = it.room.copy(isPublic = isPublic, publicBusy = true))
         }
@@ -178,6 +191,7 @@ class RoomViewModel(
                     }
                 }
                 .onFailure { error ->
+                    Telemetry.failure("room.public", error)
                     state.update {
                         it.copy(
                             room = it.room.copy(isPublic = current.isPublic, publicBusy = false),
@@ -194,6 +208,11 @@ class RoomViewModel(
 
     private fun enterRoom(roomNo: String, memberCount: Int) {
         // 主动创建/加入后标记已同步，避免退房时旧的 me.roomNo 又把界面拉回房间。
+        Telemetry.event(
+            "room.entered",
+            "room" to LogFormat.maskId(roomNo),
+            "members" to memberCount,
+        )
         syncedFromProfile = true
         leavingRoom = false
         socket.joinRoom(roomNo)
@@ -206,6 +225,7 @@ class RoomViewModel(
     }
 
     private fun cleanupStaleRoom(roomNo: String) {
+        Telemetry.event("room.stale_cleanup", "room" to LogFormat.maskId(roomNo))
         leavingRoom = true
         state.update {
             it.copy(me = it.me?.copy(roomNo = ""), room = RoomState())
@@ -256,6 +276,7 @@ class RoomViewModel(
     }
 
     private fun fail(error: Throwable) {
+        Telemetry.failure("room", error)
         state.update {
             it.copy(room = it.room.copy(busy = false), message = error.toUiMessage())
         }

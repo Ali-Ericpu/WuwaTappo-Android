@@ -52,6 +52,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.TappoBackground
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.ui.asText
+import com.rainccup.wuwatappo.feature.settings.FeedbackDialog
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
@@ -61,6 +62,12 @@ import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * 登录页：手机号/UID 两种模式、验证码冷却、多角色选择与免责声明。
+ *
+ * 免责声明需要阅读倒计时结束后才能勾选；登录失败时保留已通过的账号阶段，
+ * 由 ViewModel 决定展示「重试获取角色」还是「重试登录」。
+ */
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +84,8 @@ fun LoginScreen(viewModel: LoginViewModel) {
     var agreed by rememberSaveable { mutableStateOf(false) }
     var hasReadDisclaimer by rememberSaveable { mutableStateOf(false) }
     var showDisclaimer by rememberSaveable { mutableStateOf(false) }
+    var showFeedback by rememberSaveable { mutableStateOf(false) }
+    var feedbackNote by rememberSaveable { mutableStateOf("") }
 
     TappoBackground {
         Box(Modifier.fillMaxSize()) {
@@ -294,7 +303,17 @@ fun LoginScreen(viewModel: LoginViewModel) {
                     textAlign = TextAlign.Center,
                     lineHeight = 17.sp,
                 )
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    stringResource(R.string.login_feedback),
+                    color = MiuixTheme.colorScheme.primary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clickable { showFeedback = true }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                Spacer(Modifier.height(24.dp))
             }
 
             ToastMessage(
@@ -323,6 +342,19 @@ fun LoginScreen(viewModel: LoginViewModel) {
             players = players,
             onPick = viewModel::choosePlayer,
             onDismiss = viewModel::dismissPlayerPicker,
+        )
+    }
+
+    if (showFeedback) {
+        FeedbackDialog(
+            note = feedbackNote,
+            onNoteChange = { feedbackNote = it },
+            busy = state.diagnosticsBusy,
+            onDismiss = { showFeedback = false },
+            onSubmit = {
+                viewModel.openFeedback(feedbackNote)
+                showFeedback = false
+            },
         )
     }
 }

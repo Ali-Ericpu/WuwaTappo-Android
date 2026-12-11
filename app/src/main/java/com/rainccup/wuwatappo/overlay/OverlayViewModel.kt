@@ -12,6 +12,8 @@ import com.rainccup.wuwatappo.core.data.OverlayScaleState
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.ChestResult
 import com.rainccup.wuwatappo.core.model.LootRecord
@@ -54,6 +56,13 @@ data class OverlayUiState(
     val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
 }
 
+/**
+ * 悬浮窗的 ViewModel。
+ *
+ * 与首页共用 [ClickCounter]/Socket：点击计数由点击层统一上报，悬浮窗只负责展示与
+ * 开箱；悬浮窗进程中的 ComposeView 会随宿主重建，因此眨眼、开箱奖励等短时状态
+ * 放在 ViewModel 而不是 Composable 里。
+ */
 class OverlayViewModel(
     private val repository: TappoRepository,
     private val sessionRepository: SessionRepository,
@@ -91,6 +100,7 @@ class OverlayViewModel(
         viewModelScope.launch {
             sessionRepository.ready.first { it }
             if (sessionRepository.session.value == null) {
+                Telemetry.event("overlay.close_no_session")
                 closeEvents.emit(Unit)
                 return@launch
             }
@@ -196,6 +206,7 @@ class OverlayViewModel(
     fun openChest(place: String) {
         val current = state.value
         if (openInFlight) return
+        Telemetry.event("chest.request", "place" to place, "source" to "overlay")
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > current.now) return
 
@@ -250,15 +261,19 @@ class OverlayViewModel(
                     runCatching { repository.refreshMe() }
                     runCatching { repository.refreshBag() }
                 }
-                .onFailure {
+                .onFailure { error ->
                     openInFlight = false
                     lastOpenFailureAt = System.currentTimeMillis()
+                    Telemetry.failure("overlay.chest", error)
                 }
         }
     }
 
     private suspend fun bootstrap() {
-        val me = runCatching { repository.refreshMe() }.getOrNull() ?: return
+        val me = runCatching { repository.refreshMe() }.getOrElse { error ->
+            Telemetry.failure("overlay.bootstrap", error)
+            return
+        }
         socket.start(me.id)
         val config = runCatching { repository.refreshConfig() }.getOrNull()
         if (config != null) {
@@ -301,6 +316,7 @@ class OverlayViewModel(
         val ids = state.value.emoteIds
         if (ids.isEmpty() || Random.nextFloat() >= emoteChance) return
         val picked = ids[Random.nextInt(ids.size)]
+        AppLog.v("Overlay", "emote shown, asset=$picked")
         emoteEventFlow.tryEmit(picked)
     }
 

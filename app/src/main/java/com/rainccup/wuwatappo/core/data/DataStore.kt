@@ -10,8 +10,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 
+/** 全应用共享的 Preferences DataStore 文件。 */
 val Context.wuwaDataStore: DataStore<Preferences> by preferencesDataStore(name = "wuwa")
 
+/**
+ * DataStore 的 key 字典。
+ *
+ * 会话、设置、悬浮窗参数、掉落记录和素材缓存都放在同一个 store 里；按用户区分的
+ * 外观 key 通过 [appearanceCharacterId] 等方法动态生成。
+ */
 object PrefKeys {
     val sessionToken = stringPreferencesKey("session_token")
     val sessionExpire = longPreferencesKey("session_expire")

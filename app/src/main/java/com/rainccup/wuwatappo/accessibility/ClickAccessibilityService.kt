@@ -2,7 +2,6 @@ package com.rainccup.wuwatappo.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
-import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -10,6 +9,8 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.FullscreenState
 import com.rainccup.wuwatappo.core.data.SettingsRepository
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform.getKoin
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 可选的全局点击监听。
@@ -60,14 +62,16 @@ class ClickAccessibilityService : AccessibilityService() {
         scope.launch {
             settings.screenClickListen.distinctUntilChanged().collectLatest { enabled ->
                 counting = enabled
-                Log.i(TAG, "screen click listener enabled=$enabled")
+                Telemetry.event("accessibility.click_listen", "enabled" to enabled)
+                AppLog.i(TAG, "screen click listener enabled=$enabled")
             }
         }
         scope.launch {
-            delay(500)
+            delay(500.milliseconds)
             updateFullscreen()
         }
-        Log.i(TAG, "accessibility service connected")
+        Telemetry.event("accessibility.connected")
+        AppLog.i(TAG, "accessibility service connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -84,7 +88,7 @@ class ClickAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now - lastLogAt > 5_000) {
             lastLogAt = now
-            Log.d(TAG, "external click counted from $sourcePackage")
+            AppLog.d(TAG, "external click counted from $sourcePackage")
         }
     }
 
@@ -123,13 +127,17 @@ class ClickAccessibilityService : AccessibilityService() {
         }
         val fullscreen = coversScreen && !hasSystemBars
         if (FullscreenState.fullscreen.value != fullscreen) {
-            Log.i(TAG, "fullscreen=$fullscreen package=$activePackage bounds=$bounds")
+            Telemetry.event("accessibility.fullscreen", "fullscreen" to fullscreen)
+            AppLog.i(
+                TAG,
+                "fullscreen=$fullscreen package=$activePackage bounds=$bounds",
+            )
         }
         FullscreenState.update(fullscreen)
     }
 
     override fun onInterrupt() {
-        Log.d(TAG, "accessibility service interrupted")
+        AppLog.d(TAG, "accessibility service interrupted")
     }
 
     override fun onDestroy() {
@@ -137,7 +145,8 @@ class ClickAccessibilityService : AccessibilityService() {
         if (instance === this) instance = null
         hostListener?.invoke()
         scope.cancel()
-        Log.i(TAG, "accessibility service destroyed")
+        Telemetry.event("accessibility.destroyed")
+        AppLog.i(TAG, "accessibility service destroyed")
         super.onDestroy()
     }
 

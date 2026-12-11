@@ -1,7 +1,8 @@
 package com.rainccup.wuwatappo.core.data
 
 import android.os.SystemClock
-import android.util.Log
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,7 +60,8 @@ class RootInputListener(
         if (job?.isActive == true) return
         job = scope.launch {
             statusState.value = Status.Starting
-            Log.i(TAG, "starting root getevent listener")
+            Telemetry.event("root.start")
+            AppLog.i(TAG, "starting root getevent listener")
             try {
                 killStaleListeners()
                 val process = createProcess()
@@ -77,18 +79,20 @@ class RootInputListener(
                         sawOutput = true
                         statusState.value = Status.Running
                         counter.setManualTapsEnabled(false)
-                        Log.i(TAG, "root getevent listener running")
+                        Telemetry.event("root.running")
+                        AppLog.i(TAG, "root getevent listener running")
                     }
                     if (shouldCount(line)) {
-                        Log.d(TAG, "root tap: ${line.trim()}")
+                        // 高频原始触摸不逐条落盘，避免把反馈日志占满。
                         counter.rootTap()
                     }
                 }
                 if (process.waitFor(500, TimeUnit.MILLISECONDS)) {
-                    Log.w(TAG, "root getevent exited with ${process.exitValue()}")
+                    AppLog.w(TAG, "root getevent exited with ${process.exitValue()}")
                 }
             } catch (error: Exception) {
-                Log.e(TAG, "root getevent failed", error)
+                Telemetry.failure("root.listener", error)
+                AppLog.e(TAG, "root getevent failed", error)
             } finally {
                 cleanup(if (isActive) Status.Error else Status.Idle)
             }
@@ -108,7 +112,7 @@ class RootInputListener(
                     .start()
                 if (killer.waitFor(1, TimeUnit.SECONDS)) {
                     if (killer.exitValue() == 0) {
-                        Log.i(TAG, "stale getevent listeners cleared")
+                        AppLog.i(TAG, "stale getevent listeners cleared")
                     }
                     return
                 }
@@ -147,7 +151,8 @@ class RootInputListener(
         job = null
         killProcess()
         cleanup(Status.Idle)
-        Log.i(TAG, "root getevent listener stopped")
+        Telemetry.event("root.stopped")
+        AppLog.i(TAG, "root getevent listener stopped")
     }
 
     private fun killProcess() {

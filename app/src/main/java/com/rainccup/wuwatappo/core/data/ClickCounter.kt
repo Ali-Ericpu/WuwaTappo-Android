@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.core.data
 
-import android.util.Log
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class ClickCounter(private val socket: ClickSocket) {
 
     private var lastReported = 0L
     private var lastReportAt = 0L
+    private var lastReportLogAt = 0L
 
     @Volatile
     private var manualTapsEnabled = true
@@ -50,7 +52,11 @@ class ClickCounter(private val socket: ClickSocket) {
                     lastReportAt = now
                     lastReported = current
                     socket.report(current)
-                    Log.d(TAG, "reported clicks=$current")
+                    // 点击上报约 1.2 秒一次，只在调试构建或每 30 秒记录一条，避免刷屏。
+                    if (now - lastReportLogAt > 30_000) {
+                        lastReportLogAt = now
+                        AppLog.d(TAG, "reported clicks=$current")
+                    }
                 }
             }
         }
@@ -60,7 +66,7 @@ class ClickCounter(private val socket: ClickSocket) {
                     lastReported = clicks.value
                     lastReportAt = System.currentTimeMillis()
                     socket.report(lastReported)
-                    Log.i(TAG, "socket online, resync clicks=$lastReported")
+                    Telemetry.event("clicks.resync", "total" to lastReported)
                 }
             }
         }
@@ -87,12 +93,12 @@ class ClickCounter(private val socket: ClickSocket) {
     fun add(amount: Long) {
         if (amount <= 0) return
         clicks.update { it + amount }
-        Log.i(TAG, "clicks replenished by $amount, total=${clicks.value}")
+        Telemetry.event("clicks.replenished", "amount" to amount, "total" to clicks.value)
     }
 
     fun setManualTapsEnabled(enabled: Boolean) {
         manualTapsEnabled = enabled
-        Log.i(TAG, "manual taps enabled=$enabled")
+        Telemetry.event("clicks.manual_taps", "enabled" to enabled)
     }
 
     fun syncFromServer(total: Long) {
@@ -107,6 +113,6 @@ class ClickCounter(private val socket: ClickSocket) {
         clicks.value = 0
         lastReported = 0
         lastReportAt = 0
-        Log.i(TAG, "click counter reset")
+        Telemetry.event("clicks.reset")
     }
 }

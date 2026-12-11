@@ -9,29 +9,49 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * 把背包/图鉴图片保存到系统相册。
+ *
+ * 原始素材可能是 webp/avif，先下载并解码成 Bitmap，再按系统版本走 MediaStore
+ * （Android 10+）或公共 Pictures 目录（旧版本）。失败只返回 false，由调用方提示。
+ */
 class ImageExportRepository(
     private val context: Context,
     private val client: OkHttpClient,
 ) {
     suspend fun exportToGallery(url: String, baseName: String): Boolean =
         withContext(Dispatchers.IO) {
-            val bytes = fetchAny(url) ?: return@withContext false
-            val bitmap = decode(bytes) ?: return@withContext false
+            val bytes = fetchAny(url) ?: run {
+                AppLog.w(TAG, "export failed: download failed")
+                return@withContext false
+            }
+            val bitmap = decode(bytes) ?: run {
+                AppLog.w(TAG, "export failed: decode failed")
+                return@withContext false
+            }
             val fileName = "wuwa_${baseName}_${System.currentTimeMillis()}.png"
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 exportScoped(bitmap, fileName)
             } else {
                 exportLegacy(bitmap, fileName)
             }
+            Telemetry.event(
+                "image.export.internal",
+                "bytes" to bytes.size,
+                "width" to bitmap.width,
+                "height" to bitmap.height,
+                "success" to saved,
+            )
+            saved
         }
 
     private fun exportScoped(bitmap: Bitmap, fileName: String): Boolean {
@@ -135,4 +155,8 @@ class ImageExportRepository(
     }.getOrNull()
 
     private fun albumName(): String = context.getString(R.string.export_album_name)
+
+    private companion object {
+        const val TAG = "ImageExport"
+    }
 }

@@ -7,6 +7,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
+/**
+ * 用户设置仓库：主题、自动开箱、悬浮窗参数、随机换装等。
+ *
+ * 所有值都暴露为冷 Flow，DataStore 变更会自动推送；写入方法负责范围校验
+ * （如缩放 0.5~1.5、透明度 0.2~1）。滚动条拖动中的预览值不写这里，见
+ * [OverlayScaleState]。
+ */
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val darkTheme: Flow<Boolean> = dataStore.data.map { it[PrefKeys.darkTheme] ?: false }

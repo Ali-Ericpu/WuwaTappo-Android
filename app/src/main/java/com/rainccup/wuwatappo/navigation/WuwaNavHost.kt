@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.rainccup.wuwatappo.AppViewModel
 import com.rainccup.wuwatappo.core.designsystem.component.TappoBackground
+import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.feature.atlas.AtlasScreen
 import com.rainccup.wuwatappo.feature.bag.BagScreen
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
@@ -37,6 +38,13 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 private val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Route.Settings)
 
+/**
+ * 应用导航图。
+ *
+ * 登录态是唯一的分流条件：未登录只保留 Login，登录后重置到 Home。底栏 tab 使用
+ * 清空回退栈的方式切换，保证返回键行为稳定；Home/Room 的 ViewModel 提升到这一层，
+ * 避免切换 tab 时自动开箱 ticker 或房间状态被销毁。
+ */
 @Composable
 fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     val ready by appViewModel.ready.collectAsStateWithLifecycle()
@@ -61,9 +69,14 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
         }
         backStack.clear()
         backStack.add(if (session == null) Route.Login else Route.Home)
+        Telemetry.event("nav.reset", "loggedIn" to (session != null))
     }
 
     val current = backStack.lastOrNull()
+    val currentRouteName = (current as? Route)?.let { it::class.simpleName } ?: "unknown"
+    LaunchedEffect(currentRouteName) {
+        Telemetry.screen(currentRouteName)
+    }
     val showBottomBar = session != null && current in tabRoutes
     val backdrop = rememberLayerBackdrop()
 
@@ -120,6 +133,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
             ) {
                 WuwaBottomBar(currentRoute, backdrop) { route ->
                     if (backStack.lastOrNull() != route) {
+                        Telemetry.event("nav.tab", "route" to (route::class.simpleName ?: "unknown"))
                         backStack.clear()
                         backStack.add(route)
                     }

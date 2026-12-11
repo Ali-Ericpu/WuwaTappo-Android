@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,10 +53,7 @@ import com.rainccup.wuwatappo.core.model.RoomMember
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import org.koin.compose.koinInject
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import kotlinx.coroutines.launch
@@ -66,6 +62,11 @@ private fun roomCodeInput(): InputTransformation = InputTransformation {
     if (length > 16) revertAllChanges()
 }
 
+/**
+ * 房间页：创建/随机/房间号加入、公开房开关、成员列表与点击广播提示。
+ *
+ * Socket 的成员/房主/公开状态通过 RoomViewModel 汇总；页面本身不直接发帧。
+ */
 @Composable
 fun RoomScreen(viewModel: RoomViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -104,7 +105,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            stringResource(R.string.room_stale, me?.roomNo.orEmpty()),
+                            stringResource(R.string.room_stale, me.roomNo),
                             color = MiuixTheme.colorScheme.onSurface,
                             fontSize = 12.sp,
                         )
