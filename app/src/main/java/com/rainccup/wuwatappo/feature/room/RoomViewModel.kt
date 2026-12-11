@@ -18,10 +18,10 @@ import com.rainccup.wuwatappo.core.ui.toUiMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 怪盗模式的单次点击判定：只在房间内、开关开启、且点击来自其他玩家时计入。
@@ -189,7 +189,7 @@ class RoomViewModel(
         state.update { it.copy(room = it.room.copy(busy = true)) }
         viewModelScope.launch {
             roomCall { repository.randomJoin() }
-                .onSuccess { (roomNo, count) -> enterRoom(roomNo, count) }
+                .onSuccess { [roomNo, count] -> enterRoom(roomNo, count) }
                 .onFailure { error -> fail(error) }
         }
     }
@@ -266,11 +266,11 @@ class RoomViewModel(
             it.copy(me = it.me?.copy(roomNo = ""), room = RoomState())
         }
         viewModelScope.launch {
-            socket.status.filter { it == ClickSocket.Status.Online }.first()
+            socket.status.first { it == ClickSocket.Status.Online }
             // 如果等待期间用户已经开了新房间，不要把新房间误退掉。
             if (state.value.room.roomNo.isNotBlank()) return@launch
             socket.forceLeave(roomNo)
-            delay(500)
+            delay(500.milliseconds)
             runCatching { repository.refreshMe() }
         }
     }
@@ -298,7 +298,7 @@ class RoomViewModel(
             .ifBlank { state.value.room.roomNo }
         if (roomNo.isNotBlank()) {
             socket.forceLeave(roomNo)
-            delay(800)
+            delay(800.milliseconds)
         }
         runCatching { repository.refreshMe() }
         return runCatching { block() }

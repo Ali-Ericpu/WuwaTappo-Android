@@ -284,6 +284,25 @@ class HomeViewModel(
         pushAppearance(appearance)
     }
 
+    fun createPreset(
+        characterId: Long,
+        accessoryId: Long,
+        emoteIds: List<Long>,
+    ) {
+        if (characterId <= 0) return
+        viewModelScope.launch {
+            runCatching { repository.createPreset(characterId, accessoryId, emoteIds) }
+                .onSuccess {
+                    runCatching { repository.refreshPresets() }
+                    postMessage(R.string.wardrobe_preset_created)
+                }
+                .onFailure { error ->
+                    Telemetry.failure("preset.create", error)
+                    postMessage(error)
+                }
+        }
+    }
+
     fun replacePreset(
         presetId: Long,
         characterId: Long,

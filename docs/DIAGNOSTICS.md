@@ -73,7 +73,7 @@
 | `room.public_changed` / `room.stale_cleanup` / `room.phantom_toggle` | 公开房/残留房间/怪盗模式 | room(mask) / isPublic / enabled |
 | `chest.request` / `chest.auto_trigger` / `chest.opened` | 开箱 | place / type / rarity / consume |
 | `synthesis.request` / `synthesis.completed` | 合成 | mode / count / type / rarity |
-| `appearance.applied` / `preset.applied` / `preset.replaced` | 换装 | character / accessory / slot |
+| `appearance.applied` / `preset.applied` / `preset.replaced` / `preset.created` | 换装 | character / accessory / slot / preset |
 | `appearance.push.success` / `appearance.randomized` | 形象同步/随机 | scope / changed |
 | `clicks.replenished` / `clicks.resync` / `clicks.reset` / `clicks.manual_taps` | 点击计数 | amount / total / enabled |
 | `overlay.attached` / `destroyed` / `close` / `edit_mode` | 悬浮窗生命周期 | x / y / width / height |

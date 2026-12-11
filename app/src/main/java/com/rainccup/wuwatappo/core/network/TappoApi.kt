@@ -22,6 +22,9 @@ interface TappoApi {
     @GET("api/frontend/presets")
     suspend fun presets(): ApiEnvelope<List<PresetDto>>
 
+    @POST("api/frontend/presets")
+    suspend fun createPreset(@Body body: PresetCreateRequest): ApiEnvelope<PresetCreatedDto>
+
     @PUT("api/frontend/presets")
     suspend fun updatePreset(@Body body: PresetUpdateRequest): ApiEnvelope<Boolean>
 

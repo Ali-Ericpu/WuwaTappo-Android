@@ -14,6 +14,7 @@ import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.core.network.ApiEnvelope
 import com.rainccup.wuwatappo.core.network.AppearanceRequest
 import com.rainccup.wuwatappo.core.network.ChestOpenRequest
+import com.rainccup.wuwatappo.core.network.PresetCreateRequest
 import com.rainccup.wuwatappo.core.network.PresetUpdateRequest
 import com.rainccup.wuwatappo.core.network.RoomJoinRequest
 import com.rainccup.wuwatappo.core.network.RoomPublicRequest
@@ -119,6 +120,29 @@ class TappoRepository(
                 emoteIds = it.emotes.mapNotNull { emote -> emote.assetId.takeIf { id -> id > 0 } },
             )
         }.also { presets.value = it }
+    }
+
+    /**
+     * 新建一个造型预设，服务端会分配到空槽位。
+     * Reqable 抓包确认：POST /api/frontend/presets → data.preset_id；随后 GET 返回 6 条。
+     * 与 [replacePreset] 的 PUT 不同，这里不需要 preset_id。
+     */
+    suspend fun createPreset(
+        characterId: Long,
+        accessoryId: Long,
+        emoteIds: List<Long>,
+    ): Long = withContext(Dispatchers.IO) {
+        call {
+            api.createPreset(
+                PresetCreateRequest(
+                    characterAssetId = characterId,
+                    accessoryAssetId = accessoryId,
+                    emoteAssetIds = emoteIds.take(5),
+                )
+            )
+        }.presetId.also { presetId ->
+            Telemetry.event("preset.created", "preset" to presetId)
+        }
     }
 
     /**

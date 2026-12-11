@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 private fun roomCodeInput(): InputTransformation = InputTransformation {
     if (length > 16) revertAllChanges()
@@ -163,7 +164,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             .onFocusChanged { focus ->
                                 if (focus.isFocused) {
                                     coroutineScope.launch {
-                                        kotlinx.coroutines.delay(120)
+                                        kotlinx.coroutines.delay(120.milliseconds)
                                         codeBringIntoView.bringIntoView()
                                     }
                                 }

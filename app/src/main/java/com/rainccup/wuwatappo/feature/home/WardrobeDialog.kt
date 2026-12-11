@@ -74,6 +74,7 @@ internal fun WardrobeDialog(
     onApply: (Long?, String?, Long?, String?, List<Long>) -> Unit,
     onApplyPreset: (Preset) -> Unit,
     onReplacePreset: (Long, Long, Long, List<Long>) -> Unit,
+    onCreatePreset: (Long, Long, List<Long>) -> Unit,
     onReset: () -> Unit,
     onLoadPresets: () -> Unit,
     onDismiss: () -> Unit,
@@ -152,13 +153,15 @@ internal fun WardrobeDialog(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            val saveCharacterId = selectedCharacter?.assetId ?: characterId
+            val saveAccessoryId = selectedAccessory?.assetId ?: accessoryId ?: 0
             LazyRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items((0 until 6).toList(), key = { it }) { slot ->
                     val preset = presets.getOrNull(slot)
-                    if (preset != null) {
+                    if (preset != null && preset.presetId != 0L) {
                         PresetCard(
                             preset = preset,
                             slot = slot,
@@ -171,19 +174,26 @@ internal fun WardrobeDialog(
                                 onDismiss()
                             },
                             onReplace = {
-                                val id = selectedCharacter?.assetId ?: characterId
-                                if (id != null) {
+                                saveCharacterId?.let { id ->
                                     onReplacePreset(
                                         preset.presetId,
                                         id,
-                                        selectedAccessory?.assetId ?: accessoryId ?: 0,
+                                        saveAccessoryId,
                                         selectedEmotes,
                                     )
                                 }
                             },
                         )
                     } else {
-                        ServerEmptyPreset(slot)
+                        ServerEmptyPreset(
+                            slot = slot,
+                            canSave = saveCharacterId != null,
+                            onReplace = {
+                                saveCharacterId?.let { id ->
+                                    onCreatePreset(id, saveAccessoryId, selectedEmotes)
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -365,7 +375,11 @@ internal fun WardrobeDialog(
 }
 
 @Composable
-private fun ServerEmptyPreset(slot: Int) {
+private fun ServerEmptyPreset(
+    slot: Int,
+    canSave: Boolean,
+    onReplace: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     Column(
         Modifier
@@ -382,6 +396,18 @@ private fun ServerEmptyPreset(slot: Int) {
             stringResource(R.string.wardrobe_preset_empty, slot + 1),
             color = colors.onSurfaceVariantSummary,
             fontSize = 8.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.wardrobe_preset_replace),
+            color = if (canSave) colors.primary else colors.onSurfaceVariantSummary,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.primary.copy(alpha = if (canSave) 0.16f else 0f))
+                .clickable(enabled = canSave, onClick = onReplace)
+                .padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }
 }
@@ -431,12 +457,14 @@ private fun PresetCard(
         Text(
             stringResource(R.string.wardrobe_preset_replace),
             color = colors.primary,
-            fontSize = 7.sp,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.primary.copy(alpha = 0.16f))
                 .clickable(onClick = onReplace)
-                .padding(horizontal = 2.dp, vertical = 1.dp),
+                .padding(horizontal = 5.dp, vertical = 3.dp),
         )
         if (preset.emoteIds.isNotEmpty()) {
             Text(
