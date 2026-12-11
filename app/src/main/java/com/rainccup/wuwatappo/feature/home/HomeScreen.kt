@@ -197,13 +197,11 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 Spacer(Modifier.width(10.dp))
                 CooldownBubble(
                     unlockAt = me?.leftChest ?: 0,
-                    now = state.now,
                     onClick = { viewModel.openChest("left") },
                 )
                 Spacer(Modifier.width(8.dp))
                 CooldownBubble(
                     unlockAt = me?.rightChest ?: 0,
-                    now = state.now,
                     onClick = { viewModel.openChest("right") },
                 )
                 Spacer(Modifier.weight(1f))

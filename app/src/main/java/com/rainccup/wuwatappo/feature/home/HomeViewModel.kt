@@ -40,7 +40,6 @@ data class HomeUiState(
     val appearance: Appearance? = null,
     val reward: ChestResult? = null,
     val busy: Boolean = false,
-    val now: Long = System.currentTimeMillis(),
     val message: UiMessage? = null,
 ) {
     val availableClicks: Long get() = (clicks - consume).coerceAtLeast(0)
@@ -121,18 +120,15 @@ class HomeViewModel(
         ticker = viewModelScope.launch {
             while (isActive) {
                 delay(1_000.milliseconds)
-                val now = System.currentTimeMillis()
-                state.update { it.copy(now = now) }
 
                 val current = state.value
-                if (current.autoClaim && !current.busy &&
-                    now - lastOpenFailureAt > 30_000
-                ) {
-                    val availableForCheck =
-                        if (current.autoReplenishClicks) CHEST_COST else current.availableClicks
-                    val place = nextChest(current.me, now, availableForCheck)
-                    if (place != null) openChest(place)
-                }
+                if (!current.autoClaim || current.busy) continue
+                val now = System.currentTimeMillis()
+                if (now - lastOpenFailureAt <= 30_000) continue
+                val availableForCheck =
+                    if (current.autoReplenishClicks) CHEST_COST else current.availableClicks
+                val place = nextChest(current.me, now, availableForCheck)
+                if (place != null) openChest(place)
             }
         }
     }
@@ -146,7 +142,7 @@ class HomeViewModel(
         val current = state.value
         if (current.busy) return
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
-        if (chestAt > current.now) {
+        if (chestAt > System.currentTimeMillis()) {
             postMessage(R.string.toast_chest_cooling)
             return
         }

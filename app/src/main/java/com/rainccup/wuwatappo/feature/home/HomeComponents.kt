@@ -66,13 +66,23 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.graphics.scale
 
 @Composable
 internal fun CooldownBubble(
     unlockAt: Long,
-    now: Long,
     onClick: () -> Unit,
 ) {
+    val now by produceState(
+        initialValue = System.currentTimeMillis(),
+        key1 = unlockAt,
+    ) {
+        while (unlockAt > System.currentTimeMillis()) {
+            value = System.currentTimeMillis()
+            delay(1_000.milliseconds)
+        }
+        value = System.currentTimeMillis()
+    }
     val ready = unlockAt <= now
     val timeText = if (ready) {
         stringResource(R.string.home_chest_ready)
@@ -445,7 +455,7 @@ private suspend fun loadBitmap(context: android.content.Context, url: String): B
     return if (software.width == ART_CANVAS_SIZE && software.height == ART_CANVAS_SIZE) {
         software
     } else {
-        Bitmap.createScaledBitmap(software, ART_CANVAS_SIZE, ART_CANVAS_SIZE, true)
+        software.scale(ART_CANVAS_SIZE, ART_CANVAS_SIZE)
     }
 }
 

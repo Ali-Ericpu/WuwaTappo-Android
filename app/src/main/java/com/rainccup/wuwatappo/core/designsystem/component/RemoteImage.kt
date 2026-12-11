@@ -58,6 +58,9 @@ fun RemoteImage(
     val framed = modifier.clip(shape).let { base ->
         if (showBackground) base.background(MiuixTheme.colorScheme.surfaceVariant) else base
     }
+    val model = remember(context, currentUrl) {
+        ImageRequest.Builder(context).data(currentUrl).crossfade(true).build()
+    }
     Box(
         modifier = framed,
         contentAlignment = Alignment.Center,
@@ -66,7 +69,7 @@ fun RemoteImage(
             FallbackArt(fallbackText)
         } else {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(currentUrl).crossfade(true).build(),
+                model = model,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
