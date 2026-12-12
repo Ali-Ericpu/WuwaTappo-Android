@@ -1,7 +1,8 @@
 package com.rainccup.wuwatappo.feature.login
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
-import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
@@ -56,6 +58,7 @@ import com.rainccup.wuwatappo.feature.settings.FeedbackDialog
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
@@ -99,48 +102,39 @@ fun LoginScreen(viewModel: LoginViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(56.dp))
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    ChestArt(Modifier.fillMaxSize())
-                }
-                Spacer(Modifier.height(18.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_yangyang),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(120.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .background(
+                            color = MiuixTheme.colorScheme.primaryContainer,
+                            shape = CircleShape
+                        )
+                )
                 Text(
-                    stringResource(R.string.login_brand),
+                    stringResource(R.string.app_name),
                     color = MiuixTheme.colorScheme.primary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 5.sp,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.login_subtitle),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 12.sp,
-                    letterSpacing = 2.sp,
-                )
-                Spacer(Modifier.height(32.dp))
-
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip(
-                                text = stringResource(R.string.login_mode_phone),
-                                selected = !uidMode,
-                                onClick = {
-                                    uidMode = false
-                                    codeState.setTextAndPlaceCursorAtEnd("")
-                                    viewModel.clearError()
-                                },
-                            )
-                            Chip(
-                                text = stringResource(R.string.login_mode_uid),
-                                selected = uidMode,
-                                onClick = {
-                                    uidMode = true
-                                    codeState.setTextAndPlaceCursorAtEnd("")
-                                    viewModel.clearError()
-                                },
-                            )
-                        }
+                        TabRowWithContour(
+                            tabs = listOf(
+                                stringResource(R.string.login_mode_phone),
+                                stringResource(R.string.login_mode_uid),
+                            ),
+                            selectedTabIndex = if (uidMode) 1 else 0,
+                            onTabSelected = { index ->
+                                uidMode = index == 1
+                                codeState.setTextAndPlaceCursorAtEnd("")
+                                viewModel.clearError()
+                            }
+                        )
                         Spacer(Modifier.height(16.dp))
 
                         if (uidMode) {

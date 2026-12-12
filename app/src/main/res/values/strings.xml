@@ -15,8 +15,6 @@
     <string name="common_percent">%1$d%%</string>
 
     <!-- login -->
-    <string name="login_brand">WUWA TAPPO</string>
-    <string name="login_subtitle">库洛账号登录</string>
     <string name="login_mode_phone">手机号登录</string>
     <string name="login_mode_uid">UID 登录</string>
     <string name="login_phone_label">手机号</string>
