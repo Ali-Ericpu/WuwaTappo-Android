@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,13 +48,10 @@ import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
-import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.model.RoomMember
-import com.rainccup.wuwatappo.core.data.AssetResolver
-import com.rainccup.wuwatappo.core.data.TappoRepository
-import org.koin.compose.koinInject
+import com.rainccup.wuwatappo.feature.home.CharacterStage
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
@@ -71,8 +70,6 @@ private fun roomCodeInput(): InputTransformation = InputTransformation {
 @Composable
 fun RoomScreen(viewModel: RoomViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val resolver = koinInject<AssetResolver>()
-    val bag by koinInject<TappoRepository>().bag.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val codeState = rememberTextFieldState()
     val coroutineScope = rememberCoroutineScope()
@@ -306,12 +303,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             row.forEach { member ->
                                 MemberCard(
                                     member = member,
-                                    imageUrl = resolver.rewardImageUrl(
-                                        member.characterAssetId,
-                                        bag
-                                            .firstOrNull { it.assetId == member.characterAssetId }
-                                            ?.assetName,
-                                    ),
+                                    tapPulse = state.tapPulses[member.userId] ?: 0,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -401,12 +393,14 @@ private fun ActionCard(title: String, description: String, content: @Composable 
 }
 
 @Composable
-private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier = Modifier) {
+private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = Modifier) {
+    val colors = MiuixTheme.colorScheme
+    val statusText = stringResource(if (member.online) R.string.room_online else R.string.room_offline)
     Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MiuixTheme.colorScheme.surface)
-            .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
+            .background(colors.surface)
+            .border(1.dp, colors.outline, RoundedCornerShape(14.dp)),
     ) {
         Column(
             Modifier
@@ -416,49 +410,64 @@ private fun MemberCard(member: RoomMember, imageUrl: String?, modifier: Modifier
         ) {
             Box(
                 Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.surfaceVariant),
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                if (imageUrl != null) {
-                    RemoteImage(
-                        url = imageUrl,
+                if (member.characterAssetId > 0) {
+                    CharacterStage(
                         modifier = Modifier.fillMaxSize(),
-                        shape = CircleShape,
+                        characterId = member.characterAssetId,
+                        characterName = null,
+                        accessoryId = member.accessoryAssetId.takeIf { it > 0 },
+                        accessoryName = null,
+                        widthFraction = 0.95f,
+                        heightFraction = 0.95f,
+                        tapPulse = tapPulse,
+                        blinkOverride = false,
                     )
                 } else {
                     Text(
                         member.nickname.take(1),
-                        color = MiuixTheme.colorScheme.primary,
-                        fontSize = 20.sp,
+                        color = colors.primary,
+                        fontSize = 24.sp,
                     )
                 }
             }
             Spacer(Modifier.height(6.dp))
             Text(
                 member.nickname.ifBlank { stringResource(R.string.room_player) },
-                color = MiuixTheme.colorScheme.onSurface,
+                color = colors.onSurface,
                 fontSize = 11.sp,
                 maxLines = 1,
             )
-            Text(
-                stringResource(R.string.room_player_id, member.userId),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 9.sp,
-            )
         }
+
+        // 在线状态：绿色=在线，灰色=离线
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(7.dp)
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(if (member.online) successColor() else colors.outline)
+                .border(1.dp, colors.surface, CircleShape)
+                .semantics { contentDescription = statusText },
+        )
+
         if (member.isOwner) {
             Text(
                 stringResource(R.string.room_owner),
-                color = MiuixTheme.colorScheme.onPrimary,
+                color = colors.onPrimary,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(4.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(MiuixTheme.colorScheme.primary)
+                    .background(colors.primary)
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }

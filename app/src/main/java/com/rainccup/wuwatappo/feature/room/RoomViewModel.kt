@@ -40,6 +40,8 @@ data class RoomUiState(
     val room: RoomState = RoomState(),
     val online: Boolean = false,
     val phantomThief: Boolean = false,
+    /** 每个成员的点击脉冲，驱动对应桌宠播放点击动作。 */
+    val tapPulses: Map<Long, Int> = emptyMap(),
     val message: UiMessage? = null,
 )
 
@@ -63,12 +65,16 @@ class RoomViewModel(
     private var syncedFromProfile = false
     private var leavingRoom = false
 
+    /** 刚退出/清理的旧房间，用于服务端仍认为我们在房间时强制退房重试。 */
+    private var lastLeftRoom: String? = null
+
     init {
         viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) {
                     syncedFromProfile = false
                     leavingRoom = false
+                    lastLeftRoom = null
                     val phantomThief = state.value.phantomThief
                     state.value = RoomUiState(phantomThief = phantomThief)
                     return@collect
@@ -142,11 +148,13 @@ class RoomViewModel(
                 val name = current.room.members.firstOrNull { it.userId == userId }?.nickname
                 val text = if (name.isNullOrBlank()) null else name
                 state.update { state ->
+                    val pulse = (state.tapPulses[userId] ?: 0) + 1
                     state.copy(
                         room = state.room.copy(
                             lastTapBy = text ?: state.room.lastTapBy,
                             memberCount = state.room.memberCount,
-                        )
+                        ),
+                        tapPulses = state.tapPulses + (userId to pulse),
                     )
                 }
             }
@@ -198,8 +206,17 @@ class RoomViewModel(
         Telemetry.event("room.leave")
         syncedFromProfile = true
         leavingRoom = true
-        socket.leaveRoom()
-        state.update { it.copy(me = it.me?.copy(roomNo = ""), room = RoomState()) }
+        val roomNo = state.value.room.roomNo
+            .ifBlank { state.value.me?.roomNo.orEmpty() }
+        lastLeftRoom = roomNo.ifBlank { null }
+        if (roomNo.isNotBlank()) {
+            socket.forceLeave(roomNo)
+        } else {
+            socket.leaveRoom()
+        }
+        state.update {
+            it.copy(me = it.me?.copy(roomNo = ""), room = RoomState(), tapPulses = emptyMap())
+        }
         viewModelScope.launch {
             runCatching { repository.refreshMe() }
         }
@@ -250,10 +267,12 @@ class RoomViewModel(
         )
         syncedFromProfile = true
         leavingRoom = false
+        lastLeftRoom = null
         socket.joinRoom(roomNo)
         state.update {
             it.copy(
                 room = RoomState(roomNo = roomNo, memberCount = memberCount),
+                tapPulses = emptyMap(),
             )
         }
         viewModelScope.launch { runCatching { repository.refreshMe() } }
@@ -262,6 +281,7 @@ class RoomViewModel(
     private fun cleanupStaleRoom(roomNo: String) {
         Telemetry.event("room.stale_cleanup", "room" to LogFormat.maskId(roomNo))
         leavingRoom = true
+        lastLeftRoom = roomNo
         state.update {
             it.copy(me = it.me?.copy(roomNo = ""), room = RoomState())
         }
@@ -294,8 +314,11 @@ class RoomViewModel(
         val first = runCatching { block() }
         val error = first.exceptionOrNull() ?: return first
         if (!isStillInRoom(error)) return first
-        val roomNo = state.value.me?.roomNo.orEmpty()
-            .ifBlank { state.value.room.roomNo }
+        val roomNo = sequenceOf(
+            state.value.me?.roomNo,
+            state.value.room.roomNo,
+            lastLeftRoom,
+        ).firstOrNull { !it.isNullOrBlank() }.orEmpty()
         if (roomNo.isNotBlank()) {
             socket.forceLeave(roomNo)
             delay(800.milliseconds)

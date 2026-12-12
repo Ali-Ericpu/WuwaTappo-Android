@@ -109,6 +109,8 @@ data class RoomMember(
     val characterAssetId: Long,
     val accessoryAssetId: Long,
     val isOwner: Boolean = false,
+    /** 服务端房间成员帧中的 l 字段：1 在线、0 离线。 */
+    val online: Boolean = true,
 )
 
 data class RoomState(

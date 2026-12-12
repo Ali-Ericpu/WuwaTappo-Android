@@ -82,6 +82,9 @@ class ClickSocket(
     @Volatile
     private var lastFailureLogAt = 0L
 
+    @Volatile
+    private var lastRoomDetailRequestAt = 0L
+
     fun start(userId: Long) {
         if (active && this.userId == userId) return
         stop()
@@ -108,6 +111,7 @@ class ClickSocket(
         ownerIdState.value = null
         roomPublicState.value = false
         membersState.value = emptyList()
+        lastRoomDetailRequestAt = 0L
         updateStatus(Status.Offline)
     }
 
@@ -121,6 +125,7 @@ class ClickSocket(
         ownerIdState.value = null
         roomPublicState.value = false
         membersState.value = emptyList()
+        lastRoomDetailRequestAt = 0L
         Telemetry.event("room.join.request", "room" to LogFormat.maskId(room))
         send("42${nextAck()}[\"rm\",{\"r\":\"$room\"}]")
     }
@@ -241,6 +246,18 @@ class ClickSocket(
         }
     }
 
+    /**
+     * 房间状态帧只带成员 id/在线标记，桌宠素材 b/c 在 rd 返回的成员列表里。
+     * 两秒内最多请求一次，避免房间状态频繁变化时刷帧。
+     */
+    private fun requestRoomDetail(force: Boolean = false) {
+        val room = roomNo ?: return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastRoomDetailRequestAt < 2_000) return
+        lastRoomDetailRequestAt = now
+        send("42" + nextAck() + "[\"rd\",{\"r\":\"" + room + "\"}]")
+    }
+
     /** 状态只在变化时写日志/埋点，避免心跳导致日志抖动。 */
     private fun updateStatus(status: Status) {
         if (statusState.value == status) return
@@ -269,15 +286,51 @@ class ClickSocket(
                     roomPublicState.value = publicFlag == 1
                 }
                 room["m"]?.let { list ->
+                    val known = membersState.value.associateBy { it.userId }
                     val members = parseMembers(list.jsonArray, withUserId = false, withOwner = true)
+                        .map { member ->
+                            val previous = known[member.userId]
+                            // 房间状态帧只带 o/n/u/l，不带 b/c；保留上一帧解析到的桌宠素材。
+                            member.copy(
+                                characterAssetId = member.characterAssetId
+                                    .takeIf { it > 0 } ?: previous?.characterAssetId ?: 0,
+                                accessoryAssetId = member.accessoryAssetId
+                                    .takeIf { it > 0 } ?: previous?.accessoryAssetId ?: 0,
+                            )
+                        }
                     ownerIdState.value = members.firstOrNull { it.isOwner }?.userId
                     membersState.value = members
+                    val missingAssets = members.filter { it.characterAssetId == 0L }
+                    if (missingAssets.any { it.userId !in known }) {
+                        // 中途加入的新成员还没有 b/c，强制补一次 rd。
+                        requestRoomDetail(force = true)
+                    } else if (missingAssets.isNotEmpty()) {
+                        requestRoomDetail()
+                    }
                 }
             }
             obj["l"]?.let { list ->
                 val ownerId = ownerIdState.value
+                val known = membersState.value.associateBy { it.userId }
                 membersState.value = parseMembers(list.jsonArray, withUserId = true)
-                    .map { it.copy(isOwner = ownerId != null && it.userId == ownerId) }
+                    .map { member ->
+                        val previous = known[member.userId]
+                        member.copy(
+                            isOwner = ownerId != null && member.userId == ownerId,
+                            // 成员列表帧没有 online 字段，沿用房间信息帧里的 l 标记。
+                            online = previous?.online ?: member.online,
+                            characterAssetId = member.characterAssetId
+                                .takeIf { it > 0 } ?: previous?.characterAssetId ?: 0,
+                            accessoryAssetId = member.accessoryAssetId
+                                .takeIf { it > 0 } ?: previous?.accessoryAssetId ?: 0,
+                        )
+                    }
+                val missingAssets = membersState.value.filter { it.characterAssetId == 0L }
+                if (missingAssets.any { it.userId !in known }) {
+                    requestRoomDetail(force = true)
+                } else if (missingAssets.isNotEmpty()) {
+                    requestRoomDetail()
+                }
             }
             obj["a"]?.jsonPrimitive?.content?.let { emitTaps(it) }
         }
@@ -304,6 +357,7 @@ class ClickSocket(
             characterAssetId = obj["b"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
             accessoryAssetId = obj["c"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
             isOwner = withOwner && obj["o"]?.jsonPrimitive?.content?.toIntOrNull() == 1,
+            online = obj["l"]?.jsonPrimitive?.content?.toIntOrNull() != 0,
         )
     }
 
