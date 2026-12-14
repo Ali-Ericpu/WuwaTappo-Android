@@ -7,6 +7,7 @@ import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.RoomMember
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,8 +37,8 @@ import kotlin.coroutines.resume
  *
  * 服务端使用 Socket.IO v3 协议，但项目没有引入 Socket.IO 客户端，而是直接用
  * OkHttp WebSocket 手写帧解析：
- * - `0` 表示握手，回应 `40` 加入默认命名空间；
- * - `2` / `3` 是 ping/pong；
+ * - `0` 是握手，服务端随后自动发送 `40`；
+ * - 客户端每 25 秒发送 `2` 心跳，服务端回 `3`；
  * - `4x` 开头的帧去掉长度前缀后是 JSON 事件数组。
  *
  * 重连由 [start] 中的循环负责（失败后 5 秒重试）。所有对外状态都是 StateFlow，
@@ -70,6 +71,7 @@ class ClickSocket(
     val taps: SharedFlow<Long> = tapsState
 
     private var loopJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var socket: WebSocket? = null
     private val ackId = AtomicLong(1)
     private val connectionSeq = AtomicLong(0)
@@ -118,6 +120,7 @@ class ClickSocket(
         Telemetry.event("socket.reconnect.request")
         reconnectGeneration.update { it + 1 }
         connectionSeq.incrementAndGet()
+        stopHeartbeat()
         updateStatus(Status.Connecting)
         val current = socket
         socket = null
@@ -133,6 +136,7 @@ class ClickSocket(
         if (active) Telemetry.event("socket.stop")
         active = false
         connectionSeq.incrementAndGet()
+        stopHeartbeat()
         socket?.close(1000, "bye")
         socket = null
         loopJob?.cancel()
@@ -228,6 +232,14 @@ class ClickSocket(
                     socket = webSocket
                     updateStatus(Status.Online)
                     Telemetry.event("socket.connected")
+                    stopHeartbeat()
+                    heartbeatJob = scope.launch {
+                        while (isActive) {
+                            delay(HEARTBEAT_INTERVAL_MILLIS)
+                            if (socket !== webSocket) break
+                            send("2")
+                        }
+                    }
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -236,6 +248,7 @@ class ClickSocket(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (!stale()) {
+                        stopHeartbeat()
                         socket = null
                         updateStatus(Status.Offline)
                         val now = System.currentTimeMillis()
@@ -254,6 +267,7 @@ class ClickSocket(
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     if (!stale()) {
+                        stopHeartbeat()
                         socket = null
                         updateStatus(Status.Offline)
                         AppLog.d(TAG, "socket closed code=$code reason=$reason")
@@ -264,7 +278,10 @@ class ClickSocket(
             val webSocket = client.newWebSocket(request, listener)
             continuation.invokeOnCancellation {
                 webSocket.close(1000, "cancel")
-                if (connectionSeq.get() == seq) socket = null
+                if (connectionSeq.get() == seq) {
+                    stopHeartbeat()
+                    socket = null
+                }
             }
         }
     }
@@ -277,8 +294,7 @@ class ClickSocket(
         when {
             text == "2" -> send("3")
             text.startsWith("0") -> {
-                // 握手成功后加入默认命名空间，并恢复当前房间订阅。
-                send("40")
+                // 服务端会自动发送 40 完成默认命名空间连接；这里只恢复房间订阅。
                 roomNo?.let { send("42${nextAck()}[\"rm\",{\"r\":\"$it\"}]") }
             }
             text.startsWith("4") -> {
@@ -299,6 +315,11 @@ class ClickSocket(
         if (!force && now - lastRoomDetailRequestAt < 2_000) return
         lastRoomDetailRequestAt = now
         send("42" + nextAck() + "[\"rd\",{\"r\":\"" + room + "\"}]")
+    }
+
+    private fun stopHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
     }
 
     /** 状态只在变化时写日志/埋点，避免心跳导致日志抖动。 */
@@ -408,5 +429,6 @@ class ClickSocket(
         const val TAG = "ClickSocket"
         const val RECONNECT_DELAY_MILLIS = 5_000L
         const val FAILURE_LOG_INTERVAL_MILLIS = 60_000L
+        const val HEARTBEAT_INTERVAL_MILLIS = 25_000L
     }
 }
