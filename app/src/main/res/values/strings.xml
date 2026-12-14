@@ -171,6 +171,7 @@
     <string name="room_number">房间 %1$s</string>
     <string name="room_members_count">%1$d 人在房间 · %2$s</string>
     <string name="room_copy_code">复制房间号</string>
+    <string name="room_reconnect">重连</string>
     <string name="room_leave">离开</string>
     <string name="room_tap_title">点击自动同步</string>
     <string name="room_tap_hint">所有角色点击都会自动同步给房间成员</string>

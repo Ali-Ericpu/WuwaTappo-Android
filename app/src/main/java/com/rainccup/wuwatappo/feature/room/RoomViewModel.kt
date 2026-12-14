@@ -222,6 +222,13 @@ class RoomViewModel(
         }
     }
 
+    fun reconnect() {
+        val roomNo = state.value.room.roomNo.ifBlank { state.value.me?.roomNo.orEmpty() }
+        if (roomNo.isBlank()) return
+        Telemetry.event("room.reconnect.request", "room" to LogFormat.maskId(roomNo))
+        socket.reconnect()
+    }
+
     fun setRoomPublic(isPublic: Boolean) {
         val current = state.value.room
         if (!current.isOwner || current.roomNo.isBlank() || current.publicBusy) return

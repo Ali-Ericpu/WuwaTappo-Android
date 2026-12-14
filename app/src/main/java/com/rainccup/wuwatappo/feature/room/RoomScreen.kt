@@ -3,9 +3,11 @@ package com.rainccup.wuwatappo.feature.room
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -115,7 +117,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                         )
                         Spacer(Modifier.height(10.dp))
                         GhostButton(
-                            stringResource(R.string.room_leave_named, me.roomNo.orEmpty()),
+                            stringResource(R.string.room_leave_named, me.roomNo),
                             onClick = viewModel::leaveRoom,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -192,17 +194,32 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Text(
-                            stringResource(
-                                R.string.room_members_count,
-                                room.memberCount,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
                                 stringResource(
-                                    if (state.online) R.string.settings_connected else R.string.settings_disconnected
+                                    R.string.room_members_count,
+                                    room.memberCount,
+                                    stringResource(
+                                        if (state.online) R.string.settings_connected else R.string.settings_disconnected
+                                    ),
                                 ),
-                            ),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontSize = 10.sp,
-                        )
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 10.sp,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            if (!state.online) {
+                                Text(
+                                    stringResource(R.string.room_reconnect),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MiuixTheme.colorScheme.primaryContainer)
+                                        .clickable(onClick = viewModel::reconnect)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                     }
                     GhostButton(
                         stringResource(R.string.room_copy_code),
@@ -295,21 +312,25 @@ fun RoomScreen(viewModel: RoomViewModel) {
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 } else {
-                    room.members.chunked(3).forEach { row ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            row.forEach { member ->
-                                MemberCard(
-                                    member = member,
-                                    tapPulse = state.tapPulses[member.userId] ?: 0,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    FlowRow(
+                        maxItemsInEachRow = 3,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        room.members.forEach { member ->
+                            MemberCard(
+                                member = member,
+                                tapPulse = state.tapPulses[member.userId] ?: 0,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        if (room.members.size % 3 != 0) {
+                            repeat(3 - room.members.size % 3) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
 

@@ -9,14 +9,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -70,6 +72,8 @@ class ClickSocket(
     private var loopJob: Job? = null
     private var socket: WebSocket? = null
     private val ackId = AtomicLong(1)
+    private val connectionSeq = AtomicLong(0)
+    private val reconnectGeneration = MutableStateFlow(0L)
 
     @Volatile
     private var active = false
@@ -91,17 +95,44 @@ class ClickSocket(
         this.userId = userId
         active = true
         Telemetry.event("socket.start", "user" to LogFormat.maskId(userId.toString()))
+        launchLoop()
+    }
+
+    private fun launchLoop() {
         loopJob = scope.launch {
             while (isActive && active) {
+                val generation = reconnectGeneration.value
                 connectOnce()
-                if (active) delay(RECONNECT_DELAY_MILLIS)
+                if (active) {
+                    withTimeoutOrNull(RECONNECT_DELAY_MILLIS) {
+                        reconnectGeneration.first { it != generation }
+                    }
+                }
             }
+        }
+    }
+
+    /** 手动重连：立即断开当前连接/等待，保留当前房间并重新订阅。 */
+    fun reconnect() {
+        if (!active) return
+        Telemetry.event("socket.reconnect.request")
+        reconnectGeneration.update { it + 1 }
+        connectionSeq.incrementAndGet()
+        updateStatus(Status.Connecting)
+        val current = socket
+        socket = null
+        if (current != null) {
+            current.close(1000, "reconnect")
+        } else {
+            loopJob?.cancel()
+            launchLoop()
         }
     }
 
     fun stop() {
         if (active) Telemetry.event("socket.stop")
         active = false
+        connectionSeq.incrementAndGet()
         socket?.close(1000, "bye")
         socket = null
         loopJob?.cancel()
@@ -182,46 +213,58 @@ class ClickSocket(
             .header("Origin", "http://tauri.localhost")
             .build()
 
+        val seq = connectionSeq.incrementAndGet()
         updateStatus(Status.Connecting)
         suspendCancellableCoroutine { continuation ->
             val listener = object : WebSocketListener() {
+                private fun stale(): Boolean = connectionSeq.get() != seq
+
                 override fun onOpen(webSocket: WebSocket, response: Response) {
+                    if (stale()) {
+                        webSocket.close(1000, "stale")
+                        if (continuation.isActive) continuation.resume(Unit)
+                        return
+                    }
                     socket = webSocket
                     updateStatus(Status.Online)
                     Telemetry.event("socket.connected")
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
-                    handleFrame(text)
+                    if (!stale()) handleFrame(text)
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    socket = null
-                    updateStatus(Status.Offline)
-                    val now = System.currentTimeMillis()
-                    if (now - lastFailureLogAt > FAILURE_LOG_INTERVAL_MILLIS) {
-                        lastFailureLogAt = now
-                        AppLog.w(TAG, "socket failure: ${t.message}", t)
-                        Telemetry.event(
-                            "socket.failed",
-                            "type" to t.javaClass.simpleName,
-                            "message" to t.message.orEmpty(),
-                        )
+                    if (!stale()) {
+                        socket = null
+                        updateStatus(Status.Offline)
+                        val now = System.currentTimeMillis()
+                        if (now - lastFailureLogAt > FAILURE_LOG_INTERVAL_MILLIS) {
+                            lastFailureLogAt = now
+                            AppLog.w(TAG, "socket failure: ${t.message}", t)
+                            Telemetry.event(
+                                "socket.failed",
+                                "type" to t.javaClass.simpleName,
+                                "message" to t.message.orEmpty(),
+                            )
+                        }
                     }
                     if (continuation.isActive) continuation.resume(Unit)
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    socket = null
-                    updateStatus(Status.Offline)
-                    AppLog.d(TAG, "socket closed code=$code reason=$reason")
+                    if (!stale()) {
+                        socket = null
+                        updateStatus(Status.Offline)
+                        AppLog.d(TAG, "socket closed code=$code reason=$reason")
+                    }
                     if (continuation.isActive) continuation.resume(Unit)
                 }
             }
             val webSocket = client.newWebSocket(request, listener)
             continuation.invokeOnCancellation {
                 webSocket.close(1000, "cancel")
-                socket = null
+                if (connectionSeq.get() == seq) socket = null
             }
         }
     }
