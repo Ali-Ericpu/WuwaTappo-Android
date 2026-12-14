@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.feature.home
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -54,6 +55,8 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.model.ArtLayer
@@ -203,7 +206,7 @@ internal fun CharacterStage(
         var right = Int.MIN_VALUE
         var bottom = Int.MIN_VALUE
         allLayers.forEach { layer ->
-            val bounds = opaqueBounds(layer.bitmap) ?: return@forEach
+            val bounds = layer.bounds ?: return@forEach
             left = min(left, bounds[0] + layer.art.myOffsetX)
             top = min(top, bounds[1] + layer.art.myOffsetY)
             right = max(right, bounds[2] + layer.art.myOffsetX)
@@ -259,15 +262,23 @@ internal fun CharacterStage(
     }
 }
 
-private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer)
+private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer, val bounds: IntArray?)
 
 private data class LoadedFrame(val body: BitmapLayer?, val head: BitmapLayer?) {
     val layers get() = listOfNotNull(body, head)
 }
 
+private val artBoundsCache = LruCache<String, IntArray>(128)
+
 private suspend fun loadLayer(context: android.content.Context, layer: ArtLayer): BitmapLayer? {
-    val bitmap = loadBitmap(context, layer.url) ?: return null
-    return BitmapLayer(bitmap, layer)
+    // 解码后的缩放/软件位图转换也可能很重，统一放到 IO 线程。
+    val bitmap = withContext(Dispatchers.IO) { loadBitmap(context, layer.url) } ?: return null
+    // opaqueBounds 要逐像素扫描 560x560 画布，房间多桌宠时不能放在主线程做；
+    // 切出再进入房间会重新组合，按素材 URL 缓存一次结果。
+    val bounds = artBoundsCache.get(layer.url) ?: withContext(Dispatchers.Default) {
+        opaqueBounds(bitmap)
+    }?.also { artBoundsCache.put(layer.url, it) }
+    return BitmapLayer(bitmap, layer, bounds)
 }
 
 @Composable

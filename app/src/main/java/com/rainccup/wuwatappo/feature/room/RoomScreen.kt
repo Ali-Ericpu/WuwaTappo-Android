@@ -426,7 +426,6 @@ private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = M
                         widthFraction = 0.95f,
                         heightFraction = 0.95f,
                         tapPulse = tapPulse,
-                        blinkOverride = false,
                     )
                 } else {
                     Text(
