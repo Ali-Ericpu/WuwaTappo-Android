@@ -180,6 +180,10 @@ class HomeViewModel(
         viewModelScope.launch {
             runCatching { repository.openChest(place, clickNum) }
                 .onSuccess { result ->
+                    if (result == null) {
+                        state.update { it.copy(busy = false) }
+                        return@onSuccess
+                    }
                     lastOpenAt = System.currentTimeMillis()
                     viewModelScope.launch {
                         lootHistory.add(

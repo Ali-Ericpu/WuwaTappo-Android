@@ -24,6 +24,8 @@ import com.rainccup.wuwatappo.core.network.apiCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -53,6 +55,12 @@ class TappoRepository(
 
     val config: StateFlow<ActivityConfig?>
         field = MutableStateFlow<ActivityConfig?>(null)
+
+    // 首页和悬浮窗各自有开箱计时器，可能同时命中同一个宝箱。
+    // 同一宝箱只允许一个请求在途，不同宝箱之间串行请求，避免服务端 10014。
+    private val chestStateMutex = Mutex()
+    private val chestRequestMutex = Mutex()
+    private val chestsInFlight = mutableSetOf<String>()
 
     @Volatile
     private var leftChestOverride = 0L
@@ -170,29 +178,41 @@ class TappoRepository(
         }
     }
 
-    suspend fun openChest(place: String, clickNum: Long): ChestResult =
-        withContext(Dispatchers.IO) {
-            call { api.openChest(ChestOpenRequest(place, clickNum)) }.let {
-                ChestResult(
-                    assetId = it.assetId,
-                    assetName = it.assetName,
-                    assetType = it.assetType,
-                    rarity = it.rarity,
-                    clickConsume = it.clickConsume,
-                    leftNextTime = it.leftNextTime,
-                    rightNextTime = it.rightNextTime,
-                ).also { result ->
-                    recordChestCooldown(place, result)
-                    Telemetry.event(
-                        "chest.opened",
-                        "place" to place,
-                        "type" to result.assetType,
-                        "rarity" to result.rarity,
-                        "consume" to result.clickConsume,
-                    )
+    suspend fun openChest(place: String, clickNum: Long): ChestResult? {
+        val claimed = chestStateMutex.withLock { chestsInFlight.add(place) }
+        if (!claimed) {
+            AppLog.d(TAG, "chest open skipped: $place already in flight")
+            return null
+        }
+        return try {
+            chestRequestMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    call { api.openChest(ChestOpenRequest(place, clickNum)) }.let {
+                        ChestResult(
+                            assetId = it.assetId,
+                            assetName = it.assetName,
+                            assetType = it.assetType,
+                            rarity = it.rarity,
+                            clickConsume = it.clickConsume,
+                            leftNextTime = it.leftNextTime,
+                            rightNextTime = it.rightNextTime,
+                        ).also { result ->
+                            recordChestCooldown(place, result)
+                            Telemetry.event(
+                                "chest.opened",
+                                "place" to place,
+                                "type" to result.assetType,
+                                "rarity" to result.rarity,
+                                "consume" to result.clickConsume,
+                            )
+                        }
+                    }
                 }
             }
+        } finally {
+            chestStateMutex.withLock { chestsInFlight.remove(place) }
         }
+    }
 
     suspend fun synthesize(assetIds: List<Long>): SynthesisResult =
         withContext(Dispatchers.IO) {

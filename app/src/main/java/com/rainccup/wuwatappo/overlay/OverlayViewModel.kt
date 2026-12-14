@@ -223,6 +223,10 @@ class OverlayViewModel(
         viewModelScope.launch {
             runCatching { repository.openChest(place, clickNum) }
                 .onSuccess { result ->
+                    if (result == null) {
+                        openInFlight = false
+                        return@onSuccess
+                    }
                     openInFlight = false
                     lastOpenAt = System.currentTimeMillis()
                     showReward(result)
