@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -31,6 +33,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 点击同步与房间状态的 Socket.IO 客户端。
@@ -106,7 +109,7 @@ class ClickSocket(
                 val generation = reconnectGeneration.value
                 connectOnce()
                 if (active) {
-                    withTimeoutOrNull(RECONNECT_DELAY_MILLIS) {
+                    withTimeoutOrNull(RECONNECT_DELAY_MILLIS.milliseconds) {
                         reconnectGeneration.first { it != generation }
                     }
                 }
@@ -235,7 +238,7 @@ class ClickSocket(
                     stopHeartbeat()
                     heartbeatJob = scope.launch {
                         while (isActive) {
-                            delay(HEARTBEAT_INTERVAL_MILLIS)
+                            delay(HEARTBEAT_INTERVAL_MILLIS.milliseconds)
                             if (socket !== webSocket) break
                             send("2")
                         }
@@ -297,6 +300,7 @@ class ClickSocket(
                 // 服务端会自动发送 40 完成默认命名空间连接；这里只恢复房间订阅。
                 roomNo?.let { send("42${nextAck()}[\"rm\",{\"r\":\"$it\"}]") }
             }
+
             text.startsWith("4") -> {
                 var index = 2
                 while (index < text.length && text[index].isDigit()) index++
@@ -336,16 +340,52 @@ class ClickSocket(
                 return
             }
         val first = array.firstOrNull()
-        if (first is JsonPrimitive && first.content == "rc") {
-            val value = (array.getOrNull(1) as? kotlinx.serialization.json.JsonObject)
-                ?.get("a")?.jsonPrimitive?.content
-                .orEmpty()
-            emitTaps(value)
-            return
+        if (first is JsonPrimitive) {
+            when {
+                first.content == "rc" -> {
+                    val value = (array.getOrNull(1) as? JsonObject)
+                        ?.get("a")?.jsonPrimitive?.content
+                        .orEmpty()
+                    emitTaps(value)
+                    return
+                }
+
+                first.content == "rj" -> {
+                    val payload = array.getOrNull(1) as? JsonObject ?: return
+                    val userId = payload["a"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
+                    val current = membersState.value
+                    val existing = current.firstOrNull { it.userId == userId }
+                    val joined = RoomMember(
+                        userId = userId,
+                        nickname = payload["n"]?.jsonPrimitive?.content.orEmpty(),
+                        characterAssetId = payload["b"]?.jsonPrimitive?.content?.toLongOrNull()
+                            ?: 0,
+                        accessoryAssetId = payload["c"]?.jsonPrimitive?.content?.toLongOrNull()
+                            ?: 0,
+                        isOwner = existing?.isOwner ?: false,
+                        online = true,
+                    )
+                    membersState.value = if (existing == null) {
+                        current + joined
+                    } else {
+                        current.map { if (it.userId == userId) joined else it }
+                    }
+                    requestRoomDetail()
+                    return
+                }
+                // 退房回执：本地已经清空房间，无需处理。
+                first.content == "rs" -> return
+                first.content == "rl" -> {
+                    val payload = array.getOrNull(1) as? JsonObject ?: return
+                    val userId = payload["a"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
+                    membersState.value = membersState.value.filterNot { it.userId == userId }
+                    return
+                }
+            }
         }
         array.forEach { element ->
-            val obj = element as? kotlinx.serialization.json.JsonObject ?: return@forEach
-            (obj["d"] as? kotlinx.serialization.json.JsonObject)?.let { room ->
+            val obj = element as? JsonObject ?: return@forEach
+            (obj["d"] as? JsonObject)?.let { room ->
                 room["p"]?.jsonPrimitive?.content?.toIntOrNull()?.let { publicFlag ->
                     roomPublicState.value = publicFlag == 1
                 }
@@ -396,7 +436,6 @@ class ClickSocket(
                     requestRoomDetail()
                 }
             }
-            obj["a"]?.jsonPrimitive?.content?.let { emitTaps(it) }
         }
     }
 
@@ -407,11 +446,11 @@ class ClickSocket(
     }
 
     private fun parseMembers(
-        array: kotlinx.serialization.json.JsonArray,
+        array: JsonArray,
         withUserId: Boolean,
         withOwner: Boolean = false,
     ): List<RoomMember> = array.mapNotNull { element ->
-        val obj = element as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+        val obj = element as? JsonObject ?: return@mapNotNull null
         val userId = obj[if (withUserId) "a" else "u"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0
         val nickname = obj["n"]?.jsonPrimitive?.content.orEmpty()
         if (userId == 0L && nickname.isBlank()) return@mapNotNull null
