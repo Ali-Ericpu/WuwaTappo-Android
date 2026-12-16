@@ -25,6 +25,7 @@ import com.rainccup.wuwatappo.core.designsystem.theme.WuwaTheme
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
+import com.rainccup.wuwatappo.core.update.UpdateNotifications
 import com.rainccup.wuwatappo.navigation.WuwaNavHost
 import com.rainccup.wuwatappo.overlay.OverlayService
 import kotlinx.coroutines.flow.first
@@ -54,7 +55,13 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        val initialTab = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_TAB) else null
+        val initialTab = if (intent.action == UpdateNotifications.ACTION_OPEN_UPDATE) {
+            "settings"
+        } else if (BuildConfig.DEBUG) {
+            intent.getStringExtra(EXTRA_TAB)
+        } else {
+            null
+        }
         Telemetry.event("activity.create", "tab" to (initialTab ?: "default"))
         AppLog.i(TAG, "MainActivity created, initialTab=${initialTab ?: "default"}")
 

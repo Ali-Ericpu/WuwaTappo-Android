@@ -26,6 +26,8 @@ import com.rainccup.wuwatappo.core.data.wuwaDataStore
 import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.network.NetworkModule
+import com.rainccup.wuwatappo.core.update.UpdateChecker
+import com.rainccup.wuwatappo.core.update.UpdateDownloadManager
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 import com.rainccup.wuwatappo.feature.home.HomeViewModel
 import com.rainccup.wuwatappo.feature.login.LoginViewModel
@@ -78,6 +80,8 @@ val appModule = module {
     single { ImageExportRepository(androidContext(), get()) }
     single { LootHistoryRepository(get(), get()) }
     single { ClickSocket(get(), get(), get()) }
+    single { UpdateChecker(androidContext(), get()) }
+    single { UpdateDownloadManager(androidContext(), get()) }
     single { ClickCounter(get()) }
     single { RootInputListener(get(), get()) }
     single {
@@ -129,6 +133,8 @@ val appModule = module {
             randomizer = get(),
             rootInput = get(),
             diagnostics = get(),
+            updateChecker = get(),
+            downloadManager = get(),
         )
     }
     viewModel {

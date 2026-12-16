@@ -111,6 +111,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             viewModel.startOverlay()
         }
     }
+    val updateNotificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.downloadUpdate()
+    }
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -521,6 +526,19 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             onClick = viewModel::openGithub,
                             insideMargin = PreferencePadding,
                         )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_check_update),
+                            summary = if (state.update.checking) {
+                                stringResource(R.string.settings_update_checking)
+                            } else {
+                                stringResource(
+                                    R.string.settings_update_current,
+                                    BuildConfig.VERSION_NAME,
+                                )
+                            },
+                            onClick = viewModel::checkUpdate,
+                            insideMargin = PreferencePadding,
+                        )
                     }
                     Spacer(Modifier.height(18.dp))
                     GhostButton(
@@ -571,6 +589,26 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 logText = ""
                 viewModel.clearDiagnostics()
             },
+        )
+    }
+    if (state.update.visible) state.update.release?.let { release ->
+        UpdateDialog(
+            release = release,
+            currentVersion = BuildConfig.VERSION_NAME,
+            downloading = state.update.downloading,
+            progress = state.update.progress,
+            downloaded = state.update.downloaded,
+            onDismiss = viewModel::dismissUpdate,
+            onMinimize = viewModel::minimizeUpdate,
+            onCancelDownload = viewModel::cancelUpdateDownload,
+            onDownload = {
+                if (needsNotificationPermission(context)) {
+                    updateNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.downloadUpdate()
+                }
+            },
+            onInstall = viewModel::installUpdate,
         )
     }
 }

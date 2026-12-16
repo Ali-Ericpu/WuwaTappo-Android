@@ -285,11 +285,41 @@
     <string name="settings_original_version_value">WuwaTappo 1.0.6 (Windows / Tauri)</string>
     <string name="settings_github">应用源码</string>
     <string name="settings_github_link">github.com/Ali-Ericpu/WuwaTappo-Android</string>
+    <string name="settings_check_update">检查更新</string>
+    <string name="settings_update_current">当前版本 %1$s</string>
+    <string name="settings_update_checking">正在检查更新…</string>
     <string name="settings_presets_title">造型预设</string>
     <string name="settings_presets_subtitle">游戏内保存的角色 / 配饰 / 表情组合（共 %1$d 套）</string>
     <string name="settings_presets_loading">正在读取…</string>
     <string name="settings_cache_cleared">图片缓存已清理</string>
     <string name="settings_phone_masked">%1$s****%2$s</string>
+
+    <!-- update -->
+    <string name="update_title">发现新版本 %1$s</string>
+    <string name="update_current_version">当前版本 %1$s</string>
+    <string name="update_notes_title">更新内容</string>
+    <string name="update_notes_empty">暂无更新说明</string>
+    <string name="update_download">下载更新</string>
+    <string name="update_downloading">正在下载 %1$d%%</string>
+    <string name="update_install">安装更新</string>
+    <string name="update_later">稍后</string>
+    <string name="update_minimize">最小化</string>
+    <string name="update_cancel_download">取消下载</string>
+    <string name="update_background_started">已转入后台下载，完成后会发送通知</string>
+    <string name="update_latest">已是最新版本</string>
+    <string name="update_check_failed">检查更新失败，请稍后重试</string>
+    <string name="update_download_failed">下载更新失败，请重试</string>
+    <string name="update_install_failed">安装更新失败，请重试</string>
+    <string name="update_permission_needed">请允许安装未知应用，返回后再次点击安装</string>
+    <string name="update_install_started">已打开系统安装界面</string>
+    <string name="update_channel_progress">更新下载进度</string>
+    <string name="update_channel_done">更新完成通知</string>
+    <string name="update_notification_title">正在下载更新</string>
+    <string name="update_notification_text">版本 %1$s · %2$d%%</string>
+    <string name="update_notification_done_title">更新下载完成</string>
+    <string name="update_notification_done_text">版本 %1$s 已下载，点击返回应用安装</string>
+    <string name="update_notification_failed_title">更新下载失败</string>
+    <string name="update_notification_failed_text">版本 %1$s 下载失败，点击返回应用重试</string>
 
     <!-- feedback / diagnostics -->
     <string name="settings_feedback_section">反馈与诊断</string>

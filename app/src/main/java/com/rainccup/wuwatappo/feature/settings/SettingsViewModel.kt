@@ -5,9 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
+import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.ChestVisibility
@@ -16,24 +18,31 @@ import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
-import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.diagnostics.FeedbackHandoff
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
+import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
-import com.rainccup.wuwatappo.overlay.OverlayService
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
+import com.rainccup.wuwatappo.core.update.InstallResult
+import com.rainccup.wuwatappo.core.update.UpdateChecker
+import com.rainccup.wuwatappo.core.update.UpdateDownloadManager
+import com.rainccup.wuwatappo.core.update.UpdateDownloadState
+import com.rainccup.wuwatappo.core.update.UpdateRelease
+import com.rainccup.wuwatappo.overlay.OverlayService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.core.net.toUri
+import java.io.File
 
 data class SettingsUiState(
     val me: Me? = null,
@@ -62,7 +71,17 @@ data class SettingsUiState(
     val busy: Boolean = false,
     val diagnosticsBusy: Boolean = false,
     val logCount: Int = 0,
+    val update: UpdateUiState = UpdateUiState(),
     val message: UiMessage? = null,
+)
+
+data class UpdateUiState(
+    val checking: Boolean = false,
+    val release: UpdateRelease? = null,
+    val downloading: Boolean = false,
+    val progress: Int = 0,
+    val downloaded: Boolean = false,
+    val visible: Boolean = false,
 )
 
 /**
@@ -82,13 +101,61 @@ class SettingsViewModel(
     private val randomizer: AppearanceRandomizer,
     private val rootInput: RootInputListener,
     private val diagnostics: DiagnosticsCollector,
+    private val updateChecker: UpdateChecker,
+    private val downloadManager: UpdateDownloadManager,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState>
         field = MutableStateFlow(SettingsUiState())
 
+    private var updateJob: Job? = null
+    private var downloadedApk: File? = null
+
     init {
         state.update { it.copy(logCount = AppLog.count()) }
+        viewModelScope.launch {
+            downloadManager.state.collect { download ->
+                when (download) {
+                    UpdateDownloadState.Idle -> Unit
+                    is UpdateDownloadState.Downloading -> {
+                        state.update { current ->
+                            current.copy(
+                                update = UpdateUiState(
+                                    release = download.release,
+                                    downloading = true,
+                                    progress = download.progress,
+                                    visible = current.update.visible,
+                                )
+                            )
+                        }
+                    }
+                    is UpdateDownloadState.Completed -> {
+                        downloadedApk = download.file
+                        state.update {
+                            it.copy(
+                                update = UpdateUiState(
+                                    release = download.release,
+                                    progress = 100,
+                                    downloaded = true,
+                                    visible = true,
+                                )
+                            )
+                        }
+                    }
+                    is UpdateDownloadState.Failed -> {
+                        state.update { current ->
+                            current.copy(
+                                update = UpdateUiState(
+                                    release = download.release,
+                                    visible = current.update.visible,
+                                )
+                            )
+                        }
+                        postMessage(R.string.update_download_failed)
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             repository.me.collect { me -> state.update { it.copy(me = me) } }
         }
@@ -510,6 +577,117 @@ class SettingsViewModel(
     /** 设置页日志条数在每次进入页面/生成报告后刷新。 */
     fun refreshLogCount() {
         state.update { it.copy(logCount = AppLog.count()) }
+    }
+
+    fun checkUpdate() {
+        if (state.value.update.checking) return
+        val download = downloadManager.state.value
+        if (download is UpdateDownloadState.Downloading) {
+            state.update {
+                it.copy(
+                    update = UpdateUiState(
+                        release = download.release,
+                        downloading = true,
+                        progress = download.progress,
+                        visible = true,
+                    )
+                )
+            }
+            return
+        }
+        updateJob?.cancel()
+        downloadedApk = null
+        state.update { it.copy(update = UpdateUiState(checking = true)) }
+        updateJob = viewModelScope.launch {
+            runCatching { updateChecker.checkForUpdate(BuildConfig.VERSION_NAME) }
+                .onSuccess { release ->
+                    val cached = release?.let { updateChecker.cachedApk(it) }
+                    downloadedApk = cached
+                    state.update {
+                        it.copy(
+                            update = UpdateUiState(
+                                release = release,
+                                progress = if (cached != null) 100 else 0,
+                                downloaded = cached != null,
+                                visible = release != null,
+                            )
+                        )
+                    }
+                    if (release == null) postMessage(R.string.update_latest)
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Telemetry.failure("update.check", error)
+                    state.update { it.copy(update = UpdateUiState()) }
+                    postMessage(R.string.update_check_failed)
+                }
+        }
+    }
+
+    fun downloadUpdate() {
+        val release = state.value.update.release ?: return
+        if (state.value.update.downloading) return
+        val cached = updateChecker.cachedApk(release)
+        if (cached != null) {
+            downloadedApk = cached
+            state.update {
+                it.copy(update = it.update.copy(progress = 100, downloaded = true, downloading = false))
+            }
+            return
+        }
+        downloadedApk = null
+        state.update {
+            it.copy(
+                update = it.update.copy(
+                    downloading = true,
+                    progress = 0,
+                    downloaded = false,
+                    visible = true,
+                )
+            )
+        }
+        downloadManager.start(release)
+    }
+
+    fun installUpdate() {
+        val apk = downloadedApk ?: return
+        viewModelScope.launch {
+            runCatching { updateChecker.install(apk) }
+                .onSuccess { result ->
+                    if (result == InstallResult.NeedPermission) {
+                        postMessage(R.string.update_permission_needed)
+                    } else {
+                        postMessage(R.string.update_install_started)
+                        Telemetry.event("update.install_started")
+                    }
+                }
+                .onFailure { error ->
+                    Telemetry.failure("update.install", error)
+                    postMessage(R.string.update_install_failed)
+                }
+        }
+    }
+
+    fun minimizeUpdate() {
+        state.update { it.copy(update = it.update.copy(visible = false)) }
+        postMessage(R.string.update_background_started)
+    }
+
+    fun cancelUpdateDownload() {
+        updateJob?.cancel()
+        updateJob = null
+        downloadManager.cancel()
+        downloadManager.resetIfFinished()
+        downloadedApk = null
+        state.update { it.copy(update = UpdateUiState()) }
+    }
+
+    fun dismissUpdate() {
+        updateJob?.cancel()
+        updateJob = null
+        downloadManager.resetIfFinished()
+        downloadedApk = null
+        state.update { it.copy(update = UpdateUiState()) }
     }
 
     private fun withDiagnostics(onReady: (String) -> Unit) {
