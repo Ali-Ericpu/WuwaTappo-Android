@@ -1,5 +1,7 @@
 package com.rainccup.wuwatappo.di
 
+import android.app.Application
+
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import coil3.ImageLoader
@@ -109,7 +111,7 @@ val appModule = module {
             .build()
     }
 
-    viewModel { LoginViewModel(get(), get(), androidContext()) }
+    viewModel { LoginViewModel(get(), get(), androidContext().applicationContext as Application) }
     viewModel {
         HomeViewModel(
             repository = get(),
@@ -129,7 +131,7 @@ val appModule = module {
             settings = get(),
             socket = get(),
             imageLoader = get(),
-            context = androidContext(),
+            context = androidContext().applicationContext as Application,
             randomizer = get(),
             rootInput = get(),
             diagnostics = get(),

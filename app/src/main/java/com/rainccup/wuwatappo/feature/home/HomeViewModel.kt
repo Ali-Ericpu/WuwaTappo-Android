@@ -372,7 +372,6 @@ class HomeViewModel(
     override fun onCleared() {
         ticker?.cancel()
         appearanceJob?.cancel()
-        super.onCleared()
     }
 
     private fun observeAppearance(userId: Long) {

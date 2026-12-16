@@ -9,22 +9,17 @@
     <string name="common_apply">应用</string>
     <string name="common_refresh">刷新</string>
     <string name="common_loading">加载中…</string>
-    <string name="common_yes">是</string>
-    <string name="common_no">否</string>
     <string name="common_id_format">#%1$d</string>
-    <string name="common_percent">%1$d%%</string>
 
     <!-- login -->
     <string name="login_mode_phone">手机号登录</string>
     <string name="login_mode_uid">UID 登录</string>
     <string name="login_phone_label">手机号</string>
-    <string name="login_phone_hint">请输入库洛账号手机号</string>
     <string name="login_uid_label">游戏 UID</string>
     <string name="login_uid_code_label">游戏验证码</string>
     <string name="login_uid_code_hint">验证码会发送到游戏内邮箱，请注意查收</string>
     <string name="login_uid_code_sent">验证码已发送，请到游戏内邮箱查看</string>
     <string name="login_code_label">短信验证码</string>
-    <string name="login_code_hint">验证码</string>
     <string name="login_send_code">获取验证码</string>
     <string name="login_sending_code">发送中…</string>
     <string name="login_resend_code">重新发送</string>
@@ -57,10 +52,7 @@
     <string name="home_switch_appearance">换装</string>
     <string name="home_chests">宝箱</string>
     <string name="home_auto_claim">自动开箱</string>
-    <string name="home_chest_left">左</string>
-    <string name="home_chest_right">右</string>
     <string name="home_chest_ready">可开启</string>
-    <string name="home_available_clicks">%1$s</string>
     <string name="home_tap">点 击</string>
     <string name="home_tap_english">TAP</string>
     <string name="home_refreshed">已刷新</string>
@@ -69,8 +61,6 @@
     <string name="home_chest_cost">单次消耗</string>
     <string name="home_sync_online">同步中</string>
     <string name="home_offline">离线</string>
-    <string name="home_refresh">刷新</string>
-    <string name="home_menu">菜单</string>
     <string name="home_level">Lv.%1$d · UID %2$s</string>
     <string name="home_player_loading">加载中…</string>
 
@@ -95,7 +85,6 @@
     <string name="wardrobe_syncing">正在同步形象…</string>
     <string name="wardrobe_synced">形象已同步到服务器</string>
     <string name="wardrobe_sync_failed">同步失败，形象已保存在本机</string>
-    <string name="wardrobe_saved_local">形象已保存到本机</string>
     <string name="wardrobe_reset_done">已恢复服务端形象</string>
 
     <!-- bag -->
@@ -107,15 +96,9 @@
     <string name="bag_filter_accessory">配饰</string>
     <string name="bag_filter_emote">表情</string>
     <string name="bag_empty">还没有藏品，去开宝箱吧</string>
-    <string name="bag_loading">正在读取背包…</string>
-    <string name="bag_detail_owned">已拥有</string>
-    <string name="bag_detail_id">#%1$d · 编号 %2$s</string>
-    <string name="bag_detail_filename">%1$s</string>
     <string name="bag_save_image">保存图片到相册</string>
-    <string name="bag_saving_image">正在保存…</string>
     <string name="bag_saved_image">已保存到相册</string>
     <string name="bag_save_failed">保存失败，请稍后重试</string>
-    <string name="bag_permission_denied">没有存储权限，无法保存图片</string>
 
     <!-- atlas -->
     <string name="atlas_save_album">保存到相册</string>
@@ -146,7 +129,6 @@
     <string name="synthesis_not_enough">该分类的多余物品只有 %1$d 个，凑不满 %2$d 个</string>
     <string name="synthesis_only_one">「%1$s」只剩 %2$d 个，不能再选</string>
     <string name="synthesis_full">已经选满 %1$d 个</string>
-    <string name="synthesis_held">持%1$d</string>
 
     <!-- room -->
     <string name="room_title">房间</string>
@@ -175,7 +157,6 @@
     <string name="room_leave">离开</string>
     <string name="room_tap_title">点击自动同步</string>
     <string name="room_tap_hint">所有角色点击都会自动同步给房间成员</string>
-    <string name="room_tap_self">你 点了一下</string>
     <string name="room_tap_other">%1$s 点了一下</string>
     <string name="room_members_title">房间成员</string>
     <string name="room_waiting_members">正在等待成员列表…</string>
@@ -215,8 +196,6 @@
     <string name="settings_chest_visibility_always">常开</string>
     <string name="settings_chest_visibility_never">常关</string>
     <string name="settings_chest_visibility_ready">宝箱可用时显示</string>
-    <string name="overlay_menu_open">打开应用</string>
-    <string name="overlay_menu_close">关闭悬浮窗</string>
     <string name="settings_overlay">悬浮窗</string>
     <string name="settings_overlay_scale">缩放</string>
     <string name="settings_overlay_opacity">透明度</string>
@@ -231,7 +210,6 @@
     <string name="overlay_edit_position">移动悬浮窗</string>
     <string name="overlay_edit_hint">拖动悬浮窗调整位置，15 秒后恢复触摸穿透</string>
     <string name="settings_overlay_reset">重置悬浮窗位置</string>
-    <string name="settings_overlay_reset_desc">把悬浮窗移回右上角</string>
     <string name="settings_screen_click_section">辅助功能</string>
     <string name="settings_root_input">Root 输入监听（实验性）</string>
     <string name="settings_root_input_desc">通过 su/getevent 统计全局原始触摸；需要 Root，开启后替代无障碍/手动计数</string>
@@ -255,7 +233,6 @@
     <string name="loot_type_accessory">配饰</string>
     <string name="loot_type_emote">表情</string>
     <string name="loot_type_other">道具</string>
-    <string name="overlay_reward_title">获得物品</string>
     <string name="settings_overlay_desc">在其他应用上层显示角色，可拖动、点击</string>
     <string name="settings_overlay_permission_denied">未授予悬浮窗权限</string>
     <string name="overlay_notification_title">Wuwa Tappo 悬浮窗</string>
@@ -264,17 +241,11 @@
     <string name="accessibility_service_summary">点击计数、全屏自动隐藏、触摸穿透悬浮窗；不采集屏幕内容</string>
     <string name="overlay_reset_position">重置位置</string>
     <string name="overlay_close">关闭悬浮窗</string>
-    <string name="overlay_open_app">打开应用</string>
-    <string name="overlay_count">%1$s</string>
-    <string name="overlay_chest_ready">可开</string>
-    <string name="overlay_chest_left">左</string>
-    <string name="overlay_chest_right">右</string>
     <string name="overlay_channel_name">悬浮窗服务</string>
     <string name="overlay_channel_desc">保持悬浮角色在其他应用上层显示</string>
     <string name="settings_dark_theme">深色模式</string>
     <string name="settings_actions">操作</string>
     <string name="settings_refresh_data">刷新账号数据</string>
-    <string name="settings_presets">造型预设</string>
     <string name="settings_clear_cache">清除图片缓存</string>
     <string name="settings_leave_room">退出房间 %1$s</string>
     <string name="settings_logout">退出登录</string>
@@ -288,11 +259,7 @@
     <string name="settings_check_update">检查更新</string>
     <string name="settings_update_current">当前版本 %1$s</string>
     <string name="settings_update_checking">正在检查更新…</string>
-    <string name="settings_presets_title">造型预设</string>
-    <string name="settings_presets_subtitle">游戏内保存的角色 / 配饰 / 表情组合（共 %1$d 套）</string>
-    <string name="settings_presets_loading">正在读取…</string>
     <string name="settings_cache_cleared">图片缓存已清理</string>
-    <string name="settings_phone_masked">%1$s****%2$s</string>
 
     <!-- update -->
     <string name="update_title">发现新版本 %1$s</string>
@@ -356,21 +323,13 @@
     <string name="log_viewer_share">分享日志</string>
 
     <!-- toasts / errors -->
-    <string name="toast_code_sent">验证码已发送</string>
     <string name="toast_chest_cooling">宝箱冷却中，请稍候</string>
     <string name="toast_not_enough_clicks">点击不足 1000，继续点击吧</string>
     <string name="toast_auto_on">已开启自动领取宝箱</string>
     <string name="toast_auto_off">已关闭自动领取宝箱</string>
-    <string name="toast_code_empty">请输入短信验证码</string>
-    <string name="toast_room_code_empty">请输入房间号</string>
     <string name="error_network">网络异常，请重试</string>
-    <string name="error_http">服务器返回 HTTP %1$d</string>
     <string name="error_api">操作失败（code=%1$d）</string>
-    <string name="error_room_still_in">你还在房间里，正在尝试退出…</string>
     <string name="error_players_empty">该账号下没有可用的鸣潮角色</string>
-    <string name="error_auth_code">登录失败：未拿到授权码</string>
-    <string name="error_access_token">登录失败：未拿到 access_token</string>
-    <string name="error_token_exchange">换取 token 失败</string>
 
     <!-- image export -->
     <string name="export_album_name">Wuwa_Tappo</string>

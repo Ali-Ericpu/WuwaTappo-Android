@@ -1,6 +1,6 @@
 package com.rainccup.wuwatappo.feature.login
 
-import android.content.Context
+import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
@@ -17,10 +17,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 data class LoginUiState(
     val busy: Boolean = false,
@@ -47,7 +47,7 @@ data class LoginUiState(
 class LoginViewModel(
     private val repository: SessionRepository,
     private val diagnostics: DiagnosticsCollector,
-    private val context: Context,
+    private val context: Application,
 ) : ViewModel() {
 
     val state: StateFlow<LoginUiState>
@@ -349,7 +349,7 @@ class LoginViewModel(
         cooldownJob?.cancel()
         cooldownJob = viewModelScope.launch {
             while (isActive && state.value.cooldown > 0) {
-                delay(1_000)
+                delay(1_000.milliseconds)
                 state.update { it.copy(cooldown = (it.cooldown - 1).coerceAtLeast(0)) }
             }
         }

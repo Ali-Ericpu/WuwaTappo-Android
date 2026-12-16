@@ -1,6 +1,6 @@
 package com.rainccup.wuwatappo.feature.settings
 
-import android.content.Context
+import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -97,7 +97,7 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     private val socket: ClickSocket,
     private val imageLoader: ImageLoader,
-    private val context: Context,
+    private val context: Application,
     private val randomizer: AppearanceRandomizer,
     private val rootInput: RootInputListener,
     private val diagnostics: DiagnosticsCollector,
@@ -546,16 +546,12 @@ class SettingsViewModel(
                 Telemetry.failure("feedback.export.build", error)
                 ""
             }
-            val written = if (content.isBlank()) {
-                false
-            } else {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            output.write(content.toByteArray(Charsets.UTF_8))
-                        } != null
-                    }.getOrDefault(false)
-                }
+            val written = content.isNotBlank() && withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(content.toByteArray(Charsets.UTF_8))
+                    } != null
+                }.getOrDefault(false)
             }
             state.update { it.copy(diagnosticsBusy = false) }
             Telemetry.event("feedback.export", "success" to written, "chars" to content.length)

@@ -3,9 +3,9 @@ package com.rainccup.wuwatappo.core.update
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.net.toUri
 import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -14,14 +14,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
-import androidx.core.net.toUri
 
 /** 一次 GitHub Release 中可供 Android 端安装的更新。 */
 data class UpdateRelease(
@@ -66,7 +64,7 @@ class UpdateChecker(
             val version = tag.removePrefix("v")
             if (!isNewerVersion(version, currentVersion)) return@withContext null
             val asset = (root["assets"] as? JsonArray)
-                ?.mapNotNull { it as? JsonObject }
+                ?.filterIsInstance<JsonObject>()
                 ?.firstOrNull {
                     (it["name"] as? JsonPrimitive)?.content?.endsWith(".apk", ignoreCase = true) == true
                 }

@@ -1,5 +1,6 @@
 package com.rainccup.wuwatappo.core.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
@@ -8,6 +9,7 @@ import java.security.MessageDigest
 /**
  * 设备标识由 Android ID 派生，不落盘也能保持稳定。
  */
+@SuppressLint("HardwareIds")
 class DeviceIdentity(context: Context) {
     private val raw = Settings.Secure.getString(
         context.contentResolver,
