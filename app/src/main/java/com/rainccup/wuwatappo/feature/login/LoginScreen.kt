@@ -87,7 +87,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
     var hasReadDisclaimer by rememberSaveable { mutableStateOf(false) }
     var showDisclaimer by rememberSaveable { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
-    var feedbackNote by rememberSaveable { mutableStateOf("") }
+    val feedbackNoteState = rememberTextFieldState()
 
     TappoBackground {
         Box(Modifier.fillMaxSize()) {
@@ -340,12 +340,11 @@ fun LoginScreen(viewModel: LoginViewModel) {
 
     if (showFeedback) {
         FeedbackDialog(
-            note = feedbackNote,
-            onNoteChange = { feedbackNote = it },
+            state = feedbackNoteState,
             busy = state.diagnosticsBusy,
             onDismiss = { showFeedback = false },
             onSubmit = {
-                viewModel.openFeedback(feedbackNote)
+                viewModel.openFeedback(feedbackNoteState.text.toString())
                 showFeedback = false
             },
         )

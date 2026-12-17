@@ -12,14 +12,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +28,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -39,8 +39,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun FeedbackDialog(
-    note: String,
-    onNoteChange: (String) -> Unit,
+    state: TextFieldState,
     busy: Boolean,
     onDismiss: () -> Unit,
     onSubmit: () -> Unit,
@@ -63,35 +62,16 @@ fun FeedbackDialog(
                 fontSize = 11.sp,
             )
             Spacer(Modifier.height(12.dp))
-            BasicTextField(
-                value = note,
-                onValueChange = onNoteChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 200.dp)
-                    .background(
-                        MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        RoundedCornerShape(12.dp),
-                    )
-                    .padding(12.dp),
-                textStyle = TextStyle(
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 13.sp,
+            TextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.feedback_hint),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.MultiLine(
+                    minHeightInLines = 4,
+                    maxHeightInLines = 8,
                 ),
-                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                maxLines = 8,
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (note.isBlank()) {
-                            Text(
-                                stringResource(R.string.feedback_hint),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontSize = 13.sp,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
+                cornerRadius = 12.dp,
             )
             Spacer(Modifier.height(16.dp))
             Row(
@@ -110,7 +90,7 @@ fun FeedbackDialog(
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp),
-                    enabled = note.isNotBlank() && !busy,
+                    enabled = state.text.isNotBlank() && !busy,
                     loading = busy,
                     onClick = onSubmit,
                 )

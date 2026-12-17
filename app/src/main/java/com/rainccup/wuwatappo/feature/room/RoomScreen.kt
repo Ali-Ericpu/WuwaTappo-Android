@@ -23,6 +23,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -57,6 +58,9 @@ import com.rainccup.wuwatappo.feature.home.CharacterStage
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.intl.LocaleList
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -163,13 +167,14 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             .onFocusChanged { focus ->
                                 if (focus.isFocused) {
                                     coroutineScope.launch {
-                                        kotlinx.coroutines.delay(120.milliseconds)
+                                        delay(120.milliseconds)
                                         codeBringIntoView.bringIntoView()
                                     }
                                 }
                             },
                         label = stringResource(R.string.room_code_hint),
                         useLabelAsPlaceholder = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         inputTransformation = remember { roomCodeInput() },
                         lineLimits = TextFieldLineLimits.SingleLine,
                         cornerRadius = 14.dp,

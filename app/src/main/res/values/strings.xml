@@ -149,7 +149,7 @@
     <string name="room_public_title">公开房间</string>
     <string name="room_public_desc">允许其他玩家随机加入</string>
     <string name="room_phantom_title">怪盗模式</string>
-    <string name="room_phantom_desc">开启后，房间内其他玩家每次点击都会计入自己的点击数并上传</string>
+    <string name="room_phantom_desc">房间内其他玩家每次点击都会计入自己的点击数并上传</string>
     <string name="room_number">房间 %1$s</string>
     <string name="room_members_count">%1$d 人在房间 · %2$s</string>
     <string name="room_copy_code">复制房间号</string>
@@ -247,6 +247,8 @@
     <string name="settings_actions">操作</string>
     <string name="settings_refresh_data">刷新账号数据</string>
     <string name="settings_clear_cache">清除图片缓存</string>
+    <string name="settings_redeem">兑换码</string>
+    <string name="settings_redeem_desc">使用兑换码领取奖励</string>
     <string name="settings_leave_room">退出房间 %1$s</string>
     <string name="settings_logout">退出登录</string>
     <string name="settings_about">关于</string>
@@ -260,6 +262,15 @@
     <string name="settings_update_current">当前版本 %1$s</string>
     <string name="settings_update_checking">正在检查更新…</string>
     <string name="settings_cache_cleared">图片缓存已清理</string>
+
+    <!-- redeem -->
+    <string name="redeem_title">兑换码</string>
+    <string name="redeem_hint">输入活动兑换码领取奖励</string>
+    <string name="redeem_placeholder">请输入兑换码</string>
+    <string name="redeem_submit">兑换</string>
+    <string name="redeem_success">兑换成功</string>
+    <string name="redeem_invalid">兑换码无效或已过期</string>
+    <string name="redeem_empty">请输入兑换码</string>
 
     <!-- update -->
     <string name="update_title">发现新版本 %1$s</string>

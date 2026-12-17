@@ -205,3 +205,7 @@ data class PresetUpdateRequest(
     @SerialName("accessory_asset_id") val accessoryAssetId: Long,
     @SerialName("emote_asset_ids") val emoteAssetIds: List<Long>,
 )
+@Serializable
+data class RedeemRequest(
+    val code: String,
+)

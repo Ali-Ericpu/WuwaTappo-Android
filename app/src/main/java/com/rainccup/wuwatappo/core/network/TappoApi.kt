@@ -51,4 +51,7 @@ interface TappoApi {
 
     @POST("api/frontend/rooms/public")
     suspend fun setRoomPublic(@Body body: RoomPublicRequest): ApiEnvelope<RoomPublicDataDto>
+
+    @POST("api/frontend/redeems/use")
+    suspend fun useRedeem(@Body body: RedeemRequest): ApiEnvelope<Boolean>
 }

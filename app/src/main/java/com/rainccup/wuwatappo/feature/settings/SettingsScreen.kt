@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,7 +133,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         }
     }
     var showFeedback by remember { mutableStateOf(false) }
-    var feedbackNote by remember { mutableStateOf("") }
+    var showRedeem by remember { mutableStateOf(false) }
+    val redeemState = rememberTextFieldState()
+    val feedbackState = rememberTextFieldState()
     var showLogs by remember { mutableStateOf(false) }
     var logText by remember { mutableStateOf("") }
     var confirmClearLogs by remember { mutableStateOf(false) }
@@ -437,6 +441,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     Spacer(Modifier.height(10.dp))
                     SurfaceCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(
+                            title = stringResource(R.string.settings_redeem),
+                            summary = stringResource(R.string.settings_redeem_desc),
+                            onClick = {
+                                redeemState.setTextAndPlaceCursorAtEnd("")
+                                viewModel.resetRedeem()
+                                showRedeem = true
+                            },
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
                             title = stringResource(R.string.settings_refresh_data),
                             onClick = viewModel::refresh,
                             insideMargin = PreferencePadding,
@@ -562,12 +576,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
     if (showFeedback) {
         FeedbackDialog(
-            note = feedbackNote,
-            onNoteChange = { feedbackNote = it },
+            state = feedbackState,
             busy = state.diagnosticsBusy,
             onDismiss = { showFeedback = false },
             onSubmit = {
-                viewModel.openFeedback(feedbackNote)
+                viewModel.openFeedback(feedbackState.text.toString())
                 showFeedback = false
             },
         )
@@ -579,6 +592,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismiss = { showLogs = false },
             onCopy = { viewModel.copyLogText(logText) },
             onShare = { viewModel.shareLogText(logText) },
+        )
+    }
+    if (showRedeem) {
+        RedeemDialog(
+            state = redeemState,
+            busy = state.redeemBusy,
+            success = state.redeemSuccess,
+            result = state.redeemResult,
+            onDismiss = { showRedeem = false },
+            onSubmit = { viewModel.redeemCode(redeemState.text.toString()) },
         )
     }
     if (confirmClearLogs) {

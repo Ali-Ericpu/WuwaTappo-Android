@@ -16,6 +16,7 @@ import com.rainccup.wuwatappo.core.network.AppearanceRequest
 import com.rainccup.wuwatappo.core.network.ChestOpenRequest
 import com.rainccup.wuwatappo.core.network.PresetCreateRequest
 import com.rainccup.wuwatappo.core.network.PresetUpdateRequest
+import com.rainccup.wuwatappo.core.network.RedeemRequest
 import com.rainccup.wuwatappo.core.network.RoomJoinRequest
 import com.rainccup.wuwatappo.core.network.RoomPublicRequest
 import com.rainccup.wuwatappo.core.network.SynthesisRequest
@@ -211,6 +212,12 @@ class TappoRepository(
             }
         } finally {
             chestStateMutex.withLock { chestsInFlight.remove(place) }
+        }
+    }
+
+    suspend fun useRedeem(code: String): Boolean = withContext(Dispatchers.IO) {
+        call { api.useRedeem(RedeemRequest(code.trim())) }.also { success ->
+            Telemetry.event("redeem.used", "success" to success)
         }
     }
 

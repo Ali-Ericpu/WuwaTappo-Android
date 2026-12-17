@@ -22,6 +22,7 @@ import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.diagnostics.FeedbackHandoff
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
+import com.rainccup.wuwatappo.core.model.ApiException
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
@@ -72,6 +73,9 @@ data class SettingsUiState(
     val diagnosticsBusy: Boolean = false,
     val logCount: Int = 0,
     val update: UpdateUiState = UpdateUiState(),
+    val redeemBusy: Boolean = false,
+    val redeemSuccess: Boolean = false,
+    val redeemResult: UiMessage? = null,
     val message: UiMessage? = null,
 )
 
@@ -419,6 +423,63 @@ class SettingsViewModel(
                 imageLoader.diskCache?.clear()
             }
             postMessage(R.string.settings_cache_cleared)
+        }
+    }
+
+    fun redeemCode(code: String) {
+        val trimmed = code.trim()
+        if (trimmed.isBlank()) {
+            state.update {
+                it.copy(
+                    redeemResult = UiMessage.Resource(R.string.redeem_empty),
+                    redeemSuccess = false,
+                )
+            }
+            return
+        }
+        if (state.value.redeemBusy) return
+        Telemetry.event("redeem.request")
+        state.update {
+            it.copy(redeemBusy = true, redeemResult = null, redeemSuccess = false)
+        }
+        viewModelScope.launch {
+            runCatching { repository.useRedeem(trimmed) }
+                .onSuccess { success ->
+                    state.update {
+                        it.copy(
+                            redeemBusy = false,
+                            redeemSuccess = success,
+                            redeemResult = UiMessage.Resource(
+                                if (success) R.string.redeem_success else R.string.redeem_invalid
+                            ),
+                        )
+                    }
+                    if (success) {
+                        runCatching { repository.refreshMe() }
+                        runCatching { repository.refreshBag() }
+                    }
+                }
+                .onFailure { error ->
+                    val message = if ((error as? ApiException)?.code == 60004) {
+                        UiMessage.Resource(R.string.redeem_invalid)
+                    } else {
+                        error.toUiMessage()
+                    }
+                    state.update {
+                        it.copy(
+                            redeemBusy = false,
+                            redeemSuccess = false,
+                            redeemResult = message,
+                        )
+                    }
+                    Telemetry.failure("redeem", error)
+                }
+        }
+    }
+
+    fun resetRedeem() {
+        state.update {
+            it.copy(redeemBusy = false, redeemSuccess = false, redeemResult = null)
         }
     }
 
