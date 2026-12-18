@@ -18,10 +18,14 @@ import com.rainccup.wuwatappo.core.ui.toUiMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val ROOM_RECONNECT_TIMEOUT_MILLIS = 15_000L
 
 /**
  * 怪盗模式的单次点击判定：只在房间内、开关开启、且点击来自其他玩家时计入。
@@ -96,9 +100,9 @@ class RoomViewModel(
                 if (!syncedFromProfile && profileMe.roomNo.isNotBlank() &&
                     state.value.room.roomNo.isBlank()
                 ) {
-                    // 应用启动时不再自动恢复旧房间；把服务端遗留的房间主动退掉。
+                    // 应用启动/重新登录时先尝试恢复旧房间，失败后再退出并提示。
                     syncedFromProfile = true
-                    cleanupStaleRoom(profileMe.roomNo)
+                    reconnectStaleRoom(profileMe.roomNo)
                 }
             }
         }
@@ -283,6 +287,43 @@ class RoomViewModel(
             )
         }
         viewModelScope.launch { runCatching { repository.refreshMe() } }
+    }
+
+    private fun reconnectStaleRoom(roomNo: String) {
+        Telemetry.event("room.reconnect.start", "room" to LogFormat.maskId(roomNo))
+        leavingRoom = false
+        lastLeftRoom = roomNo
+        state.update { it.copy(room = RoomState(roomNo = roomNo)) }
+        viewModelScope.launch {
+            val online = withTimeoutOrNull(ROOM_RECONNECT_TIMEOUT_MILLIS.milliseconds) {
+                socket.status.first { it == ClickSocket.Status.Online }
+            } != null
+            if (state.value.room.roomNo != roomNo) return@launch
+            if (!online) {
+                failRoomReconnect(roomNo)
+                return@launch
+            }
+            socket.joinRoom(roomNo)
+            val connected = withTimeoutOrNull(ROOM_RECONNECT_TIMEOUT_MILLIS.milliseconds) {
+                combine(socket.status, socket.members) { status, members ->
+                    status == ClickSocket.Status.Online && members.isNotEmpty()
+                }.first { it }
+            } != null
+            // 等待期间用户可能已经主动离开或开了新房间，不要误处理旧房间。
+            if (state.value.room.roomNo != roomNo) return@launch
+            if (connected) {
+                Telemetry.event("room.reconnect.success", "room" to LogFormat.maskId(roomNo))
+                runCatching { repository.refreshMe() }
+            } else {
+                failRoomReconnect(roomNo)
+            }
+        }
+    }
+
+    private fun failRoomReconnect(roomNo: String) {
+        Telemetry.event("room.reconnect.failed", "room" to LogFormat.maskId(roomNo))
+        cleanupStaleRoom(roomNo)
+        postMessage(R.string.room_reconnect_failed)
     }
 
     private fun cleanupStaleRoom(roomNo: String) {
