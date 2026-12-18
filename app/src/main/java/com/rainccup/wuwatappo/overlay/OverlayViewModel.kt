@@ -168,9 +168,14 @@ class OverlayViewModel(
             // 宿主 ComposeView 在前后台切换时可能重建，眨眼由 ViewModel 驱动。
             try {
                 while (isActive) {
-                    delay(BLINK_INTERVAL_MILLIS)
+                    delay(
+                        Random.nextLong(
+                            BLINK_INTERVAL_MIN_MILLIS,
+                            BLINK_INTERVAL_MAX_MILLIS + 1,
+                        ).milliseconds
+                    )
                     state.update { it.copy(blinking = true) }
-                    delay(BLINK_DURATION_MILLIS)
+                    delay(BLINK_DURATION_MILLIS.milliseconds)
                     state.update { it.copy(blinking = false) }
                 }
             } finally {
@@ -331,7 +336,7 @@ class OverlayViewModel(
         state.update { it.copy(reward = result) }
         rewardJob?.cancel()
         rewardJob = viewModelScope.launch {
-            delay(REWARD_DURATION_MILLIS)
+            delay(REWARD_DURATION_MILLIS.milliseconds)
             state.update { it.copy(reward = null) }
         }
     }
@@ -350,7 +355,8 @@ class OverlayViewModel(
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
         const val REWARD_DURATION_MILLIS = 2_500L
-        const val BLINK_INTERVAL_MILLIS = 5_000L
+        const val BLINK_INTERVAL_MIN_MILLIS = 4_000L
+        const val BLINK_INTERVAL_MAX_MILLIS = 6_000L
         const val BLINK_DURATION_MILLIS = 120L
     }
 }

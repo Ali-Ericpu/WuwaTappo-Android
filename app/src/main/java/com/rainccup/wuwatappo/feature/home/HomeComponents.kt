@@ -111,7 +111,8 @@ internal fun CooldownBubble(
 }
 
 private const val TAP_FRAME_MILLIS = 80L
-private const val BLINK_INTERVAL_MILLIS = 5_000L
+private const val BLINK_INTERVAL_MIN_MILLIS = 4_000L
+private const val BLINK_INTERVAL_MAX_MILLIS = 6_000L
 private const val BLINK_DURATION_MILLIS = 120L
 private const val ACCESSORY_DROP_FRACTION = 0.04f
 private const val ART_CANVAS_SIZE = 560
@@ -183,7 +184,12 @@ internal fun CharacterStage(
         if (blinkOverride != null || frames.size < 2) return@LaunchedEffect
         try {
             while (isActive) {
-                delay(BLINK_INTERVAL_MILLIS.milliseconds)
+                delay(
+                    Random.nextLong(
+                        BLINK_INTERVAL_MIN_MILLIS,
+                        BLINK_INTERVAL_MAX_MILLIS + 1,
+                    ).milliseconds
+                )
                 localBlinking = true
                 delay(BLINK_DURATION_MILLIS.milliseconds)
                 localBlinking = false
