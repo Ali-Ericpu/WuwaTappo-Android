@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,26 +17,26 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.asText
 import kotlinx.coroutines.delay
@@ -399,30 +398,7 @@ fun LoadingBar() {
 }
 
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null) {
-    Column {
-        Text(
-            title,
-            color = MiuixTheme.colorScheme.onBackground,
-            style = MiuixTheme.textStyles.title1,
-        )
-        if (subtitle != null) {
-            Text(
-                subtitle,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 11.sp,
-            )
-        }
-    }
-}
-
-@Composable
-fun LoadingHint(text: String = stringResource(R.string.common_loading)) {
-    EmptyHint(text)
-}
-
-@Composable
-fun BoxScope.ToastMessage(
+fun ToastMessage(
     message: UiMessage?,
     onConsumed: () -> Unit,
     modifier: Modifier = Modifier,
@@ -430,22 +406,30 @@ fun BoxScope.ToastMessage(
     if (message == null) return
     val text = message.asText()
     LaunchedEffect(text) {
-        delay(2_200.milliseconds)
+        delay(3_000.milliseconds)
         onConsumed()
     }
-    Card(
-        modifier = modifier,
-        cornerRadius = 14.dp,
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        colors = CardDefaults.defaultColors(
-            color = MiuixTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MiuixTheme.colorScheme.onSurface,
-        ),
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .widthIn(max = 340.dp)
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(Color.White)
+            .border(
+                1.dp,
+                MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
+                shape,
+            )
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 12.sp,
+            color = Color.Black,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
         )
     }
 }
