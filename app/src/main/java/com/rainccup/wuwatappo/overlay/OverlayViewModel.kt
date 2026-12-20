@@ -116,9 +116,14 @@ class OverlayViewModel(
             clickCounter.clicks.collect { clicks -> state.update { it.copy(clicks = maxOf(it.clicks, clicks)) } }
         }
         viewModelScope.launch {
+            clickCounter.consumed.collect { consumed ->
+                state.update { it.copy(consume = maxOf(it.consume, consumed)) }
+            }
+        }
+        viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) return@collect
-                clickCounter.syncFromServer(me.totalClickCount)
+                clickCounter.syncFromServer(me.totalClickCount, me.totalClickConsume)
                 state.update {
                     it.copy(
                         me = me,
@@ -264,11 +269,9 @@ class OverlayViewModel(
                         },
                         totalClickConsume = me.totalClickConsume + result.clickConsume,
                     )
+                    clickCounter.spend(result.clickConsume.toLong())
                     state.update {
-                        it.copy(
-                            me = updated,
-                            consume = it.consume + result.clickConsume,
-                        )
+                        it.copy(me = updated)
                     }
                     runCatching { repository.refreshMe() }
                     runCatching { repository.refreshBag() }

@@ -29,6 +29,10 @@ class ClickCounter(private val socket: ClickSocket) {
     val clicks: StateFlow<Long>
         field = MutableStateFlow(0L)
 
+    /** 已消耗的点击总数，与 [clicks] 一起供首页和悬浮窗共享。 */
+    val consumed: StateFlow<Long>
+        field = MutableStateFlow(0L)
+
     private val tapEventFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 32)
     val tapEvents: SharedFlow<Unit> = tapEventFlow.asSharedFlow()
 
@@ -112,8 +116,20 @@ class ClickCounter(private val socket: ClickSocket) {
         Telemetry.event("clicks.manual_taps", "enabled" to enabled)
     }
 
-    fun syncFromServer(total: Long) {
+    /** 开箱成功时立即扣除消耗，避免首页与悬浮窗各自维护导致不同步。 */
+    fun spend(amount: Long) {
+        if (amount <= 0) return
+        consumed.update { it + amount }
+        Telemetry.event(
+            "clicks.consumed",
+            "amount" to amount,
+            "total" to consumed.value,
+        )
+    }
+
+    fun syncFromServer(total: Long, totalConsumed: Long) {
         clicks.update { maxOf(it, total) }
+        consumed.update { maxOf(it, totalConsumed) }
     }
 
     private companion object {
@@ -122,6 +138,7 @@ class ClickCounter(private val socket: ClickSocket) {
 
     fun reset() {
         clicks.value = 0
+        consumed.value = 0
         lastReported = 0
         lastReportAt = 0
         Telemetry.event("clicks.reset")

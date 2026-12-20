@@ -80,6 +80,11 @@ class HomeViewModel(
             clickCounter.clicks.collect { clicks -> state.update { it.copy(clicks = maxOf(it.clicks, clicks)) } }
         }
         viewModelScope.launch {
+            clickCounter.consumed.collect { consumed ->
+                state.update { it.copy(consume = maxOf(it.consume, consumed)) }
+            }
+        }
+        viewModelScope.launch {
             repository.me.collect { me ->
                 if (me == null) {
                     appearanceJob?.cancel()
@@ -87,7 +92,7 @@ class HomeViewModel(
                     state.update { it.copy(me = null, reward = null, appearance = null) }
                     return@collect
                 }
-                clickCounter.syncFromServer(me.totalClickCount)
+                clickCounter.syncFromServer(me.totalClickCount, me.totalClickConsume)
                 state.update { current ->
                     current.copy(
                         me = me,
@@ -215,11 +220,11 @@ class HomeViewModel(
                         },
                         totalClickConsume = me.totalClickConsume + result.clickConsume,
                     )
+                    clickCounter.spend(result.clickConsume.toLong())
                     state.update {
                         it.copy(
                             busy = false,
                             me = updated,
-                            consume = it.consume + result.clickConsume,
                             reward = reward,
                         )
                     }
@@ -426,11 +431,12 @@ class HomeViewModel(
 
     private suspend fun refreshUser() {
         runCatching { repository.refreshMe() }.onSuccess { me ->
-            clickCounter.syncFromServer(me.totalClickCount)
+            clickCounter.syncFromServer(me.totalClickCount, me.totalClickConsume)
             state.update {
                 it.copy(
                     me = me,
                     clicks = maxOf(it.clicks, me.totalClickCount),
+                    consume = maxOf(it.consume, me.totalClickConsume),
                 )
             }
         }
