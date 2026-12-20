@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
+import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
@@ -60,6 +63,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.model.ChestResult
 import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
 
@@ -329,23 +333,17 @@ fun HomeScreen(viewModel: HomeViewModel) {
         )
     }
 
-    state.reward?.let { reward ->
+    val queuedRewards = state.backgroundRewards
+    val rewardsToShow = queuedRewards.ifEmpty { listOfNotNull(state.reward) }
+    if (rewardsToShow.isNotEmpty()) {
         RewardDialog(
-            title = stringResource(
-                when (reward.assetType) {
-                    "character_skin" -> R.string.reward_character
-                    "accessory" -> R.string.reward_accessory
-                    "emote" -> R.string.reward_emote
-                    else -> R.string.reward_default
-                }
-            ),
-            name = resolver.rewardName(reward.assetType, reward.assetName)
-                ?: stringResource(R.string.common_id_format, reward.assetId),
-            rarity = reward.rarity,
-            imageUrl = resolver.rewardImageUrl(reward.assetId, reward.assetName),
-            fallbackUrl = resolver.fallbackForName(reward.assetName),
-            isNew = reward.isNew,
-            onDismiss = viewModel::dismissReward,
+            rewards = rewardsToShow,
+            resolver = resolver,
+            onDismiss = if (queuedRewards.isNotEmpty()) {
+                viewModel::dismissBackgroundRewards
+            } else {
+                viewModel::dismissReward
+            },
         )
     }
 }
@@ -397,66 +395,156 @@ private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit) {
 
 @Composable
 private fun RewardDialog(
-    title: String,
-    name: String,
-    rarity: String,
-    imageUrl: String?,
-    fallbackUrl: String?,
-    isNew: Boolean,
+    rewards: List<ChestResult>,
+    resolver: AssetResolver,
     onDismiss: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val pagerState = rememberPagerState(pageCount = { rewards.size })
+    val scope = rememberCoroutineScope()
     WuwaDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                title,
-                color = colors.onSurfaceVariantSummary,
-                fontSize = 12.sp,
-                letterSpacing = 2.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(rarityBackground(rarity)),
-            ) {
-                RemoteImage(
-                    url = imageUrl,
-                    fallbackUrl = fallbackUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
-                    showPlaceholder = imageUrl != null,
-                    showBackground = false,
-                    fallbackText = name,
-                )
-                if (isNew) {
-                    NewItemTag(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
+                    .height(340.dp),
+            ) { page ->
+                RewardPage(reward = rewards[page], resolver = resolver)
+            }
+            if (rewards.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "‹",
+                        color = if (pagerState.currentPage > 0) {
+                            colors.primary
+                        } else {
+                            colors.onSurfaceVariantSummary.copy(alpha = 0.3f)
+                        },
+                        fontSize = 26.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(enabled = pagerState.currentPage > 0) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rewards.indices.forEach { index ->
+                            Box(
+                                Modifier
+                                    .size(if (index == pagerState.currentPage) 7.dp else 5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (index == pagerState.currentPage) {
+                                            colors.primary
+                                        } else {
+                                            colors.outline.copy(alpha = 0.4f)
+                                        }
+                                    )
+                            )
+                        }
+                    }
+                    Text(
+                        "›",
+                        color = if (pagerState.currentPage < rewards.lastIndex) {
+                            colors.primary
+                        } else {
+                            colors.onSurfaceVariantSummary.copy(alpha = 0.3f)
+                        },
+                        fontSize = 26.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(enabled = pagerState.currentPage < rewards.lastIndex) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text(name, color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            ValueTag(
-                text = stringResource(
-                    com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes(rarity)
-                ),
-                color = com.rainccup.wuwatappo.core.designsystem.theme.rarityColor(rarity),
-            )
             Spacer(Modifier.height(16.dp))
-            com.rainccup.wuwatappo.core.designsystem.component.GoldButton(
+            GoldButton(
                 text = stringResource(R.string.reward_accept),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+@Composable
+private fun RewardPage(
+    reward: ChestResult,
+    resolver: AssetResolver,
+) {
+    val colors = MiuixTheme.colorScheme
+    val title = stringResource(
+        when (reward.assetType) {
+            "character_skin" -> R.string.reward_character
+            "accessory" -> R.string.reward_accessory
+            "emote" -> R.string.reward_emote
+            else -> R.string.reward_default
+        }
+    )
+    val name = resolver.rewardName(reward.assetType, reward.assetName)
+        ?: stringResource(R.string.common_id_format, reward.assetId)
+    val imageUrl = resolver.rewardImageUrl(reward.assetId, reward.assetName)
+    val fallbackUrl = resolver.fallbackForName(reward.assetName)
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            title,
+            color = colors.onSurfaceVariantSummary,
+            fontSize = 12.sp,
+            letterSpacing = 2.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(rarityBackground(reward.rarity)),
+        ) {
+            RemoteImage(
+                url = imageUrl,
+                fallbackUrl = fallbackUrl,
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(16.dp),
+                showPlaceholder = imageUrl != null,
+                showBackground = false,
+                fallbackText = name,
+            )
+            if (reward.isNew) {
+                NewItemTag(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(name, color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        ValueTag(
+            text = stringResource(
+                com.rainccup.wuwatappo.core.designsystem.theme.rarityLabelRes(reward.rarity)
+            ),
+            color = com.rainccup.wuwatappo.core.designsystem.theme.rarityColor(reward.rarity),
+        )
     }
 }

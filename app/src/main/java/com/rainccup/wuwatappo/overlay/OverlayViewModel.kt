@@ -2,8 +2,10 @@ package com.rainccup.wuwatappo.overlay
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rainccup.wuwatappo.core.data.AppForegroundState
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
@@ -74,6 +76,8 @@ class OverlayViewModel(
     private val clickCounter: ClickCounter,
     private val lootHistory: LootHistoryRepository,
     private val socket: ClickSocket,
+    private val backgroundRewards: BackgroundRewardStore,
+    private val appForeground: AppForegroundState,
 ) : ViewModel() {
 
     val state: StateFlow<OverlayUiState>
@@ -252,7 +256,9 @@ class OverlayViewModel(
                     openInFlight = false
                     lastOpenAt = System.currentTimeMillis()
                     val isNew = bagBefore.none { it.assetId == result.assetId }
-                    showReward(result.copy(isNew = isNew))
+                    val reward = result.copy(isNew = isNew)
+                    if (!appForeground.foreground.value) backgroundRewards.add(reward)
+                    showReward(reward)
                     viewModelScope.launch {
                         lootHistory.add(
                             LootRecord(

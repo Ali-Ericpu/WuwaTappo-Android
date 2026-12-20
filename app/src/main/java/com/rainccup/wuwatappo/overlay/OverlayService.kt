@@ -40,7 +40,6 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.savedstate.SavedStateRegistry
@@ -53,6 +52,7 @@ import com.rainccup.wuwatappo.accessibility.ClickAccessibilityService
 import com.rainccup.wuwatappo.core.data.AppForegroundState
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.FullscreenState
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
@@ -145,6 +145,8 @@ class OverlayService : Service() {
                         clickCounter = getKoin().get<ClickCounter>(),
                         lootHistory = getKoin().get<LootHistoryRepository>(),
                         socket = getKoin().get<ClickSocket>(),
+                        backgroundRewards = getKoin().get<BackgroundRewardStore>(),
+                        appForeground = getKoin().get<AppForegroundState>(),
                     )
                 }
             },

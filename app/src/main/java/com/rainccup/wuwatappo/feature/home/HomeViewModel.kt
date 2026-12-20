@@ -3,7 +3,9 @@ package com.rainccup.wuwatappo.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
+import com.rainccup.wuwatappo.core.data.AppForegroundState
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
+import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
@@ -40,6 +42,7 @@ data class HomeUiState(
     val online: Boolean = false,
     val appearance: Appearance? = null,
     val reward: ChestResult? = null,
+    val backgroundRewards: List<ChestResult> = emptyList(),
     val busy: Boolean = false,
     val message: UiMessage? = null,
 ) {
@@ -61,6 +64,8 @@ class HomeViewModel(
     private val clickCounter: ClickCounter,
     private val lootHistory: LootHistoryRepository,
     private val socket: ClickSocket,
+    private val backgroundRewards: BackgroundRewardStore,
+    private val appForeground: AppForegroundState,
 ) : ViewModel() {
 
     val state: StateFlow<HomeUiState>
@@ -114,6 +119,11 @@ class HomeViewModel(
         }
         viewModelScope.launch {
             repository.bag.collect { bag -> state.update { it.copy(bag = bag) } }
+        }
+        viewModelScope.launch {
+            backgroundRewards.rewards.collect { rewards ->
+                state.update { it.copy(backgroundRewards = rewards) }
+            }
         }
         viewModelScope.launch {
             repository.presets.collect { presets -> state.update { it.copy(presets = presets) } }
@@ -221,11 +231,13 @@ class HomeViewModel(
                         totalClickConsume = me.totalClickConsume + result.clickConsume,
                     )
                     clickCounter.spend(result.clickConsume.toLong())
+                    val showNow = appForeground.foreground.value
+                    if (!showNow) backgroundRewards.add(reward)
                     state.update {
                         it.copy(
                             busy = false,
                             me = updated,
-                            reward = reward,
+                            reward = if (showNow) reward else it.reward,
                         )
                     }
                     refreshUser()
@@ -241,6 +253,10 @@ class HomeViewModel(
 
     fun dismissReward() {
         state.update { it.copy(reward = null) }
+    }
+
+    fun dismissBackgroundRewards() {
+        backgroundRewards.clear()
     }
 
     fun toggleAutoClaim(enabled: Boolean) {

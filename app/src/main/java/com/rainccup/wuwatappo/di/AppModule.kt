@@ -9,6 +9,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.rainccup.wuwatappo.AppViewModel
 import com.rainccup.wuwatappo.core.data.AppForegroundState
+import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
@@ -51,6 +52,7 @@ val appModule = module {
     single { DeviceIdentity(androidContext()) }
     single { SessionHolder() }
     single { AppForegroundState() }
+    single { BackgroundRewardStore() }
 
     single { NetworkModule(get(), get()) }
     single { get<NetworkModule>().json }
@@ -120,6 +122,8 @@ val appModule = module {
             clickCounter = get(),
             lootHistory = get(),
             socket = get(),
+            backgroundRewards = get(),
+            appForeground = get(),
         )
     }
     viewModel { CollectionViewModel(get(), get(), get()) }
@@ -148,6 +152,7 @@ val appModule = module {
             names = get(),
             clickCounter = get(),
             socket = get(),
+            backgroundRewards = get(),
         )
     }
 }

@@ -3,6 +3,7 @@ package com.rainccup.wuwatappo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AssetCatalogRepository
+import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
@@ -30,6 +31,7 @@ class AppViewModel(
     private val names: NameRepository,
     private val clickCounter: ClickCounter,
     private val socket: ClickSocket,
+    private val backgroundRewards: BackgroundRewardStore,
 ) : ViewModel() {
 
     val session = sessionRepository.session
@@ -43,6 +45,7 @@ class AppViewModel(
                     Telemetry.event("session.cleared")
                     socket.stop()
                     clickCounter.reset()
+                    backgroundRewards.clear()
                     tappo.clear()
                 } else {
                     Telemetry.event(
@@ -59,18 +62,6 @@ class AppViewModel(
                 if (!socket.joinedRoom.value.isNullOrBlank()) socket.broadcastTap()
             }
         }
-    }
-
-    fun setDarkTheme(enabled: Boolean) {
-        Telemetry.event("settings.dark_theme", "enabled" to enabled)
-        viewModelScope.launch { settings.setDarkTheme(enabled) }
-    }
-
-    fun logout() {
-        Telemetry.event("session.logout")
-        socket.stop()
-        sessionRepository.logout()
-        tappo.clear()
     }
 
     /**
