@@ -283,6 +283,14 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             insideMargin = PreferencePadding,
                         )
                         SwitchPreference(
+                            title = stringResource(R.string.settings_overlay_show_chest_reward),
+                            summary = stringResource(R.string.settings_overlay_show_chest_reward_desc),
+                            checked = state.overlayShowChestReward,
+                            onCheckedChange = viewModel::setOverlayShowChestReward,
+                            switchColors = preferenceSwitchColors(),
+                            insideMargin = PreferencePadding,
+                        )
+                        SwitchPreference(
                             title = stringResource(R.string.settings_overlay_notification),
                             summary = stringResource(R.string.settings_overlay_notification_desc),
                             checked = state.overlayNotification,

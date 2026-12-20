@@ -45,6 +45,7 @@ data class OverlayUiState(
     val autoReplenishClicks: Boolean = false,
     val chestVisibility: ChestVisibility = ChestVisibility.READY,
     val showClickCount: Boolean = true,
+    val showChestReward: Boolean = true,
     val blinking: Boolean = false,
     val darkTheme: Boolean = false,
     val reward: ChestResult? = null,
@@ -141,6 +142,16 @@ class OverlayViewModel(
         viewModelScope.launch {
             settings.autoReplenishClicks.collect { enabled ->
                 state.update { it.copy(autoReplenishClicks = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.overlayShowChestReward.collect { enabled ->
+                if (!enabled) {
+                    rewardJob?.cancel()
+                    state.update { it.copy(showChestReward = false, reward = null) }
+                } else {
+                    state.update { it.copy(showChestReward = true) }
+                }
             }
         }
         viewModelScope.launch {
@@ -339,12 +350,17 @@ class OverlayViewModel(
      * 随机展示开箱结果，2.5 秒后自动收起，不阻塞悬浮窗其他交互。
      */
     private fun showReward(result: ChestResult) {
+        if (!state.value.showChestReward) return
         state.update { it.copy(reward = result) }
         rewardJob?.cancel()
         rewardJob = viewModelScope.launch {
             delay(REWARD_DURATION_MILLIS.milliseconds)
             state.update { it.copy(reward = null) }
         }
+    }
+
+    fun dismissReward() {
+        state.update { it.copy(reward = null) }
     }
 
     private fun nextChest(me: Me?, now: Long, available: Long): String? {

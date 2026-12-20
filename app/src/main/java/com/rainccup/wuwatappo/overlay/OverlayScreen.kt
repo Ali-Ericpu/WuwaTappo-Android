@@ -1,8 +1,14 @@
 package com.rainccup.wuwatappo.overlay
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -47,14 +54,17 @@ import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
+import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
+import com.rainccup.wuwatappo.core.model.ChestResult
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.feature.home.CharacterStage
 import com.rainccup.wuwatappo.feature.home.formatDuration
 import com.rainccup.wuwatappo.feature.home.formatNumber
 import org.koin.compose.koinInject
 
 /**
- * 悬浮窗内容：角色立绘、点击计数、宝箱按钮和短暂的开箱奖励。
+ * 悬浮窗内容：角色立绘、点击计数、宝箱按钮和开箱奖励。
  *
  * 所有尺寸按 [OverlayUiState.overlayScale] 缩放，窗口本身保持最大尺寸；
  * 点击/拖动通过回调交给 OverlayService 和 OverlayViewModel。
@@ -68,11 +78,16 @@ fun OverlayScreen(
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onChest: (String) -> Unit,
+    onDismissReward: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tapPulse by remember { mutableIntStateOf(0) }
     var emotes by remember { mutableStateOf<List<EmoteBurst>>(emptyList()) }
     var nextEmoteSeed by remember { mutableLongStateOf(0L) }
+    var lastReward by remember { mutableStateOf<ChestResult?>(null) }
+    LaunchedEffect(state.reward) {
+        if (state.reward != null) lastReward = state.reward
+    }
 
     LaunchedEffect(tapEvents) {
         tapEvents.collect { tapPulse += 1 }
@@ -170,6 +185,34 @@ fun OverlayScreen(
                     }
                 }
             }
+            AnimatedVisibility(
+                visible = state.reward != null && state.showChestReward,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp, top = 32.dp),
+                enter = fadeIn(tween(180)) +
+                    slideInVertically(
+                        animationSpec = tween(220),
+                        initialOffsetY = { it },
+                    ) +
+                    scaleIn(
+                        animationSpec = tween(320),
+                        initialScale = 0.75f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                    ),
+                exit = fadeOut(tween(180)) + scaleOut(
+                    animationSpec = tween(180),
+                    targetScale = 0.85f,
+                ),
+            ) {
+                val reward = state.reward ?: lastReward
+                reward?.let {
+                    OverlayRewardCard(
+                        reward = it,
+                        onDismiss = onDismissReward,
+                    )
+                }
+            }
             if (state.showClickCount) {
                 Row(
                     modifier = Modifier
@@ -195,6 +238,46 @@ fun OverlayScreen(
 }
 
 private data class EmoteBurst(val emoteId: Long, val seed: Long)
+
+@Composable
+private fun OverlayRewardCard(
+    reward: ChestResult,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val resolver = koinInject<AssetResolver>()
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier
+            .size(88.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(rarityBackground(reward.rarity))
+            .border(1.dp, colors.outline, RoundedCornerShape(12.dp))
+            .clickable(onClick = onDismiss),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(4.dp)
+        ) {
+            RemoteImage(
+                url = resolver.rewardImageUrl(reward.assetId, reward.assetName),
+                fallbackUrl = resolver.fallbackForName(reward.assetName),
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(9.dp),
+                showBackground = false,
+                fallbackText = resolver.rewardName(reward.assetType, reward.assetName),
+            )
+            if (reward.isNew) {
+                NewItemTag(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun FloatingEmote(

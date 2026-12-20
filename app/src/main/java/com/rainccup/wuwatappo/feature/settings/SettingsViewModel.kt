@@ -60,6 +60,7 @@ data class SettingsUiState(
     val overlayTouchThrough: Boolean = false,
     val overlayAutoHideFullscreen: Boolean = false,
     val overlayNotification: Boolean = true,
+    val overlayShowChestReward: Boolean = true,
     val emoteChance: Float = 0.30f,
     val screenClickListen: Boolean = false,
     val rootInputEnabled: Boolean = false,
@@ -210,6 +211,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settings.overlayNotification.collect { enabled ->
                 state.update { it.copy(overlayNotification = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.overlayShowChestReward.collect { enabled ->
+                state.update { it.copy(overlayShowChestReward = enabled) }
             }
         }
         viewModelScope.launch {
@@ -365,6 +371,11 @@ class SettingsViewModel(
     fun setOverlayNotification(enabled: Boolean) {
         Telemetry.event("settings.overlay_notification", "enabled" to enabled)
         viewModelScope.launch { settings.setOverlayNotification(enabled) }
+    }
+
+    fun setOverlayShowChestReward(enabled: Boolean) {
+        Telemetry.event("settings.overlay_show_chest_reward", "enabled" to enabled)
+        viewModelScope.launch { settings.setOverlayShowChestReward(enabled) }
     }
 
     fun setEmoteChance(chance: Float) {

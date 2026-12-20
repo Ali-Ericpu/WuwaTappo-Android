@@ -40,6 +40,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.savedstate.SavedStateRegistry
@@ -189,6 +190,7 @@ class OverlayService : Service() {
                             onDrag = { dx, dy -> dragBy(dx * scale, dy * scale) },
                             onDragEnd = ::onDragEnd,
                             onChest = viewModel::openChest,
+                            onDismissReward = viewModel::dismissReward,
                             modifier = Modifier
                                 .requiredSize(WIDTH_DP.dp, HEIGHT_DP.dp)
                                 .scale(scale),

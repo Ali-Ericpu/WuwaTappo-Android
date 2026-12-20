@@ -89,6 +89,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val overlayNotification: Flow<Boolean> =
         dataStore.data.map { it[PrefKeys.overlayNotification] ?: true }
 
+    val overlayShowChestReward: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.overlayShowChestReward] ?: true }
+
     val screenClickListen: Flow<Boolean> = dataStore.data.map { it[PrefKeys.screenClickListen] ?: false }
 
     /** 可选实验功能：用 root getevent 读取原始触摸，替代无障碍/手动点击。 */
@@ -189,6 +192,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setOverlayNotification(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.overlayNotification] = enabled }
+    }
+
+    suspend fun setOverlayShowChestReward(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.overlayShowChestReward] = enabled }
     }
 
     suspend fun setScreenClickListen(enabled: Boolean) {
