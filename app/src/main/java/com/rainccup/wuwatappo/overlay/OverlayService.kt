@@ -105,6 +105,7 @@ class OverlayService : Service() {
     private var appIsForeground = false
     private var hiddenForFullscreen = false
     private var notificationVisible = true
+    private var showNotification = true
     private var lastScreenFrame: ScreenFrame? = null
 
     @Volatile
@@ -218,6 +219,10 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 服务已在运行时再次 startForegroundService()，系统仍要求本次启动调用
+        // startForeground()；即使用户隐藏了通知，也必须先满足该要求再隐藏。
+        startForegroundCompat()
+        if (!showNotification) applyNotificationVisibility(false)
         when (intent?.action) {
             ACTION_STOP -> closeOverlay()
             ACTION_RESET -> resetPosition()
@@ -556,6 +561,7 @@ class OverlayService : Service() {
     }
 
     private fun applyNotificationVisibility(show: Boolean) {
+        showNotification = show
         if (show == notificationVisible) return
         if (show) {
             Telemetry.event("overlay.notification", "visible" to true)
