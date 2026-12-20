@@ -31,12 +31,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.asText
 import kotlinx.coroutines.delay
@@ -349,6 +351,24 @@ fun ValueTag(text: String, color: Color = MiuixTheme.colorScheme.primary) {
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(text, color = color, fontSize = 10.sp)
+    }
+}
+
+/** 首次获得的物品标识。 */
+@Composable
+fun NewItemTag(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(MiuixTheme.colorScheme.primary)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+    ) {
+        Text(
+            stringResource(R.string.item_new),
+            color = MiuixTheme.colorScheme.onPrimary,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

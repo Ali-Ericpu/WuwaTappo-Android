@@ -56,6 +56,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.ItemDetailDialog
 import com.rainccup.wuwatappo.core.designsystem.component.LoadingBar
+import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
@@ -444,6 +445,10 @@ private fun LootRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (record.isNew) {
+                    NewItemTag(Modifier)
+                    Spacer(Modifier.width(4.dp))
+                }
                 Text(
                     sourceLabel,
                     color = sourceColor,

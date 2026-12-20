@@ -91,6 +91,8 @@ data class SynthesisResult(
     val assetName: String,
     val assetType: String,
     val rarity: String,
+    /** 合成前背包中没有该物品，表示首次获得。 */
+    val isNew: Boolean = false,
 )
 
 data class ChestResult(
@@ -101,6 +103,8 @@ data class ChestResult(
     val clickConsume: Int,
     val leftNextTime: Long,
     val rightNextTime: Long,
+    /** 开箱前背包中没有该物品，表示首次获得。 */
+    val isNew: Boolean = false,
 )
 
 data class RoomMember(
@@ -150,4 +154,6 @@ data class LootRecord(
     val rarity: String,
     val createdAt: Long,
     val source: LootSource = LootSource.CHEST,
+    /** 获取时是否首次拥有该物品，用于掉落记录展示标识。 */
+    val isNew: Boolean = false,
 )

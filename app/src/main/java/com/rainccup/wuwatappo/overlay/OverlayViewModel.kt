@@ -212,6 +212,7 @@ class OverlayViewModel(
         val current = state.value
         if (openInFlight) return
         Telemetry.event("chest.request", "place" to place, "source" to "overlay")
+        val bagBefore = repository.bag.value
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > current.now) return
 
@@ -234,7 +235,8 @@ class OverlayViewModel(
                     }
                     openInFlight = false
                     lastOpenAt = System.currentTimeMillis()
-                    showReward(result)
+                    val isNew = bagBefore.none { it.assetId == result.assetId }
+                    showReward(result.copy(isNew = isNew))
                     viewModelScope.launch {
                         lootHistory.add(
                             LootRecord(
@@ -243,6 +245,7 @@ class OverlayViewModel(
                                 assetType = result.assetType,
                                 rarity = result.rarity,
                                 createdAt = lastOpenAt,
+                                isNew = isNew,
                             )
                         )
                     }

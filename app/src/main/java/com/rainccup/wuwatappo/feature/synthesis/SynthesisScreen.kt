@@ -44,6 +44,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.Chip
 import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
@@ -360,6 +361,13 @@ fun SynthesisScreen(
                         showBackground = false,
                         fallbackText = resolver.rewardName(result.assetType, result.assetName),
                     )
+                    if (result.isNew) {
+                        NewItemTag(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(

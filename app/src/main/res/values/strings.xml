@@ -6,9 +6,9 @@
     <string name="common_close">关闭</string>
     <string name="item_series_format">系列：%1$s</string>
     <string name="common_cancel">取消</string>
+    <string name="item_new">NEW</string>
     <string name="common_apply">应用</string>
     <string name="common_refresh">刷新</string>
-    <string name="common_loading">加载中…</string>
     <string name="common_id_format">#%1$d</string>
 
     <!-- login -->

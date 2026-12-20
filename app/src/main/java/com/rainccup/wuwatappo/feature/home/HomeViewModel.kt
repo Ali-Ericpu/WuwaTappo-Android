@@ -154,6 +154,7 @@ class HomeViewModel(
         val current = state.value
         if (current.busy) return
         Telemetry.event("chest.request", "place" to place)
+        val bagBefore = repository.bag.value
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
         if (chestAt > System.currentTimeMillis()) {
             postMessage(R.string.toast_chest_cooling)
@@ -185,6 +186,8 @@ class HomeViewModel(
                         return@onSuccess
                     }
                     lastOpenAt = System.currentTimeMillis()
+                    val isNew = bagBefore.none { it.assetId == result.assetId }
+                    val reward = result.copy(isNew = isNew)
                     viewModelScope.launch {
                         lootHistory.add(
                             LootRecord(
@@ -193,6 +196,7 @@ class HomeViewModel(
                                 assetType = result.assetType,
                                 rarity = result.rarity,
                                 createdAt = lastOpenAt,
+                                isNew = isNew,
                             )
                         )
                     }
@@ -216,7 +220,7 @@ class HomeViewModel(
                             busy = false,
                             me = updated,
                             consume = it.consume + result.clickConsume,
-                            reward = result,
+                            reward = reward,
                         )
                     }
                     refreshUser()

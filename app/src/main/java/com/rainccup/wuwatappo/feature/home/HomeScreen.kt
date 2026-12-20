@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
+import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
@@ -343,6 +344,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             rarity = reward.rarity,
             imageUrl = resolver.rewardImageUrl(reward.assetId, reward.assetName),
             fallbackUrl = resolver.fallbackForName(reward.assetName),
+            isNew = reward.isNew,
             onDismiss = viewModel::dismissReward,
         )
     }
@@ -400,6 +402,7 @@ private fun RewardDialog(
     rarity: String,
     imageUrl: String?,
     fallbackUrl: String?,
+    isNew: Boolean,
     onDismiss: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -431,6 +434,13 @@ private fun RewardDialog(
                     showBackground = false,
                     fallbackText = name,
                 )
+                if (isNew) {
+                    NewItemTag(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(name, color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

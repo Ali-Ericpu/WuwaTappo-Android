@@ -94,13 +94,20 @@ class CollectionViewModel(
             "mode" to if (sameLevel) "same_level" else "upgrade",
             "count" to assetIds.size,
         )
+        val bagBefore = repository.bag.value
         state.update { it.copy(synthesisBusy = true) }
         viewModelScope.launch {
             runCatching {
                 if (sameLevel) repository.synthesizeSameLevel(assetIds) else repository.synthesize(assetIds)
             }
                 .onSuccess { result ->
-                    state.update { it.copy(synthesisResult = result, synthesisBusy = false) }
+                    val isNew = bagBefore.none { it.assetId == result.assetId }
+                    state.update {
+                        it.copy(
+                            synthesisResult = result.copy(isNew = isNew),
+                            synthesisBusy = false,
+                        )
+                    }
                     viewModelScope.launch {
                         runCatching {
                             lootHistory.add(
@@ -111,6 +118,7 @@ class CollectionViewModel(
                                     rarity = result.rarity,
                                     createdAt = System.currentTimeMillis(),
                                     source = LootSource.SYNTHESIS,
+                                    isNew = isNew,
                                 )
                             )
                         }
