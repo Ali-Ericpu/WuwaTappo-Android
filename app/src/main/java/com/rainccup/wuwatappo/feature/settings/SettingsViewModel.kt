@@ -500,6 +500,23 @@ class SettingsViewModel(
         runCatching { context.startActivity(intent) }
     }
 
+    fun openQqGroup() {
+        val groupIntent = Intent(Intent.ACTION_VIEW, QQ_GROUP_JOIN_URL.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val opened = runCatching { context.startActivity(groupIntent) }.isSuccess
+        Telemetry.event("feedback.qq_group", "opened" to opened, "mode" to "qq_join")
+        if (opened) return
+        // QQ 未安装或系统无法处理加群 scheme 时，退回官方邀请页面。
+        val webIntent = Intent(Intent.ACTION_VIEW, QQ_GROUP_INVITE_URL.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val webOpened = runCatching { context.startActivity(webIntent) }.isSuccess
+        Telemetry.event("feedback.qq_group", "opened" to webOpened, "mode" to "web")
+        if (!webOpened) {
+            FeedbackHandoff.copy(context, QQ_GROUP_INVITE_URL)
+            postMessage(R.string.settings_qq_group_invite_failed)
+        }
+    }
+
     fun leaveRoom() {
         Telemetry.event("settings.room_leave")
         val roomNo = state.value.me?.roomNo.orEmpty()
@@ -789,3 +806,7 @@ class SettingsViewModel(
 }
 
 private const val GITHUB_URL = "https://github.com/Ali-Ericpu/WuwaTappo-Android"
+private const val QQ_GROUP_INVITE_URL = "https://qm.qq.com/q/MGg53C4HUA"
+private const val QQ_GROUP_JOIN_KEY = "SmrJ3I2OaLmrTwH5GUwbK3MUfWIxcMbg"
+private const val QQ_GROUP_JOIN_URL =
+    "mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26jump_from%3Dwebapi%26k%3D$QQ_GROUP_JOIN_KEY"

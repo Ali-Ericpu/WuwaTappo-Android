@@ -491,6 +491,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                             insideMargin = PreferencePadding,
                         )
                         ArrowPreference(
+                            title = stringResource(R.string.settings_qq_group),
+                            summary = stringResource(R.string.settings_qq_group_desc),
+                            onClick = viewModel::openQqGroup,
+                            insideMargin = PreferencePadding,
+                        )
+                        ArrowPreference(
                             title = stringResource(R.string.settings_diagnostics_copy),
                             summary = stringResource(R.string.settings_diagnostics_copy_desc),
                             onClick = viewModel::copyDiagnostics,

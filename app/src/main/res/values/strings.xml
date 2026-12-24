@@ -306,6 +306,9 @@
     <string name="settings_feedback_section">反馈与诊断</string>
     <string name="settings_feedback">问题反馈</string>
     <string name="settings_feedback_desc">附带设备信息与最近运行日志，方便定位问题</string>
+    <string name="settings_qq_group">QQ 群反馈</string>
+    <string name="settings_qq_group_desc">加入 QQ 群 1092857603 反馈</string>
+    <string name="settings_qq_group_invite_failed">无法打开 QQ 邀请链接，链接已复制</string>
     <string name="settings_diagnostics_copy">复制诊断信息</string>
     <string name="settings_diagnostics_copy_desc">包含版本、设备、开关状态和最近日志</string>
     <string name="settings_diagnostics_share">分享诊断信息</string>
