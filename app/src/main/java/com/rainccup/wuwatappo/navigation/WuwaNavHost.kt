@@ -133,7 +133,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
             ) {
                 WuwaBottomBar(currentRoute, backdrop) { route ->
                     if (backStack.lastOrNull() != route) {
-                        Telemetry.event("nav.tab", "route" to (route::class.simpleName ?: "unknown"))
+                        Telemetry.event("nav.tab", "route" to route.toString())
                         backStack.clear()
                         backStack.add(route)
                     }
