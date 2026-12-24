@@ -53,6 +53,8 @@ private const val TYPE_CHARACTER = "character_skin"
 private const val TYPE_ACCESSORY = "accessory"
 private const val TYPE_EMOTE = "emote"
 private const val EMOTE_SLOT_COUNT = 5
+private val PRESET_CARD_WIDTH = 86.dp
+private val PRESET_CARD_HEIGHT = 96.dp
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 
@@ -167,8 +169,6 @@ internal fun WardrobeDialog(
                             slot = slot,
                             name = resolver.characterName(preset.characterName)
                                 ?: preset.characterName,
-                            imageUrl = resolver.presetImageUrl(preset),
-                            fallbackUrl = resolver.fallbackForName(preset.characterName),
                             onClick = {
                                 onApplyPreset(preset)
                                 onDismiss()
@@ -383,8 +383,8 @@ private fun ServerEmptyPreset(
     val colors = MiuixTheme.colorScheme
     Column(
         Modifier
-            .width(76.dp)
-            .height(82.dp)
+            .width(PRESET_CARD_WIDTH)
+            .height(PRESET_CARD_HEIGHT)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.surfaceVariant)
             .border(1.dp, colors.outline, RoundedCornerShape(10.dp)),
@@ -417,16 +417,14 @@ private fun PresetCard(
     preset: Preset,
     slot: Int,
     name: String,
-    imageUrl: String?,
-    fallbackUrl: String?,
     onClick: () -> Unit,
     onReplace: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     Box(
-        Modifier
-            .width(76.dp)
-            .height(82.dp)
+        modifier = Modifier
+            .width(PRESET_CARD_WIDTH)
+            .height(PRESET_CARD_HEIGHT)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.surfaceVariant)
             .border(1.dp, colors.primary.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
@@ -434,12 +432,17 @@ private fun PresetCard(
             .padding(4.dp),
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            RemoteImage(
-                url = imageUrl,
-                fallbackUrl = fallbackUrl,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(7.dp),
-                showPlaceholder = false,
+            CharacterStage(
+                characterId = preset.characterAssetId,
+                characterName = preset.characterName,
+                accessoryId = preset.accessoryAssetId.takeIf { it > 0 },
+                accessoryName = preset.accessoryName,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(70.dp),
+                widthFraction = 0.95f,
+                heightFraction = 0.95f,
+                blinkOverride = false,
             )
             Text(
                 name,

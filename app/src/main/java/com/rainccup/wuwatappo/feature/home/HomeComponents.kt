@@ -268,7 +268,27 @@ internal fun CharacterStage(
     }
 }
 
-private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer, val bounds: IntArray?)
+private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer, val bounds: IntArray?) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as BitmapLayer
+
+        if (bitmap != other.bitmap) return false
+        if (art != other.art) return false
+        if (!bounds.contentEquals(other.bounds)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = bitmap.hashCode()
+        result = 31 * result + art.hashCode()
+        result = 31 * result + (bounds?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 private data class LoadedFrame(val body: BitmapLayer?, val head: BitmapLayer?) {
     val layers get() = listOfNotNull(body, head)
