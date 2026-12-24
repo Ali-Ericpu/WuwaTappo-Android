@@ -201,8 +201,26 @@ class OverlayService : Service() {
                 }
             }
         }
-        windowManager.addView(composeView, params)
-        viewAdded = true
+        val accessibilityHost = ClickAccessibilityService.instance
+        val addedToAccessibility = accessibilityHost != null && runCatching {
+            params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            accessibilityHost.addOverlay(composeView, params)
+        }.isSuccess
+        if (addedToAccessibility) {
+            viewAdded = true
+            hostedInAccessibility = true
+        } else {
+            params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            runCatching { windowManager.addView(composeView, params) }
+                .onSuccess {
+                    viewAdded = true
+                    hostedInAccessibility = false
+                }
+                .onFailure {
+                    AppLog.w(TAG, "failed to attach overlay", it)
+                    Telemetry.event("overlay.attach_failed")
+                }
+        }
         ClickAccessibilityService.hostListener = { serviceScope.launch { applyTouchFlags() } }
         AppLog.i(
             TAG,
@@ -405,8 +423,9 @@ class OverlayService : Service() {
     private fun applyTouchFlags() {
         val notTouchable = (touchThrough || appIsForeground || hiddenForFullscreen) && !editMode
         // Android 12+ caps alpha of an untrusted SAW containing FLAG_NOT_TOUCHABLE.
-        // Accessibility overlay is trusted, so use it while touch-through is active.
-        val useAccessibilityHost = notTouchable && ClickAccessibilityService.instance != null
+        // 使用无障碍宿主时可避免该限制；固定在无障碍可用时使用，而不是随
+        // 前台/后台切换反复 remove/addView，否则会闪一下。
+        val useAccessibilityHost = ClickAccessibilityService.instance != null
         if (viewAdded && useAccessibilityHost != hostedInAccessibility) {
             reattachWindow(useAccessibilityHost)
         }
