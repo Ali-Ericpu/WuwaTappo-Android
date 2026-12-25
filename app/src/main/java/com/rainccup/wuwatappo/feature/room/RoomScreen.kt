@@ -7,17 +7,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -28,39 +31,41 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.model.RoomMember
 import com.rainccup.wuwatappo.feature.home.CharacterStage
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.toClipEntry
-import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
 private fun roomCodeInput(): InputTransformation = InputTransformation {
@@ -79,6 +84,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
     val codeState = rememberTextFieldState()
     val coroutineScope = rememberCoroutineScope()
     val codeBringIntoView = remember { BringIntoViewRequester() }
+    val scrollState = rememberScrollState()
     val room = state.room
     val me = state.me
 
@@ -88,22 +94,24 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 .fillMaxSize()
                 .imePadding()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
+                .then(
+                    if (room.roomNo.isBlank()) {
+                        Modifier.verticalScroll(scrollState)
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
         ) {
-            Text(
-                stringResource(R.string.room_title),
-                color = MiuixTheme.colorScheme.onBackground,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                stringResource(R.string.room_subtitle),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(16.dp))
-
+            if (room.roomNo.isBlank()) {
+                Text(
+                    stringResource(R.string.room_title),
+                    color = MiuixTheme.colorScheme.onBackground,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
             if (room.roomNo.isBlank() && !me?.roomNo.isNullOrBlank()) {
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
@@ -188,16 +196,36 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 }
             } else {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.room_number, room.roomNo),
-                            color = MiuixTheme.colorScheme.onBackground,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Text(
+                                stringResource(R.string.room_number, room.roomNo),
+                                color = MiuixTheme.colorScheme.onBackground,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(
+                                painter = painterResource(R.drawable.ic_copy),
+                                contentDescription = stringResource(R.string.room_copy_code),
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            clipboard.setClipEntry(
+                                                ClipData.newPlainText(room.roomNo, room.roomNo)
+                                                    .toClipEntry()
+                                            )
+                                        }
+                                    }
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 stringResource(
@@ -225,17 +253,6 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             }
                         }
                     }
-                    GhostButton(
-                        stringResource(R.string.room_copy_code),
-                        onClick = {
-                            coroutineScope.launch {
-                                clipboard.setClipEntry(
-                                    ClipData.newPlainText(room.roomNo, room.roomNo).toClipEntry()
-                                )
-                            }
-                        },
-                        modifier = Modifier.height(36.dp),
-                    )
                     Spacer(Modifier.width(6.dp))
                     GhostButton(
                         stringResource(R.string.room_leave),
@@ -245,65 +262,36 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 }
 
                 Spacer(Modifier.height(12.dp))
-                SurfaceCard(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.room_phantom_title),
-                                color = MiuixTheme.colorScheme.onSurface,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                stringResource(R.string.room_phantom_desc),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontSize = 10.sp,
-                            )
-                        }
-                        Switch(
-                            checked = state.phantomThief,
-                            onCheckedChange = viewModel::setPhantomThief,
-                            colors = roomSwitchColors(),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .background(
+                            color = MiuixTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(10.dp)
+                ) {
+                    if (room.isOwner) {
+                        RoomSwitch(
+                            title = stringResource(R.string.room_public_title),
+                            summary = stringResource(R.string.room_public_desc),
+                            checked = room.isPublic,
+                            onCheckedChange = viewModel::setRoomPublic,
+                            enable = !room.publicBusy
                         )
                     }
-                }
-
-                if (room.isOwner) {
-                    Spacer(Modifier.height(12.dp))
-                    SurfaceCard(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(R.string.room_public_title),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    stringResource(R.string.room_public_desc),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    fontSize = 10.sp,
-                                )
-                            }
-                            Switch(
-                                checked = room.isPublic,
-                                onCheckedChange = viewModel::setRoomPublic,
-                                enabled = !room.publicBusy,
-                                colors = roomSwitchColors(),
-                            )
-                        }
-                    }
+                    RoomSwitch(
+                        title = stringResource(R.string.room_phantom_title),
+                        summary = stringResource(R.string.room_phantom_desc),
+                        checked = state.phantomThief,
+                        onCheckedChange = viewModel::setPhantomThief
+                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    stringResource(R.string.room_members_title),
+                    stringResource(R.string.room_note),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 11.sp,
                 )
@@ -316,69 +304,22 @@ fun RoomScreen(viewModel: RoomViewModel) {
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 } else {
-                    FlowRow(
-                        maxItemsInEachRow = 3,
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(100.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 120.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        room.members.forEach { member ->
+                        items(room.members, key = { it.userId }) { member ->
                             MemberCard(
                                 member = member,
                                 tapPulse = state.tapPulses[member.userId] ?: 0,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (room.members.size % 3 != 0) {
-                            repeat(3 - room.members.size % 3) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MiuixTheme.colorScheme.surface)
-                        .border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            stringResource(R.string.room_tap_title),
-                            color = MiuixTheme.colorScheme.primary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.room_tap_hint),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontSize = 10.sp,
-                        )
-                        if (room.lastTapBy.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                stringResource(R.string.room_tap_other, room.lastTapBy),
-                                color = successColor(),
-                                fontSize = 11.sp,
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.room_note),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 10.sp,
-                )
             }
-            Spacer(Modifier.height(20.dp))
         }
 
         ToastMessage(
@@ -410,7 +351,11 @@ private fun ActionCard(title: String, description: String, content: @Composable 
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(2.dp))
-            Text(description, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 10.sp)
+            Text(
+                text = description,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 10.sp
+            )
             Spacer(Modifier.height(12.dp))
             content()
         }
@@ -420,7 +365,8 @@ private fun ActionCard(title: String, description: String, content: @Composable 
 @Composable
 private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
-    val statusText = stringResource(if (member.online) R.string.room_online else R.string.room_offline)
+    val statusText =
+        stringResource(if (member.online) R.string.room_online else R.string.room_offline)
     Box(
         modifier
             .clip(RoundedCornerShape(14.dp))
@@ -495,5 +441,38 @@ private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = M
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun RoomSwitch(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enable: Boolean = true,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = summary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 10.sp,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enable,
+            colors = roomSwitchColors(),
+        )
     }
 }
