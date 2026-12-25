@@ -159,6 +159,7 @@ fun SynthesisScreen(
                 ),
                 colors = TabRowDefaults.tabRowColors(
                     backgroundColor = MiuixTheme.colorScheme.background,
+                    selectedContentColor = MiuixTheme.colorScheme.surface,
                     selectedBackgroundColor = MiuixTheme.colorScheme.primary
                 ),
                 selectedTabIndex = if (sameLevel) 1 else 0,
