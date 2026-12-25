@@ -78,10 +78,8 @@ fun UpdateDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
-                Text(
-                    release.notes.ifBlank { stringResource(R.string.update_notes_empty) },
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 12.sp,
+                MarkdownText(
+                    markdown = release.notes.ifBlank { stringResource(R.string.update_notes_empty) },
                 )
             }
             if (downloading) {
