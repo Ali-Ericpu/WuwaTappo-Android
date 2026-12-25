@@ -82,10 +82,18 @@ class NetworkModule(
         chain.proceed(request)
     }
 
+    private val secureRandom = SecureRandom()
+
     private fun newFrid(): String {
-        val chars = "0123456789abcdef"
-        val random = SecureRandom()
-        return buildString { repeat(32) { append(chars[random.nextInt(chars.length)]) } }
+        val bytes = ByteArray(16)
+        secureRandom.nextBytes(bytes)
+        val chars = CharArray(32)
+        for (i in bytes.indices) {
+            val value = bytes[i].toInt() and 0xFF
+            chars[i * 2] = HEX[value ushr 4]
+            chars[i * 2 + 1] = HEX[value and 0x0F]
+        }
+        return String(chars)
     }
 
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -113,6 +121,7 @@ class NetworkModule(
 
     companion object {
         private const val HTTP_TAG = "Http"
+        private const val HEX = "0123456789abcdef"
         private val TRACE_HOSTS = setOf(
             "sdkapi.kurogame.com",
             "api-mc-wuwatappo.kurogames-global.com",

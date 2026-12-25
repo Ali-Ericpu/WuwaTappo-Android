@@ -42,6 +42,7 @@ class AssetCatalogRepository(
     private var thumbs: Map<String, String> = emptyMap()
     private var thumbsById: Map<Long, String> = emptyMap()
     private var emoteAtlasById: Map<Long, String> = emptyMap()
+    private var roleFallbacks: Map<String, String> = emptyMap()
     private var bundledLoaded = false
     private var loaded = false
 
@@ -115,11 +116,7 @@ class AssetCatalogRepository(
 
     fun characterFallback(name: String?): String? {
         val role = ROLE_REGEX.find(name.orEmpty())?.groupValues?.getOrNull(1) ?: return null
-        val prefix = "role_${role}_"
-        return thumbs.entries
-            .filter { it.key.startsWith(prefix) }
-            .minByOrNull { it.key.substringAfterLast('_').substringBefore('.') }
-            ?.value
+        return roleFallbacks[role]
     }
 
     private fun download(url: String): String? = runCatching {
@@ -211,6 +208,17 @@ class AssetCatalogRepository(
             }
         }
 
+        val fallbackMap = HashMap<String, String>()
+        val fallbackKeys = HashMap<String, String>()
+        thumbMap.forEach { (name, url) ->
+            val role = ROLE_REGEX.find(name)?.groupValues?.getOrNull(1) ?: return@forEach
+            val candidate = name.substringAfterLast('_').substringBefore('.')
+            val current = fallbackKeys[role]
+            if (current == null || candidate < current) {
+                fallbackKeys[role] = candidate
+                fallbackMap[role] = url
+            }
+        }
         characters = characterMap
         charactersById = characterIdMap
         accessories = accessoryMap
@@ -218,6 +226,7 @@ class AssetCatalogRepository(
         thumbs = thumbMap
         thumbsById = thumbIdMap
         emoteAtlasById = emoteAtlasMap
+        roleFallbacks = fallbackMap
     }
 
     private fun layer(entry: JsonObject?): ArtLayer? {

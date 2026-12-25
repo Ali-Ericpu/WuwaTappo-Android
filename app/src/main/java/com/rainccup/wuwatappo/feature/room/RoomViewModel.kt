@@ -345,13 +345,16 @@ class RoomViewModel(
 
     private fun applyMembers(members: List<RoomMember>) {
         state.update { current ->
-            if (current.room.roomNo.isBlank()) {
+            val memberCount = if (members.isEmpty()) current.room.memberCount else members.size
+            if (current.room.roomNo.isBlank() ||
+                (current.room.members == members && current.room.memberCount == memberCount)
+            ) {
                 current
             } else {
                 current.copy(
                     room = current.room.copy(
                         members = members,
-                        memberCount = if (members.isEmpty()) current.room.memberCount else members.size,
+                        memberCount = memberCount,
                     )
                 )
             }

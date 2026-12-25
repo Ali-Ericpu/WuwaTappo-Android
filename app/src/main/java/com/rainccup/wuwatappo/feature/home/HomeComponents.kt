@@ -296,7 +296,15 @@ private data class LoadedFrame(val body: BitmapLayer?, val head: BitmapLayer?) {
 
 private val artBoundsCache = LruCache<String, IntArray>(128)
 
+// 同一素材会在首页、悬浮窗、预设和房间多个 CharacterStage 中复用。
+// 只缓存解码后的图层（约 1.25 MB/张），上限 16 MB，避免反复构建 Coil 请求和软件位图。
+private val layerCache = object : LruCache<ArtLayer, BitmapLayer>(16 * 1024 * 1024) {
+    override fun sizeOf(key: ArtLayer, value: BitmapLayer): Int =
+        value.bitmap.byteCount.coerceAtLeast(1)
+}
+
 private suspend fun loadLayer(context: android.content.Context, layer: ArtLayer): BitmapLayer? {
+    layerCache.get(layer)?.let { return it }
     // 解码后的缩放/软件位图转换也可能很重，统一放到 IO 线程。
     val bitmap = withContext(Dispatchers.IO) { loadBitmap(context, layer.url) } ?: return null
     // opaqueBounds 要逐像素扫描 560x560 画布，房间多桌宠时不能放在主线程做；
@@ -304,7 +312,7 @@ private suspend fun loadLayer(context: android.content.Context, layer: ArtLayer)
     val bounds = artBoundsCache.get(layer.url) ?: withContext(Dispatchers.Default) {
         opaqueBounds(bitmap)
     }?.also { artBoundsCache.put(layer.url, it) }
-    return BitmapLayer(bitmap, layer, bounds)
+    return BitmapLayer(bitmap, layer, bounds).also { layerCache.put(layer, it) }
 }
 
 @Composable

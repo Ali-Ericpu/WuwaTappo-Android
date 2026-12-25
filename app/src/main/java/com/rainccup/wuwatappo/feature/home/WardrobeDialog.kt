@@ -57,6 +57,7 @@ private val PRESET_CARD_WIDTH = 86.dp
 private val PRESET_CARD_HEIGHT = 96.dp
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
+private val ROLE_ID_REGEX = Regex("""\d{4}""")
 
 /**
  * 换装弹窗：角色/配饰/表情三个 tab，加 6 个服务端预设槽位。
@@ -112,10 +113,12 @@ internal fun WardrobeDialog(
     }
 
     val colors = MiuixTheme.colorScheme
-    val items = when (tab) {
-        TYPE_CHARACTER -> bag.filter { it.assetType == TYPE_CHARACTER }
-        TYPE_ACCESSORY -> bag.filter { it.assetType == TYPE_ACCESSORY }
-        else -> allowedEmotes
+    val items = remember(tab, bag, allowedEmotes) {
+        when (tab) {
+            TYPE_CHARACTER -> bag.filter { it.assetType == TYPE_CHARACTER }
+            TYPE_ACCESSORY -> bag.filter { it.assetType == TYPE_ACCESSORY }
+            else -> allowedEmotes
+        }
     }
 
     WuwaDialog(
@@ -565,7 +568,7 @@ private fun WardrobeCell(
 
 private fun roleOf(raw: String?): String? {
     val value = raw.orEmpty()
-    if (Regex("""\d{4}""").matches(value)) return value
+    if (ROLE_ID_REGEX.matches(value)) return value
     return ROLE_REGEX.find(value)?.groupValues?.getOrNull(1)
 }
 

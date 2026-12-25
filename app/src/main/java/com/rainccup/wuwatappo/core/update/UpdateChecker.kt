@@ -199,6 +199,8 @@ class UpdateChecker(
     }
 }
 
+private val TRAILING_DIGITS = Regex("""\d+$""")
+
 /** 版本号按点分段比较；fixN 等后缀取末尾数字，例如 1.0.6.6.fix1 > 1.0.6.6。 */
 internal fun isNewerVersion(remote: String, current: String): Boolean {
     fun parts(value: String): List<Int> = value
@@ -208,7 +210,7 @@ internal fun isNewerVersion(remote: String, current: String): Boolean {
         .split('.')
         .map { segment ->
             segment.toIntOrNull()
-                ?: Regex("""\d+$""").find(segment)?.value?.toIntOrNull()
+                ?: TRAILING_DIGITS.find(segment)?.value?.toIntOrNull()
                 ?: 1
         }
     val remoteParts = parts(remote)
