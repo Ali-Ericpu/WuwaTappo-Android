@@ -77,7 +77,7 @@
     <string name="wardrobe_preset_created">已保存到空槽位</string>
     <string name="wardrobe_preset_empty">空槽 %1$d</string>
     <string name="wardrobe_emote_slots">表情槽位 %1$d/%2$d</string>
-    <string name="wardrobe_emote_rule">只显示阿布或当前角色的表情，最多装备 5 个</string>
+    <string name="wardrobe_emote_rule">只显示阿布或当前角色的表情</string>
     <string name="wardrobe_emote_empty">当前角色没有可用表情</string>
     <string name="wardrobe_tab_accessory">配饰</string>
     <string name="wardrobe_reset">恢复服务端</string>

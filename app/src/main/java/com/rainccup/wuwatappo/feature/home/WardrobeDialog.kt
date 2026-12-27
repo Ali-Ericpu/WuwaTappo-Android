@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +60,18 @@ private const val TYPE_EMOTE = "emote"
 private const val EMOTE_SLOT_COUNT = 5
 private val PRESET_CARD_WIDTH = 86.dp
 private val PRESET_CARD_HEIGHT = 96.dp
+private val PRESET_CARD_SPACING = 8.dp
+private val PRESET_HEADER_HEIGHT = 20.dp
+private val PRESET_HEADER_SPACING = 6.dp
+private val PRESET_GRID_WIDTH = PRESET_CARD_WIDTH * 3 + PRESET_CARD_SPACING * 2
+private val PRESET_GRID_HEIGHT = PRESET_CARD_HEIGHT * 2 + PRESET_CARD_SPACING
+
+// 宽屏顶部区域整体高度：左侧预览 + 表情槽位与右侧预设区保持一致，底边对齐。
+private val WIDE_TOP_SECTION_HEIGHT =
+    PRESET_HEADER_HEIGHT + PRESET_HEADER_SPACING + PRESET_GRID_HEIGHT
+private val NARROW_PREVIEW_HEIGHT = 130.dp
+private val EMOTE_SLOT_SPACING = 6.dp
+private val WIDE_PRESET_LAYOUT_MIN_WIDTH = 480.dp
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 private val ROLE_ID_REGEX = Regex("""\d{4}""")
@@ -86,12 +103,22 @@ internal fun WardrobeDialog(
     var tab by remember { mutableStateOf(TYPE_CHARACTER) }
     var selectedCharacter by remember(characterName, bag) {
         mutableStateOf(
-            bag.firstOrNull { it.assetType == TYPE_CHARACTER && it.assetName.equals(characterName, true) }
+            bag.firstOrNull {
+                it.assetType == TYPE_CHARACTER && it.assetName.equals(
+                    characterName,
+                    true
+                )
+            }
         )
     }
     var selectedAccessory by remember(accessoryName, bag) {
         mutableStateOf(
-            bag.firstOrNull { it.assetType == TYPE_ACCESSORY && it.assetName.equals(accessoryName, true) }
+            bag.firstOrNull {
+                it.assetType == TYPE_ACCESSORY && it.assetName.equals(
+                    accessoryName,
+                    true
+                )
+            }
         )
     }
     var selectedEmotes by remember(emoteIds) { mutableStateOf(emoteIds.take(EMOTE_SLOT_COUNT)) }
@@ -130,170 +157,191 @@ internal fun WardrobeDialog(
                 .fillMaxWidth()
                 .fillMaxHeight(),
         ) {
-            Text(
-                stringResource(R.string.wardrobe_title),
-                color = colors.onSurface,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                stringResource(R.string.wardrobe_subtitle),
-                color = colors.onSurfaceVariantSummary,
-                fontSize = 10.sp,
-            )
-
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.wardrobe_presets),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 11.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.wardrobe_preset_server_hint),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 9.sp,
-                )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.wardrobe_title),
+                        color = colors.onSurface,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        stringResource(R.string.wardrobe_subtitle),
+                        color = colors.onSurfaceVariantSummary,
+                        fontSize = 10.sp,
+                    )
+                }
+                val resetLabel = stringResource(R.string.wardrobe_reset)
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceVariant)
+                        .clickable {
+                            onReset()
+                            onDismiss()
+                        }
+                        .semantics { contentDescription = resetLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RefreshIcon(Modifier.size(15.dp), colors.primary)
+                }
             }
-            Spacer(Modifier.height(6.dp))
+
             val saveCharacterId = selectedCharacter?.assetId ?: characterId
             val saveAccessoryId = selectedAccessory?.assetId ?: accessoryId ?: 0
-            LazyRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items((0 until 6).toList(), key = { it }) { slot ->
-                    val preset = presets.getOrNull(slot)
-                    if (preset != null && preset.presetId != 0L) {
-                        PresetCard(
-                            preset = preset,
-                            slot = slot,
-                            name = resolver.characterName(preset.characterName)
-                                ?: preset.characterName,
-                            onClick = {
-                                onApplyPreset(preset)
-                                onDismiss()
-                            },
-                            onReplace = {
-                                saveCharacterId?.let { id ->
-                                    onReplacePreset(
-                                        preset.presetId,
-                                        id,
-                                        saveAccessoryId,
-                                        selectedEmotes,
-                                    )
+            val previewCharacterId = selectedCharacter?.assetId ?: characterId
+            val previewCharacter = selectedCharacter?.assetName ?: characterName
+            val previewAccessoryId = selectedAccessory?.assetId ?: accessoryId
+            val previewAccessory = selectedAccessory?.assetName ?: accessoryName
+            val presetSlot: @Composable (Int) -> Unit = { slot ->
+                val preset = presets.getOrNull(slot)
+                if (preset != null && preset.presetId != 0L) {
+                    PresetCard(
+                        preset = preset,
+                        slot = slot,
+                        name = resolver.characterName(preset.characterName)
+                            ?: preset.characterName,
+                        onClick = {
+                            onApplyPreset(preset)
+                            onDismiss()
+                        },
+                        onReplace = {
+                            saveCharacterId?.let { id ->
+                                onReplacePreset(
+                                    preset.presetId,
+                                    id,
+                                    saveAccessoryId,
+                                    selectedEmotes,
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    ServerEmptyPreset(
+                        slot = slot,
+                        canSave = saveCharacterId != null,
+                        onReplace = {
+                            saveCharacterId?.let { id ->
+                                onCreatePreset(id, saveAccessoryId, selectedEmotes)
+                            }
+                        },
+                    )
+                }
+            }
+
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth >= WIDE_PRESET_LAYOUT_MIN_WIDTH) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .height(WIDE_TOP_SECTION_HEIGHT),
+                        ) {
+                            WardrobePreview(
+                                characterId = previewCharacterId,
+                                characterName = previewCharacter,
+                                accessoryId = previewAccessoryId,
+                                accessoryName = previewAccessory,
+                                resolver = resolver,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            EmoteSlotsSection(
+                                selectedEmotes = selectedEmotes,
+                                resolver = resolver,
+                                onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Column(Modifier.width(PRESET_GRID_WIDTH)) {
+                            PresetHeader(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(PRESET_HEADER_HEIGHT),
+                            )
+                            Spacer(Modifier.height(PRESET_HEADER_SPACING))
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                            ) {
+                                repeat(2) { row ->
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(
+                                            PRESET_CARD_SPACING
+                                        ),
+                                    ) {
+                                        repeat(3) { column ->
+                                            presetSlot(row * 3 + column)
+                                        }
+                                    }
                                 }
-                            },
+                            }
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth()) {
+                        WardrobePreview(
+                            characterId = previewCharacterId,
+                            characterName = previewCharacter,
+                            accessoryId = previewAccessoryId,
+                            accessoryName = previewAccessory,
+                            resolver = resolver,
+                            modifier = Modifier
+                                .height(NARROW_PREVIEW_HEIGHT),
                         )
-                    } else {
-                        ServerEmptyPreset(
-                            slot = slot,
-                            canSave = saveCharacterId != null,
-                            onReplace = {
-                                saveCharacterId?.let { id ->
-                                    onCreatePreset(id, saveAccessoryId, selectedEmotes)
-                                }
-                            },
+                        if (tab == TYPE_EMOTE) {
+                            EmoteSlotsSection(
+                                selectedEmotes = selectedEmotes,
+                                resolver = resolver,
+                                onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        PresetHeader(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(PRESET_HEADER_HEIGHT),
                         )
+                        LazyRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                        ) {
+                            items((0 until 6).toList(), key = { it }) { slot ->
+                                presetSlot(slot)
+                            }
+                        }
                     }
                 }
             }
 
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(stringResource(R.string.wardrobe_tab_character), tab == TYPE_CHARACTER) { tab = TYPE_CHARACTER }
-                Chip(stringResource(R.string.wardrobe_tab_accessory), tab == TYPE_ACCESSORY) { tab = TYPE_ACCESSORY }
-                Chip(stringResource(R.string.wardrobe_tab_emote), tab == TYPE_EMOTE) { tab = TYPE_EMOTE }
-            }
-            Spacer(Modifier.height(8.dp))
-
-            if (tab == TYPE_EMOTE) {
-                Text(
-                    stringResource(R.string.wardrobe_emote_slots, selectedEmotes.size, EMOTE_SLOT_COUNT),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 10.sp,
-                )
-                Spacer(Modifier.height(5.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(EMOTE_SLOT_COUNT) { index ->
-                        val id = selectedEmotes.getOrNull(index)
-                        EmoteSlot(
-                            emoteId = id,
-                            resolver = resolver,
-                            onClick = {
-                                if (id != null) selectedEmotes = selectedEmotes - id
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                Chip(stringResource(R.string.wardrobe_tab_character), tab == TYPE_CHARACTER) {
+                    tab = TYPE_CHARACTER
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.wardrobe_emote_rule),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 9.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-
-            val previewCharacterId = selectedCharacter?.assetId ?: characterId
-            val previewCharacter = selectedCharacter?.assetName ?: characterName
-            val previewAccessoryId = selectedAccessory?.assetId ?: accessoryId
-            val previewAccessory = selectedAccessory?.assetName ?: accessoryName
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(130.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                CharacterStage(
-                    characterId = previewCharacterId,
-                    characterName = previewCharacter,
-                    accessoryId = previewAccessoryId,
-                    accessoryName = previewAccessory,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp),
-                )
-                Text(
-                    stringResource(R.string.wardrobe_preview),
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 9.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp),
-                )
-                Row(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        resolver.characterName(previewCharacter) ?: previewCharacter.orEmpty(),
-                        color = colors.onSurface,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                    )
-                    Text(
-                        resolver.accessoryName(previewAccessory)
-                            ?: resolver.characterName(previewAccessory)
-                            ?: previewAccessory.orEmpty(),
-                        color = colors.primary,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                    )
+                Chip(stringResource(R.string.wardrobe_tab_accessory), tab == TYPE_ACCESSORY) {
+                    tab = TYPE_ACCESSORY
+                }
+                Chip(stringResource(R.string.wardrobe_tab_emote), tab == TYPE_EMOTE) {
+                    tab = TYPE_EMOTE
                 }
             }
             Spacer(Modifier.height(8.dp))
 
             if (items.isEmpty()) {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Box(Modifier
+                    .fillMaxWidth()
+                    .weight(1f), contentAlignment = Alignment.Center) {
                     EmptyHint(
                         stringResource(
                             if (tab == TYPE_EMOTE) R.string.wardrobe_emote_empty
@@ -344,7 +392,10 @@ internal fun WardrobeDialog(
             }
 
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 GoldButton(
                     text = stringResource(R.string.common_apply),
                     onClick = {
@@ -359,20 +410,137 @@ internal fun WardrobeDialog(
                     },
                     modifier = Modifier.weight(1f),
                     enabled = selectedCharacter != null ||
-                        selectedAccessory != null ||
-                        selectedEmotes.isNotEmpty(),
+                            selectedAccessory != null ||
+                            selectedEmotes.isNotEmpty(),
                 )
                 GhostButton(
-                    stringResource(R.string.wardrobe_reset),
-                    onClick = {
-                        onReset()
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f).height(50.dp),
+                    text = stringResource(id = R.string.common_close),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).height(50.dp)
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            GhostButton(stringResource(R.string.common_close), onDismiss, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun EmoteSlotsSection(
+    selectedEmotes: List<Long>,
+    resolver: AssetResolver,
+    onRemove: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                stringResource(
+                    R.string.wardrobe_emote_slots,
+                    selectedEmotes.size,
+                    EMOTE_SLOT_COUNT
+                ),
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 10.sp,
+            )
+            Text(
+                stringResource(R.string.wardrobe_emote_rule),
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 10.sp,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(EMOTE_SLOT_SPACING)) {
+            repeat(EMOTE_SLOT_COUNT) { index ->
+                val id = selectedEmotes.getOrNull(index)
+                EmoteSlot(
+                    emoteId = id,
+                    resolver = resolver,
+                    onClick = { if (id != null) onRemove(id) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetHeader(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.wardrobe_presets),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 11.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(R.string.wardrobe_preset_server_hint),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 9.sp,
+        )
+    }
+}
+
+@Composable
+private fun WardrobePreview(
+    characterId: Long?,
+    characterName: String?,
+    accessoryId: Long?,
+    accessoryName: String?,
+    resolver: AssetResolver,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        CharacterStage(
+            characterId = characterId,
+            characterName = characterName,
+            accessoryId = accessoryId,
+            accessoryName = accessoryName,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 12.dp),
+        )
+        Text(
+            stringResource(R.string.wardrobe_preview),
+            color = colors.onSurfaceVariantSummary,
+            fontSize = 9.sp,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp),
+        )
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                resolver.characterName(characterName) ?: characterName.orEmpty(),
+                color = colors.onSurface,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
+            Text(
+                resolver.accessoryName(accessoryName)
+                    ?: resolver.characterName(accessoryName)
+                    ?: accessoryName.orEmpty(),
+                color = colors.primary,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -458,7 +626,9 @@ private fun PresetCard(
             "${slot + 1}",
             color = colors.primary,
             fontSize = 8.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 2.dp),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 2.dp),
         )
         Text(
             stringResource(R.string.wardrobe_preset_replace),
@@ -477,7 +647,9 @@ private fun PresetCard(
                 "×${preset.emoteIds.size}",
                 color = colors.onSurfaceVariantSummary,
                 fontSize = 7.sp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 2.dp),
             )
         }
     }
