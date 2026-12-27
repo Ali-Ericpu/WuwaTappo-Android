@@ -42,12 +42,21 @@ internal class DualPaneSceneStrategy(
         val primaryRoute = routeFromContentKey(primary.contentKey) ?: return null
         val secondaryRoute = routeFromContentKey(secondary.contentKey) ?: return null
         if (primaryRoute != Route.Home) return null
-        if (secondaryRoute == Route.Home || secondaryRoute !in tabRoutes) return null
+        if (secondaryRoute == Route.Home) return null
+        // 右侧页面为 tab 时直接双页；右侧打开合成页时保留左侧首页，只替换右侧页面。
+        val synthesis = secondaryRoute == Route.Synthesis && entries.size >= 3
+        if (!synthesis && secondaryRoute !in tabRoutes) return null
+        if (synthesis) {
+            val underlying = routeFromContentKey(entries[entries.lastIndex - 1].contentKey)
+                ?: return null
+            if (underlying == Route.Home || underlying !in tabRoutes) return null
+        }
         return DualPaneScene(
             key = primary.contentKey,
             primary = primary,
             secondary = secondary,
             splitFraction = splitFraction,
+            previousEntries = if (synthesis) entries.dropLast(1) else emptyList(),
         )
     }
 }
@@ -57,11 +66,9 @@ private class DualPaneScene(
     val primary: NavEntry<Route>,
     val secondary: NavEntry<Route>,
     private val splitFraction: MutableState<Float>,
+    override val previousEntries: List<NavEntry<Route>>,
 ) : Scene<Route> {
     override val entries: List<NavEntry<Route>> = listOf(primary, secondary)
-
-    // 双页根状态不响应系统返回；打开首页固定页上的子页面时由单页 fallback 处理返回。
-    override val previousEntries: List<NavEntry<Route>> = emptyList()
 
     override val content: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.fillMaxSize()) {
