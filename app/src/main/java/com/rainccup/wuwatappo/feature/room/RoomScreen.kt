@@ -1,6 +1,12 @@
 package com.rainccup.wuwatappo.feature.room
 
+import android.Manifest
 import android.content.ClipData
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,14 +38,20 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,8 +59,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
@@ -57,14 +74,16 @@ import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.model.RoomMember
+import com.rainccup.wuwatappo.core.system.isClickAccessibilityEnabled
+import com.rainccup.wuwatappo.core.system.needsNotificationPermission
 import com.rainccup.wuwatappo.feature.home.CharacterStage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -87,6 +106,43 @@ fun RoomScreen(viewModel: RoomViewModel) {
     val scrollState = rememberScrollState()
     val room = state.room
     val me = state.me
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var accessibilityActive by remember { mutableStateOf(isClickAccessibilityEnabled(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                accessibilityActive = isClickAccessibilityEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            viewModel.setRoomOverlayEnabled(true)
+        }
+    }
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            if (needsNotificationPermission(context)) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.setRoomOverlayEnabled(true)
+            }
+        } else {
+            Toast.makeText(
+                context,
+                R.string.settings_overlay_permission_denied,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -262,31 +318,71 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .background(
-                            color = MiuixTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .padding(10.dp)
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density * 0.7f, density.fontScale),
                 ) {
-                    if (room.isOwner) {
-                        RoomSwitch(
-                            title = stringResource(R.string.room_public_title),
-                            summary = stringResource(R.string.room_public_desc),
-                            checked = room.isPublic,
-                            onCheckedChange = viewModel::setRoomPublic,
-                            enable = !room.publicBusy
+                    SurfaceCard {
+                        if (room.isOwner) {
+                            SwitchPreference(
+                                title = stringResource(R.string.room_public_title),
+                                summary = stringResource(R.string.room_public_desc),
+                                checked = room.isPublic,
+                                onCheckedChange = viewModel::setRoomPublic,
+                                enabled = !room.publicBusy
+                            )
+                        }
+                        SwitchPreference(
+                            title = stringResource(R.string.room_phantom_title),
+                            summary = stringResource(R.string.room_phantom_desc),
+                            checked = state.phantomThief,
+                            onCheckedChange = viewModel::setPhantomThief
                         )
+                        SwitchPreference(
+                            title = stringResource(R.string.room_overlay_title),
+                            summary = stringResource(R.string.room_overlay_desc),
+                            checked = state.roomOverlayEnabled,
+                            onCheckedChange = { checked ->
+                                when {
+                                    !checked -> viewModel.setRoomOverlayEnabled(false)
+                                    !Settings.canDrawOverlays(context) -> overlayPermissionLauncher.launch(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            "package:${context.packageName}".toUri(),
+                                        )
+                                    )
+                                    needsNotificationPermission(context) ->
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    else -> viewModel.setRoomOverlayEnabled(true)
+                                }
+                            }
+                        )
+                        if (state.roomOverlayEnabled) {
+                            ArrowPreference(
+                                title = stringResource(R.string.room_overlay_edit),
+                                onClick = { viewModel.setRoomOverlayEditing(!state.roomOverlayEditing) }
+                            )
+                            SwitchPreference(
+                                title = stringResource(R.string.room_overlay_online_only),
+                                checked = state.roomOverlayOnlineOnly,
+                                onCheckedChange = viewModel::setRoomOverlayOnlineOnly
+                            )
+                            SwitchPreference(
+                                title = stringResource(R.string.room_overlay_show_nicknames),
+                                checked = state.roomOverlayShowNicknames,
+                                onCheckedChange = viewModel::setRoomOverlayShowNicknames
+                            )
+                            SwitchPreference(
+                                title = stringResource(R.string.room_overlay_accessibility_title),
+                                summary = stringResource(R.string.room_overlay_accessibility_desc),
+                                checked = accessibilityActive,
+                                onCheckedChange = { open ->
+                                    if (open && !accessibilityActive) {
+                                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }
+                                }
+                            )
+                        }
                     }
-                    RoomSwitch(
-                        title = stringResource(R.string.room_phantom_title),
-                        summary = stringResource(R.string.room_phantom_desc),
-                        checked = state.phantomThief,
-                        onCheckedChange = viewModel::setPhantomThief
-                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -331,14 +427,6 @@ fun RoomScreen(viewModel: RoomViewModel) {
         )
     }
 }
-
-@Composable
-private fun roomSwitchColors() = SwitchDefaults.switchColors(
-    checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
-    checkedTrackColor = MiuixTheme.colorScheme.primary,
-    uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-)
 
 @Composable
 private fun ActionCard(title: String, description: String, content: @Composable () -> Unit) {
@@ -441,38 +529,5 @@ private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = M
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun RoomSwitch(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enable: Boolean = true,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = summary,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 10.sp,
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enable,
-            colors = roomSwitchColors(),
-        )
     }
 }

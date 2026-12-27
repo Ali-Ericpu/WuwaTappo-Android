@@ -60,6 +60,14 @@ object PrefKeys {
     val overlayAutoHideFullscreen = booleanPreferencesKey("overlay_auto_hide_fullscreen")
     val overlayNotification = booleanPreferencesKey("overlay_notification")
     val overlayShowChestReward = booleanPreferencesKey("overlay_show_chest_reward")
+    /** 房间页功能开关：用全屏悬浮窗展示联机玩家桌宠（含自己）。 */
+    val roomOverlayEnabled = booleanPreferencesKey("room_overlay_enabled")
+    /** 联机玩家桌宠位置：userId:x,y;...，x/y 为全屏窗口内的归一化中心坐标。 */
+    val roomOverlayPositions = stringPreferencesKey("room_overlay_positions")
+    /** 联机玩家悬浮窗是否只显示在线玩家。 */
+    val roomOverlayOnlineOnly = booleanPreferencesKey("room_overlay_online_only")
+    /** 联机玩家悬浮窗是否显示玩家昵称。 */
+    val roomOverlayShowNicknames = booleanPreferencesKey("room_overlay_show_nicknames")
     val screenClickListen = booleanPreferencesKey("screen_click_listen")
     val rootInput = booleanPreferencesKey("root_input")
     val emoteChance = floatPreferencesKey("emote_chance")

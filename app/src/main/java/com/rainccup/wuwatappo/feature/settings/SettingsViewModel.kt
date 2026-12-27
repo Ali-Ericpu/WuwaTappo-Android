@@ -429,8 +429,13 @@ class SettingsViewModel(
 
     fun stopOverlay() {
         Telemetry.event("settings.overlay.stop")
-        context.stopService(Intent(context, OverlayService::class.java))
-        viewModelScope.launch { settings.setOverlayEnabled(false) }
+        viewModelScope.launch {
+            settings.setOverlayEnabled(false)
+            // 房间页的联机玩家悬浮窗可能仍在独立运行，只有它也关闭时才停止服务。
+            if (!settings.roomOverlayEnabled.first()) {
+                context.stopService(Intent(context, OverlayService::class.java))
+            }
+        }
     }
 
     fun clearImageCache() {

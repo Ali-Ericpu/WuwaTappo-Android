@@ -66,8 +66,10 @@ class MainActivity : ComponentActivity() {
         AppLog.i(TAG, "MainActivity created, initialTab=${initialTab ?: "default"}")
 
         lifecycleScope.launch {
-            val overlayEnabled = getKoin().get<SettingsRepository>().overlayEnabled.first()
-            if (overlayEnabled && Settings.canDrawOverlays(this@MainActivity)) {
+            val settingsRepository = getKoin().get<SettingsRepository>()
+            val overlayEnabled = settingsRepository.overlayEnabled.first()
+            val roomOverlayEnabled = settingsRepository.roomOverlayEnabled.first()
+            if ((overlayEnabled || roomOverlayEnabled) && Settings.canDrawOverlays(this@MainActivity)) {
                 if (needsNotificationPermission()) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {

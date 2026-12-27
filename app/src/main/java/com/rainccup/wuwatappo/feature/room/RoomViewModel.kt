@@ -1,9 +1,13 @@
 package com.rainccup.wuwatappo.feature.room
 
+import android.app.Application
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.ClickCounter
+import com.rainccup.wuwatappo.core.data.RoomOverlayEditState
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.diagnostics.LogFormat
@@ -15,6 +19,7 @@ import com.rainccup.wuwatappo.core.model.RoomState
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
+import com.rainccup.wuwatappo.overlay.OverlayService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +49,14 @@ data class RoomUiState(
     val room: RoomState = RoomState(),
     val online: Boolean = false,
     val phantomThief: Boolean = false,
+    /** 房间页的联机玩家全屏悬浮窗开关。 */
+    val roomOverlayEnabled: Boolean = false,
+    /** 全屏悬浮窗是否处于编辑模式（无超时，需显式退出）。 */
+    val roomOverlayEditing: Boolean = false,
+    /** 是否只展示在线玩家。 */
+    val roomOverlayOnlineOnly: Boolean = true,
+    /** 是否显示玩家昵称。 */
+    val roomOverlayShowNicknames: Boolean = true,
     /** 每个成员的点击脉冲，驱动对应桌宠播放点击动作。 */
     val tapPulses: Map<Long, Int> = emptyMap(),
     val message: UiMessage? = null,
@@ -61,6 +74,7 @@ class RoomViewModel(
     private val socket: ClickSocket,
     private val settings: SettingsRepository,
     private val clickCounter: ClickCounter,
+    private val app: Application,
 ) : ViewModel() {
 
     val state: StateFlow<RoomUiState>
@@ -109,6 +123,26 @@ class RoomViewModel(
         viewModelScope.launch {
             settings.phantomThief.collect { enabled ->
                 state.update { it.copy(phantomThief = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayEnabled.collect { enabled ->
+                state.update { it.copy(roomOverlayEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            RoomOverlayEditState.editing.collect { editing ->
+                state.update { it.copy(roomOverlayEditing = editing) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayOnlineOnly.collect { enabled ->
+                state.update { it.copy(roomOverlayOnlineOnly = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayShowNicknames.collect { enabled ->
+                state.update { it.copy(roomOverlayShowNicknames = enabled) }
             }
         }
         viewModelScope.launch {
@@ -208,6 +242,7 @@ class RoomViewModel(
 
     fun leaveRoom() {
         Telemetry.event("room.leave")
+        RoomOverlayEditState.update(false)
         syncedFromProfile = true
         leavingRoom = true
         val roomNo = state.value.room.roomNo
@@ -263,6 +298,55 @@ class RoomViewModel(
         Telemetry.event("room.phantom_toggle", "enabled" to enabled)
         state.update { it.copy(phantomThief = enabled) }
         viewModelScope.launch { settings.setPhantomThief(enabled) }
+    }
+
+    /**
+     * 房间页功能开关：开启后由 OverlayService 在房间内挂载全屏联机桌宠窗口；
+     * 关闭时若自身悬浮窗也关闭，则停止前台服务。
+     */
+    fun setRoomOverlayEnabled(enabled: Boolean) {
+        Telemetry.event("room.overlay_toggle", "enabled" to enabled)
+        viewModelScope.launch {
+            if (enabled && !android.provider.Settings.canDrawOverlays(app)) return@launch
+            settings.setRoomOverlayEnabled(enabled)
+            if (enabled) {
+                ContextCompat.startForegroundService(app, Intent(app, OverlayService::class.java))
+            } else {
+                RoomOverlayEditState.update(false)
+                if (!settings.overlayEnabled.first()) {
+                    app.stopService(Intent(app, OverlayService::class.java))
+                }
+            }
+        }
+    }
+
+    /** 进入/退出全屏桌宠编辑模式；编辑模式没有时间限制，只能通过显式按钮退出。 */
+    fun setRoomOverlayEditing(enabled: Boolean) {
+        val current = state.value
+        if (enabled) {
+            if (!current.roomOverlayEnabled || current.room.roomNo.isBlank()) {
+                postMessage(R.string.room_overlay_edit_need_room)
+                return
+            }
+            if (!android.provider.Settings.canDrawOverlays(app)) return
+        }
+        Telemetry.event("room.overlay_edit", "enabled" to enabled)
+        RoomOverlayEditState.update(enabled)
+        if (enabled) {
+            ContextCompat.startForegroundService(app, Intent(app, OverlayService::class.java))
+        }
+    }
+
+    fun setRoomOverlayOnlineOnly(enabled: Boolean) {
+        Telemetry.event("room.overlay_online_only", "enabled" to enabled)
+        state.update { it.copy(roomOverlayOnlineOnly = enabled) }
+        viewModelScope.launch { settings.setRoomOverlayOnlineOnly(enabled) }
+    }
+
+    fun setRoomOverlayShowNicknames(enabled: Boolean) {
+        Telemetry.event("room.overlay_show_nicknames", "enabled" to enabled)
+        state.update { it.copy(roomOverlayShowNicknames = enabled) }
+        viewModelScope.launch { settings.setRoomOverlayShowNicknames(enabled) }
     }
 
     fun clearMessage() {

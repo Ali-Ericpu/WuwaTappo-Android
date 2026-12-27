@@ -127,7 +127,9 @@ val appModule = module {
         )
     }
     viewModel { CollectionViewModel(get(), get(), get()) }
-    viewModel { RoomViewModel(get(), get(), get(), get()) }
+    viewModel {
+        RoomViewModel(get(), get(), get(), get(), androidContext().applicationContext as Application)
+    }
     viewModel {
         SettingsViewModel(
             repository = get(),

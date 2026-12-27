@@ -166,6 +166,16 @@
     <string name="room_owner">房主</string>
     <string name="room_enter_code">请输入房间号</string>
     <string name="room_reconnect_failed">房间重连失败，已退出房间</string>
+    <string name="room_overlay_title">悬浮窗显示联机玩家</string>
+    <string name="room_overlay_desc">悬浮窗展示所有玩家的桌宠，除编辑模式外不支持触摸；会增加一定的功耗</string>
+    <string name="room_overlay_edit">编辑模式</string>
+    <string name="room_overlay_edit_exit">退出编辑模式</string>
+    <string name="room_overlay_edit_need_room">请先加入房间再编辑桌宠位置</string>
+    <string name="room_overlay_edit_hud_hint">拖动桌宠调整位置</string>
+    <string name="room_overlay_accessibility_title">无障碍服务状态</string>
+    <string name="room_overlay_online_only">只显示在线玩家</string>
+    <string name="room_overlay_show_nicknames">显示玩家昵称</string>
+    <string name="room_overlay_accessibility_desc">开启后Android 12 及以上可避免系统限制透明度或拦截触摸穿透，并能更可靠地在其他应用全屏时自动隐藏；不会读取屏幕文字或图片</string>
 
     <!-- settings -->
     <string name="settings_title">设置</string>

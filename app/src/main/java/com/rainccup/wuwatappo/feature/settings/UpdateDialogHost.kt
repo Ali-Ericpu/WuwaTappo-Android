@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.BuildConfig
+import com.rainccup.wuwatappo.core.system.needsNotificationPermission
 
 /** 应用级更新弹窗宿主，设置页和启动检查共用同一个更新状态。 */
 @Composable

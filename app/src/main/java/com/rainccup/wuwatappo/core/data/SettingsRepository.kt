@@ -92,6 +92,24 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val overlayShowChestReward: Flow<Boolean> =
         dataStore.data.map { it[PrefKeys.overlayShowChestReward] ?: true }
 
+    /** 房间页开关：开启后用全屏悬浮窗统一展示房间内在线玩家（含自己）。 */
+    val roomOverlayEnabled: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.roomOverlayEnabled] ?: false }
+
+    /** 联机玩家桌宠位置：userId -> 归一化中心坐标 (0..1, 0..1)。 */
+    val roomOverlayPositions: Flow<Map<Long, Pair<Float, Float>>> =
+        dataStore.data.map { preferences ->
+            parseRoomOverlayPositions(preferences[PrefKeys.roomOverlayPositions].orEmpty())
+        }
+
+    /** 联机玩家悬浮窗只显示在线玩家，默认开启。 */
+    val roomOverlayOnlineOnly: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.roomOverlayOnlineOnly] ?: true }
+
+    /** 联机玩家悬浮窗是否显示昵称，默认开启。 */
+    val roomOverlayShowNicknames: Flow<Boolean> =
+        dataStore.data.map { it[PrefKeys.roomOverlayShowNicknames] ?: true }
+
     val screenClickListen: Flow<Boolean> = dataStore.data.map { it[PrefKeys.screenClickListen] ?: false }
 
     /** 可选实验功能：用 root getevent 读取原始触摸，替代无障碍/手动点击。 */
@@ -208,6 +226,24 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PrefKeys.overlayShowChestReward] = enabled }
     }
 
+    suspend fun setRoomOverlayEnabled(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.roomOverlayEnabled] = enabled }
+    }
+
+    suspend fun saveRoomOverlayPositions(positions: Map<Long, Pair<Float, Float>>) {
+        dataStore.edit {
+            it[PrefKeys.roomOverlayPositions] = serializeRoomOverlayPositions(positions)
+        }
+    }
+
+    suspend fun setRoomOverlayOnlineOnly(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.roomOverlayOnlineOnly] = enabled }
+    }
+
+    suspend fun setRoomOverlayShowNicknames(enabled: Boolean) {
+        dataStore.edit { it[PrefKeys.roomOverlayShowNicknames] = enabled }
+    }
+
     suspend fun setScreenClickListen(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.screenClickListen] = enabled }
     }
@@ -239,9 +275,37 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         const val SCOPE_PRESETS = "presets"
         const val DEFAULT_OVERLAY_WIDTH_DP = 240
         const val DEFAULT_OVERLAY_HEIGHT_DP = 280
-        const val MIN_OVERLAY_SCALE = 0.5f
+        const val MIN_OVERLAY_SCALE = 0.3f
         const val MAX_OVERLAY_SCALE = 1.5f
         const val DEFAULT_OVERLAY_SCALE = 1f
         const val DEFAULT_EMOTE_CHANCE = 0.30f
     }
 }
+
+private fun parseRoomOverlayPositions(raw: String): Map<Long, Pair<Float, Float>> {
+    if (raw.isBlank()) return emptyMap()
+    return buildMap {
+        raw.split(';').forEach { entry ->
+            val idPart = entry.substringBefore(':', missingDelimiterValue = "")
+            val xyPart = entry.substringAfter(':', missingDelimiterValue = "")
+            val id = idPart.toLongOrNull() ?: return@forEach
+            val x = xyPart.substringBefore(',', missingDelimiterValue = "").toFloatOrNull()
+                ?: return@forEach
+            val y = xyPart.substringAfter(',', missingDelimiterValue = "").toFloatOrNull()
+                ?: return@forEach
+            if (!x.isFinite() || !y.isFinite()) return@forEach
+            put(id, x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f))
+        }
+    }
+}
+
+private fun serializeRoomOverlayPositions(
+    positions: Map<Long, Pair<Float, Float>>,
+): String = positions.entries
+    .filter { it.value.first.isFinite() && it.value.second.isFinite() }
+    .sortedBy { it.key }
+    .joinToString(";") { (id, position) ->
+        val x = position.first.coerceIn(0f, 1f)
+        val y = position.second.coerceIn(0f, 1f)
+        "$id:$x,$y"
+    }

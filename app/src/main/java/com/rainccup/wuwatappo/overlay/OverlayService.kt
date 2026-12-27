@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -58,6 +59,7 @@ import com.rainccup.wuwatappo.core.data.FullscreenState
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.OverlayScaleState
+import com.rainccup.wuwatappo.core.data.RoomOverlayEditState
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -74,6 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.math.roundToInt
@@ -108,6 +111,12 @@ class OverlayService : Service() {
     private var notificationVisible = true
     private var showNotification = true
     private var lastScreenFrame: ScreenFrame? = null
+    private lateinit var roomParams: WindowManager.LayoutParams
+    private lateinit var roomView: ComposeView
+    private var roomViewAdded = false
+    private var roomHostedInAccessibility = false
+    private var ownOverlayEnabled = false
+    private var roomOverlayActive = false
 
     @Volatile
     private var portraitPosition: Pair<Int, Int>? = null
@@ -201,42 +210,63 @@ class OverlayService : Service() {
                 }
             }
         }
-        val accessibilityHost = ClickAccessibilityService.instance
-        val addedToAccessibility = accessibilityHost != null && runCatching {
-            params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-            accessibilityHost.addOverlay(composeView, params)
-        }.isSuccess
-        if (addedToAccessibility) {
-            viewAdded = true
-            hostedInAccessibility = true
-        } else {
-            params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            runCatching { windowManager.addView(composeView, params) }
-                .onSuccess {
-                    viewAdded = true
-                    hostedInAccessibility = false
-                }
-                .onFailure {
-                    AppLog.w(TAG, "failed to attach overlay", it)
-                    Telemetry.event("overlay.attach_failed")
-                }
+        // 联机玩家全屏悬浮窗：默认整窗触摸穿透，只有编辑模式才可交互。
+        roomParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
+            alpha = 1f
+            dimAmount = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+            }
         }
-        ClickAccessibilityService.hostListener = { serviceScope.launch { applyTouchFlags() } }
-        AppLog.i(
-            TAG,
-            "overlay attached at x=${params.x}, y=${params.y}, ${params.width}x${params.height}",
-        )
-        Telemetry.event(
-            "overlay.attached",
-            "x" to params.x,
-            "y" to params.y,
-            "width" to params.width,
-            "height" to params.height,
-        )
+        roomView = ComposeView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+            setViewTreeViewModelStoreOwner(lifecycleOwner)
+            setContent {
+                val roomState by viewModel.roomOverlayState.collectAsStateWithLifecycle()
+                WuwaTheme(darkTheme = roomState.darkTheme) {
+                    RoomOverlayScreen(
+                        state = roomState,
+                        onMove = viewModel::moveRoomOverlayMember,
+                        onCommit = viewModel::commitRoomOverlayPositions,
+                        onExitEdit = { RoomOverlayEditState.update(false) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        ClickAccessibilityService.hostListener = {
+            serviceScope.launch { onAccessibilityHostChanged() }
+        }
         observeSettings()
 
         serviceScope.launch {
             viewModel.closeEvents.collect { closeOverlay() }
+        }
+        // 只关心窗口显隐/编辑模式变化，拖动位置更新不需要重建窗口。
+        serviceScope.launch {
+            viewModel.roomOverlayState
+                .map { it.active to it.editing }
+                .distinctUntilChanged()
+                .collect { syncRoomOverlayWindow(viewModel.roomOverlayState.value) }
         }
     }
 
@@ -313,6 +343,15 @@ class OverlayService : Service() {
             }
             viewAdded = false
         }
+        if (roomViewAdded) {
+            if (roomHostedInAccessibility) {
+                ClickAccessibilityService.instance?.removeOverlay(roomView)
+            } else {
+                runCatching { windowManager.removeView(roomView) }
+            }
+            roomViewAdded = false
+        }
+        RoomOverlayEditState.update(false)
         lifecycleOwner.destroy()
         editJob?.cancel()
         serviceScope.cancel()
@@ -384,12 +423,22 @@ class OverlayService : Service() {
             }
         }
         serviceScope.launch {
+            settings.overlayEnabled.distinctUntilChanged().collect { enabled ->
+                ownOverlayEnabled = enabled
+                if (enabled && !viewAdded) addMainWindow()
+                applyTouchFlags()
+            }
+        }
+        serviceScope.launch {
             combine(settings.overlayAutoHideFullscreen, FullscreenState.fullscreen) { enabled, fullscreen ->
                 enabled && fullscreen
             }.collectLatest { hidden ->
                 hiddenForFullscreen = hidden
-                composeView.visibility = if (hidden) View.GONE else View.VISIBLE
+                if (hidden && RoomOverlayEditState.editing.value) {
+                    RoomOverlayEditState.update(false)
+                }
                 applyTouchFlags()
+                syncRoomOverlayWindow(viewModel.roomOverlayState.value)
                 Telemetry.event("overlay.fullscreen_hidden", "hidden" to hidden)
                 AppLog.i(TAG, "overlay fullscreen auto-hide=$hidden")
             }
@@ -405,6 +454,11 @@ class OverlayService : Service() {
      * 应用内默认让悬浮窗穿透，避免挡住首页按钮；这个短暂的编辑模式允许用户在应用内拖动它。
      */
     private fun enterEditMode() {
+        if (roomOverlayActive) {
+            Telemetry.event("overlay.room_edit_mode", "enabled" to true)
+            RoomOverlayEditState.update(true)
+            return
+        }
         editJob?.cancel()
         editMode = true
         applyTouchFlags()
@@ -421,7 +475,12 @@ class OverlayService : Service() {
     }
 
     private fun applyTouchFlags() {
-        val notTouchable = (touchThrough || appIsForeground || hiddenForFullscreen) && !editMode
+        // 全屏联机桌宠可见时不单独渲染自己的桌宠悬浮窗；主悬浮窗开关关闭时同样隐藏。
+        val visible = ownOverlayEnabled && !hiddenForFullscreen && !roomOverlayActive
+        if (::composeView.isInitialized) {
+            composeView.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+        val notTouchable = !visible || ((touchThrough || appIsForeground) && !editMode)
         // Android 12+ caps alpha of an untrusted SAW containing FLAG_NOT_TOUCHABLE.
         // 使用无障碍宿主时可避免该限制；固定在无障碍可用时使用，而不是随
         // 前台/后台切换反复 remove/addView，否则会闪一下。
@@ -437,7 +496,7 @@ class OverlayService : Service() {
         params.alpha = 1f
         params.dimAmount = 0f
         updateLayout()
-        AppLog.d(TAG, "overlay notTouchable=$notTouchable editMode=$editMode accessibilityHost=$hostedInAccessibility")
+        AppLog.d(TAG, "overlay visible=$visible notTouchable=$notTouchable editMode=$editMode accessibilityHost=$hostedInAccessibility")
     }
 
     private fun reattachWindow(accessibility: Boolean) {
@@ -518,6 +577,145 @@ class OverlayService : Service() {
         }
     }
 
+    private fun addMainWindow() {
+        val accessibilityHost = ClickAccessibilityService.instance
+        val addedToAccessibility = accessibilityHost != null && runCatching {
+            params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            accessibilityHost.addOverlay(composeView, params)
+        }.isSuccess
+        if (addedToAccessibility) {
+            viewAdded = true
+            hostedInAccessibility = true
+        } else {
+            params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            runCatching { windowManager.addView(composeView, params) }
+                .onSuccess {
+                    viewAdded = true
+                    hostedInAccessibility = false
+                }
+                .onFailure {
+                    AppLog.w(TAG, "failed to attach overlay", it)
+                    Telemetry.event("overlay.attach_failed")
+                }
+        }
+        if (viewAdded) {
+            AppLog.i(TAG, "overlay attached at x=${params.x}, y=${params.y}, ${params.width}x${params.height}")
+            Telemetry.event(
+                "overlay.attached",
+                "x" to params.x,
+                "y" to params.y,
+                "width" to params.width,
+                "height" to params.height,
+            )
+        }
+    }
+
+    private fun onAccessibilityHostChanged() {
+        applyTouchFlags()
+        syncRoomOverlayWindow(viewModel.roomOverlayState.value)
+    }
+
+    /**
+     * 同步全屏联机桌宠窗口：功能开启且身处房间时挂载；自己桌宠的窗口在此时隐藏。
+     * 编辑状态只更新窗口触摸标志，无超时，由用户显式退出。
+     */
+    private fun syncRoomOverlayWindow(state: RoomOverlayUiState) {
+        roomOverlayActive = state.active
+        applyTouchFlags()
+        if (!state.active) {
+            removeRoomWindow()
+            return
+        }
+        val useAccessibilityHost = ClickAccessibilityService.instance != null
+        if (roomViewAdded && useAccessibilityHost != roomHostedInAccessibility) {
+            removeRoomWindow()
+        }
+        if (!roomViewAdded) {
+            addRoomWindow(useAccessibilityHost)
+            if (!roomViewAdded) return
+        }
+        applyRoomWindowState(state)
+    }
+
+    private fun addRoomWindow(accessibility: Boolean) {
+        val host = ClickAccessibilityService.instance
+        val useAccessibility = accessibility && host != null
+        roomParams.type = if (useAccessibility) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
+        val added = runCatching {
+            if (useAccessibility) host.addOverlay(roomView, roomParams)
+            else windowManager.addView(roomView, roomParams)
+        }.isSuccess
+        if (added) {
+            roomViewAdded = true
+            roomHostedInAccessibility = useAccessibility
+        } else {
+            roomParams.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            val fallback = runCatching { windowManager.addView(roomView, roomParams) }.isSuccess
+            roomViewAdded = fallback
+            roomHostedInAccessibility = false
+            AppLog.w(TAG, "room overlay attach failed, fallback=$fallback")
+            Telemetry.event("overlay.room_attach", "ok" to fallback)
+        }
+    }
+
+    private fun removeRoomWindow() {
+        if (!roomViewAdded) return
+        if (roomHostedInAccessibility) {
+            ClickAccessibilityService.instance?.removeOverlay(roomView)
+        } else {
+            runCatching { windowManager.removeView(roomView) }
+        }
+        roomViewAdded = false
+    }
+
+    private fun applyRoomWindowState(state: RoomOverlayUiState) {
+        val hidden = hiddenForFullscreen
+        roomView.visibility = if (hidden) View.GONE else View.VISIBLE
+        val editing = state.editing && !hidden
+        val notTouchable = !editing
+        val baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        roomParams.flags = if (notTouchable) {
+            baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            baseFlags
+        }
+        // Android 12+ 非可信 SAW 在不可触摸时须把窗口不透明度压到系统上限内才能穿透；
+        // 无障碍宿主不受该限制。
+        roomParams.alpha = when {
+            roomHostedInAccessibility -> 1f
+            !notTouchable -> 1f
+            else -> maxObscuringOpacity()
+        }
+        updateRoomLayout()
+        AppLog.d(
+            TAG,
+            "room overlay editing=$editing hidden=$hidden touchThrough=$notTouchable accessibilityHost=$roomHostedInAccessibility",
+        )
+    }
+
+    private fun maxObscuringOpacity(): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 1f
+        return runCatching {
+            getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
+        }.getOrElse { 0.8f }
+    }
+
+    private fun updateRoomLayout() {
+        if (!roomViewAdded) return
+        val host = ClickAccessibilityService.instance
+        if (roomHostedInAccessibility && host != null) {
+            runCatching { host.updateOverlay(roomView, roomParams) }
+        } else {
+            runCatching { windowManager.updateViewLayout(roomView, roomParams) }
+        }
+    }
+
     private fun defaultX(): Int {
         val frame = screenFrame()
         val widthPx = if (::params.isInitialized) params.width else dp(WIDTH_DP)
@@ -565,8 +763,10 @@ class OverlayService : Service() {
 
     private fun closeOverlay() {
         Telemetry.event("overlay.close", "drag" to dragging)
+        RoomOverlayEditState.update(false)
         serviceScope.launch {
             settings.setOverlayEnabled(false)
+            settings.setRoomOverlayEnabled(false)
             stopSelf()
         }
     }

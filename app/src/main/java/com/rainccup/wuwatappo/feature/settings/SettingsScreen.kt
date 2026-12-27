@@ -1,13 +1,8 @@
 package com.rainccup.wuwatappo.feature.settings
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,6 +56,8 @@ import com.rainccup.wuwatappo.core.designsystem.component.SectionLabel
 import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
+import com.rainccup.wuwatappo.core.system.isClickAccessibilityEnabled
+import com.rainccup.wuwatappo.core.system.needsNotificationPermission
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -659,23 +655,6 @@ private fun preferenceSwitchColors() = SwitchDefaults.switchColors(
     uncheckedThumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
 )
-
-internal fun needsNotificationPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) != PackageManager.PERMISSION_GRANTED
-
-private fun isClickAccessibilityEnabled(context: Context): Boolean {
-    val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false
-    return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        .any { info ->
-            val serviceInfo = info.resolveInfo.serviceInfo
-            serviceInfo.packageName == context.packageName &&
-                    serviceInfo.name.endsWith("ClickAccessibilityService")
-        }
-}
 
 private fun maskedPhone(phone: String?): String {
     if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()

@@ -1,5 +1,7 @@
 package com.rainccup.wuwatappo.overlay
 
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rainccup.wuwatappo.core.data.AppForegroundState
@@ -11,6 +13,7 @@ import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.NameRepository
 import com.rainccup.wuwatappo.core.data.OverlayScaleState
+import com.rainccup.wuwatappo.core.data.RoomOverlayEditState
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
@@ -20,6 +23,7 @@ import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.ChestResult
 import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.Me
+import com.rainccup.wuwatappo.core.model.Session
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -91,6 +95,17 @@ class OverlayViewModel(
     val closeEvents: SharedFlow<Unit>
         field = MutableSharedFlow(extraBufferCapacity = 1)
 
+    /** 全屏联机桌宠悬浮窗状态（与自身桌宠悬浮窗分开）。 */
+    val roomOverlayState: StateFlow<RoomOverlayUiState>
+        field = MutableStateFlow(RoomOverlayUiState())
+
+    private var roomOverlayEnabled = false
+    private var roomOverlayOnlineOnly = true
+    private var roomOverlayShowNicknames = true
+    private var roomPositionsLoaded = false
+    private var persistedRoomPositions: Map<Long, Pair<Float, Float>> = emptyMap()
+    private val roomTapPulses = mutableMapOf<Long, MutableIntState>()
+
     private var appearanceJob: Job? = null
     private var appearance: Appearance? = null
     private var lastOpenAt = 0L
@@ -115,6 +130,7 @@ class OverlayViewModel(
             sessionRepository.ready.first { it }
             sessionRepository.session.collect { session ->
                 if (session == null) closeEvents.emit(Unit)
+                refreshRoomOverlay()
             }
         }
         viewModelScope.launch {
@@ -137,6 +153,7 @@ class OverlayViewModel(
                     )
                 }
                 updateUrls()
+                refreshRoomOverlay()
                 if (appearanceJob == null) observeAppearance(me.id)
             }
         }
@@ -159,7 +176,49 @@ class OverlayViewModel(
             }
         }
         viewModelScope.launch {
-            settings.darkTheme.collect { enabled -> state.update { it.copy(darkTheme = enabled) } }
+            settings.darkTheme.collect { enabled ->
+                state.update { it.copy(darkTheme = enabled) }
+                roomOverlayState.update { it.copy(darkTheme = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayEnabled.collect { enabled ->
+                roomOverlayEnabled = enabled
+                refreshRoomOverlay()
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayOnlineOnly.collect { enabled ->
+                roomOverlayOnlineOnly = enabled
+                refreshRoomOverlay()
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayShowNicknames.collect { enabled ->
+                roomOverlayShowNicknames = enabled
+                roomOverlayState.update { it.copy(showNicknames = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayPositions.collect { positions ->
+                persistedRoomPositions = positions
+                roomPositionsLoaded = true
+                refreshRoomOverlay()
+            }
+        }
+        viewModelScope.launch {
+            RoomOverlayEditState.editing.collect { editing ->
+                roomOverlayState.update { it.copy(editing = it.active && editing) }
+            }
+        }
+        viewModelScope.launch {
+            socket.members.collect { refreshRoomOverlay() }
+        }
+        viewModelScope.launch {
+            socket.taps.collect { userId ->
+                // 点击只推进该成员的脉冲状态，不重建整份房间状态，也不会触发整屏重组。
+                roomTapPulses.getOrPut(userId) { mutableIntStateOf(0) }.intValue += 1
+            }
         }
         viewModelScope.launch {
             settings.chestVisibility.collect { visibility ->
@@ -170,11 +229,15 @@ class OverlayViewModel(
             settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
         }
         viewModelScope.launch {
-            settings.overlayOpacity.collect { opacity -> state.update { it.copy(opacity = opacity) } }
+            settings.overlayOpacity.collect { opacity ->
+                state.update { it.copy(opacity = opacity) }
+                roomOverlayState.update { it.copy(opacity = opacity) }
+            }
         }
         viewModelScope.launch {
             OverlayScaleState.scale.collect { scale ->
                 state.update { it.copy(overlayScale = scale) }
+                roomOverlayState.update { it.copy(overlayScale = scale) }
             }
         }
         viewModelScope.launch {
@@ -194,6 +257,8 @@ class OverlayViewModel(
                             BLINK_INTERVAL_MAX_MILLIS + 1,
                         ).milliseconds
                     )
+                    // 全屏联机桌宠显示时自身悬浮窗不可见，暂停眨眼状态更新，避免无意义重组。
+                    if (roomOverlayState.value.active) continue
                     state.update { it.copy(blinking = true) }
                     delay(BLINK_DURATION_MILLIS.milliseconds)
                     state.update { it.copy(blinking = false) }
@@ -211,7 +276,11 @@ class OverlayViewModel(
             while (isActive) {
                 delay(1_000.milliseconds)
                 val now = System.currentTimeMillis()
-                state.update { it.copy(now = now) }
+                // 全屏联机桌宠显示时自身悬浮窗不可见，不再每秒写入 now，避免隐藏窗口每秒重组；
+                // autoClaim 仍使用本地 now，openChest 用真实时间校验，功能不受影响。
+                if (!roomOverlayState.value.active) {
+                    state.update { it.copy(now = now) }
+                }
                 val current = state.value
                 if (current.autoClaim && now - lastOpenFailureAt > 30_000) {
                     val availableForCheck =
@@ -234,7 +303,7 @@ class OverlayViewModel(
         Telemetry.event("chest.request", "place" to place, "source" to "overlay")
         val bagBefore = repository.bag.value
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
-        if (chestAt > current.now) return
+        if (chestAt > System.currentTimeMillis()) return
 
         var clickNum = maxOf(current.clicks, clickCounter.clicks.value)
         if (clickNum - current.consume < CHEST_COST) {
@@ -339,6 +408,114 @@ class OverlayViewModel(
                 emoteIds = appearance?.emoteIds.orEmpty(),
             )
         }
+        refreshRoomOverlay()
+    }
+
+    /**
+     * 刷新全屏联机桌宠悬浮窗：成员、开关、编辑状态与位置。
+     *
+     * 位置以 userId 为 key 归一化保存；首次出现的玩家分配默认网格位置并落盘。
+     */
+    private fun refreshRoomOverlay() {
+        val session = sessionRepository.session.value
+        val main = state.value
+        val me = main.me
+        val active = roomOverlayEnabled && session != null && me != null && me.roomNo.isNotBlank()
+        // 登录/me 尚未加载完成时保持编辑状态；只有确认退出房间或关闭功能才复位。
+        val leaveEdit = session == null || !roomOverlayEnabled || (me != null && me.roomNo.isBlank())
+        if (leaveEdit && RoomOverlayEditState.editing.value) {
+            RoomOverlayEditState.update(false)
+        }
+        val members = if (active) buildRoomOverlayMembers(me, session, main) else emptyList()
+        val previous = roomOverlayState.value
+        val merged = LinkedHashMap<Long, Pair<Float, Float>>()
+        merged.putAll(persistedRoomPositions)
+        merged.putAll(previous.positions)
+        var addedDefaults = false
+        if (active && roomPositionsLoaded) {
+            members.forEachIndexed { index, member ->
+                if (merged[member.userId] == null) {
+                    merged[member.userId] = defaultRoomPosition(index, members.size)
+                    addedDefaults = true
+                }
+            }
+        }
+        roomOverlayState.update {
+            it.copy(
+                enabled = roomOverlayEnabled,
+                active = active,
+                editing = active && RoomOverlayEditState.editing.value,
+                darkTheme = main.darkTheme,
+                overlayScale = main.overlayScale,
+                opacity = main.opacity,
+                showNicknames = roomOverlayShowNicknames,
+                members = members,
+                positions = merged,
+            )
+        }
+        if (addedDefaults) {
+            viewModelScope.launch { settings.saveRoomOverlayPositions(merged) }
+        }
+    }
+
+    private fun buildRoomOverlayMembers(
+        me: Me,
+        session: Session?,
+        main: OverlayUiState,
+    ): List<RoomOverlayMember> {
+        val selfId = me.id
+        val list = mutableListOf<RoomOverlayMember>()
+        list += RoomOverlayMember(
+            userId = selfId,
+            nickname = me.nickname.ifBlank { session?.player?.playerName.orEmpty() },
+            characterId = main.characterId?.takeIf { it > 0 }
+                ?: me.characterId?.takeIf { it > 0 },
+            accessoryId = main.accessoryId?.takeIf { it > 0 }
+                ?: me.accessoryId?.takeIf { it > 0 },
+            isSelf = true,
+            tapPulse = roomTapPulses.getOrPut(selfId) { mutableIntStateOf(0) },
+        )
+        socket.members.value.forEach { member ->
+            if (member.userId == selfId) return@forEach
+            if (roomOverlayOnlineOnly && !member.online) return@forEach
+            list += RoomOverlayMember(
+                userId = member.userId,
+                nickname = member.nickname,
+                characterId = member.characterAssetId.takeIf { it > 0 },
+                accessoryId = member.accessoryAssetId.takeIf { it > 0 },
+                isSelf = false,
+                tapPulse = roomTapPulses.getOrPut(member.userId) { mutableIntStateOf(0) },
+            )
+        }
+        return list
+    }
+
+    /** 默认位置：最多 4 列，从下往上排列。坐标是全屏窗口内的归一化中心点。 */
+    private fun defaultRoomPosition(index: Int, count: Int): Pair<Float, Float> {
+        val columns = minOf(4, maxOf(1, count))
+        val column = index % columns
+        val row = index / columns
+        val x = (column + 0.5f) / columns
+        val y = (0.72f + row * 0.16f).coerceAtMost(0.92f)
+        return x to y
+    }
+
+    /** 编辑模式下拖动时只更新内存位置，抬手后再持久化。 */
+    fun moveRoomOverlayMember(userId: Long, x: Float, y: Float) {
+        val current = roomOverlayState.value
+        if (!current.editing || !current.active) return
+        roomOverlayState.update { state ->
+            state.copy(
+                positions = state.positions + (userId to (x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f)))
+            )
+        }
+    }
+
+    /** 拖动结束（或取消）后保存所有玩家的位置。 */
+    fun commitRoomOverlayPositions() {
+        val positions = roomOverlayState.value.positions
+        if (positions.isEmpty()) return
+        viewModelScope.launch { settings.saveRoomOverlayPositions(positions) }
     }
 
     /**
