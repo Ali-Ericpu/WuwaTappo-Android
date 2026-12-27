@@ -1,5 +1,11 @@
 package com.rainccup.wuwatappo.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,6 +167,22 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                         rememberViewModelStoreNavEntryDecorator(),
                     ),
                     sceneStrategies = listOf(dualPaneStrategy),
+                    transitionSpec = {
+                        pageTransition(
+                            initialRoute = initialState.entries.lastOrNull()
+                                ?.let { routeFromContentKey(it.contentKey) },
+                            targetRoute = targetState.entries.lastOrNull()
+                                ?.let { routeFromContentKey(it.contentKey) },
+                        )
+                    },
+                    popTransitionSpec = {
+                        pageTransition(
+                            initialRoute = initialState.entries.lastOrNull()
+                                ?.let { routeFromContentKey(it.contentKey) },
+                            targetRoute = targetState.entries.lastOrNull()
+                                ?.let { routeFromContentKey(it.contentKey) },
+                        )
+                    },
                     entryProvider = entryProvider {
                         entry<Route.Login>(clazzContentKey = { routeContentKey(it) }) {
                             LoginScreen(viewModel = koinViewModel<LoginViewModel>())
@@ -196,27 +218,28 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
             val topRoute = backStack.lastOrNull()
             val showBottomBar = session != null && topRoute != Route.Synthesis &&
                 rightRoute in tabRoutes && !(isWide && rightRoute == Route.Home)
-            if (showBottomBar) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(),
-                ) {
-                    WuwaBottomBar(
-                        current = rightRoute,
-                        backdrop = backdrop,
-                        hideHomeTab = isWide,
-                        onSelect = { route ->
-                            if (!(isWide && route == Route.Home)) {
-                                rightRoute = route
-                                backStack.clear()
-                                if (isWide) backStack.add(Route.Home)
-                                backStack.add(route)
-                                Telemetry.event("nav.tab", "route" to route.toString())
-                            }
-                        },
-                    )
-                }
+            AnimatedVisibility(
+                visible = showBottomBar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(220)) { it },
+            ) {
+                WuwaBottomBar(
+                    current = rightRoute,
+                    backdrop = backdrop,
+                    hideHomeTab = isWide,
+                    onSelect = { route ->
+                        if (!(isWide && route == Route.Home)) {
+                            rightRoute = route
+                            backStack.clear()
+                            if (isWide) backStack.add(Route.Home)
+                            backStack.add(route)
+                            Telemetry.event("nav.tab", "route" to route.toString())
+                        }
+                    },
+                )
             }
             UpdateDialogHost(settingsViewModel)
         }

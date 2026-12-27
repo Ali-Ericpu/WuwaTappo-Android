@@ -30,6 +30,14 @@ sealed interface Route : NavKey {
 internal fun routeContentKey(route: Route): String =
     route::class.simpleName ?: route.toString()
 
+internal val tabRouteOrder: List<Route> = listOf(
+    Route.Home,
+    Route.Bag,
+    Route.Atlas,
+    Route.Room,
+    Route.Settings,
+)
+
 internal val allRoutes: List<Route> = listOf(
     Route.Login,
     Route.Home,

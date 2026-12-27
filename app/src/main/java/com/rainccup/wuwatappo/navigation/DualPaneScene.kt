@@ -1,5 +1,6 @@
 package com.rainccup.wuwatappo.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -110,8 +112,13 @@ private class DualPaneScene(
                                 .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.8f))
                         )
                     }
-                    Box(Modifier.weight(1f - fraction).fillMaxHeight()) {
-                        secondary.Content()
+                    Box(
+                        Modifier
+                            .weight(1f - fraction)
+                            .fillMaxHeight()
+                            .clipToBounds()
+                    ) {
+                        SecondaryPane(secondary, Modifier.fillMaxSize())
                     }
                 }
             } else {
@@ -125,8 +132,8 @@ private class DualPaneScene(
                             .fillMaxHeight()
                             .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.35f))
                     )
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        secondary.Content()
+                    Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                        SecondaryPane(secondary, Modifier.fillMaxSize())
                     }
                 }
             }
@@ -146,5 +153,22 @@ private class DualPaneScene(
         result = 31 * result + primary.contentKey.hashCode()
         result = 31 * result + secondary.contentKey.hashCode()
         return result
+    }
+}
+
+@Composable
+private fun SecondaryPane(entry: NavEntry<Route>, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = entry,
+        contentKey = { it.contentKey },
+        transitionSpec = {
+            pageTransition(
+                initialRoute = routeFromContentKey(initialState.contentKey),
+                targetRoute = routeFromContentKey(targetState.contentKey),
+            )
+        },
+        modifier = modifier,
+    ) { current ->
+        current.Content()
     }
 }
