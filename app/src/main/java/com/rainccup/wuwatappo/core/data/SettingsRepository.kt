@@ -107,6 +107,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[PrefKeys.ignoredUpdateVersion].orEmpty()
     }
 
+    /** 大屏双页分割比例；默认均分。 */
+    val splitPaneFraction: Flow<Float> = dataStore.data.map {
+        (it[PrefKeys.splitPaneFraction] ?: 0.5f).coerceIn(0.25f, 0.75f)
+    }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -213,6 +218,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setEmoteChance(chance: Float) {
         dataStore.edit { it[PrefKeys.emoteChance] = chance.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setSplitPaneFraction(fraction: Float) {
+        dataStore.edit { it[PrefKeys.splitPaneFraction] = fraction.coerceIn(0.25f, 0.75f) }
     }
 
     suspend fun setIgnoredUpdateVersion(version: String) {

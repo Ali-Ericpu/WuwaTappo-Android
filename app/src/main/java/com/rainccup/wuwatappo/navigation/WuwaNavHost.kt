@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,10 @@ import com.rainccup.wuwatappo.feature.settings.SettingsScreen
 import com.rainccup.wuwatappo.feature.settings.SettingsViewModel
 import com.rainccup.wuwatappo.feature.settings.UpdateDialogHost
 import com.rainccup.wuwatappo.feature.synthesis.SynthesisScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlin.time.Duration.Companion.milliseconds
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
@@ -70,9 +76,28 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     // 双页模式下两个 pane 共享同一个收藏/背包 ViewModel。
     val collectionViewModel: CollectionViewModel = koinViewModel()
     val initialRoute: Route = if (session == null) Route.Login else initialTab.toRoute()
-    val backStack = remember { mutableStateListOf<Route>(initialRoute) }
+    val backStack = remember { mutableStateListOf(initialRoute) }
     var rightRoute by remember {
         mutableStateOf(if (initialRoute in tabRoutes) initialRoute else Route.Bag)
+    }
+    val savedSplitFraction by appViewModel.splitPaneFraction.collectAsStateWithLifecycle(
+        initialValue = Float.NaN,
+    )
+    val splitFraction = remember { mutableFloatStateOf(0.5f) }
+    var splitFractionInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(savedSplitFraction) {
+        if (!splitFractionInitialized && !savedSplitFraction.isNaN()) {
+            splitFraction.floatValue = savedSplitFraction
+            splitFractionInitialized = true
+        }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { splitFraction.floatValue }
+            .drop(1)
+            .collectLatest { value ->
+                delay(250.milliseconds)
+                appViewModel.setSplitPaneFraction(value)
+            }
     }
     var lastSession by remember { mutableStateOf(session) }
 
@@ -85,7 +110,9 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isWide = maxWidth >= DUAL_PANE_MIN_WIDTH && maxHeight >= DUAL_PANE_MIN_HEIGHT
-        val dualPaneStrategy = remember(isWide) { DualPaneSceneStrategy(enabled = isWide) }
+        val dualPaneStrategy = remember(isWide) {
+            DualPaneSceneStrategy(enabled = isWide, splitFraction = splitFraction)
+        }
 
         LaunchedEffect(session, isWide) {
             val sessionChanged = lastSession != session

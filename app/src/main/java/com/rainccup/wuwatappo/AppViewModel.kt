@@ -37,6 +37,11 @@ class AppViewModel(
     val session = sessionRepository.session
     val ready = sessionRepository.ready
     val darkTheme: Flow<Boolean> = settings.darkTheme
+    val splitPaneFraction: Flow<Float> = settings.splitPaneFraction
+
+    fun setSplitPaneFraction(fraction: Float) {
+        viewModelScope.launch { settings.setSplitPaneFraction(fraction) }
+    }
 
     init {
         viewModelScope.launch {
