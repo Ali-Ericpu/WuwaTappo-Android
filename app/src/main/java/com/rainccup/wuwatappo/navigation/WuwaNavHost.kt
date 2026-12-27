@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -156,68 +157,92 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
             }
         }
 
+        // 交给 NavDisplay 的回退栈按当前宽度归一化：双页为 [Home, 右侧页]，单页只保留当前页。
+        // 配合下面的 key(isWide)，窗口跨越双页阈值时新建 NavDisplay，避免双页/单页 Scene 之间
+        // 的转场同时渲染共享 entry（Nav3 1.3.0-alpha02 会因此重复注册 SaveableState key）。
+        val synthesisOpen = backStack.lastOrNull() == Route.Synthesis
+        val rightTab = when {
+            rightRoute in tabRoutes && !(isWide && rightRoute == Route.Home) -> rightRoute
+            isWide -> Route.Bag
+            else -> Route.Home
+        }
+        val displayBackStack: List<Route> = when {
+            session == null -> listOf(Route.Login)
+            isWide -> buildList {
+                add(Route.Home)
+                add(rightTab)
+                if (synthesisOpen) add(Route.Synthesis)
+            }
+            else -> buildList {
+                add(rightTab)
+                if (synthesisOpen) add(Route.Synthesis)
+            }
+        }
+
         Box(Modifier.fillMaxSize()) {
             TappoBackground(backdrop = backdrop) {
-                NavDisplay(
-                    backStack = backStack,
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                    entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberViewModelStoreNavEntryDecorator(),
-                    ),
-                    sceneStrategies = listOf(dualPaneStrategy),
-                    transitionSpec = {
-                        pageTransition(
-                            initialRoute = initialState.entries.lastOrNull()
-                                ?.let { routeFromContentKey(it.contentKey) },
-                            targetRoute = targetState.entries.lastOrNull()
-                                ?.let { routeFromContentKey(it.contentKey) },
-                        )
-                    },
-                    popTransitionSpec = {
-                        pageTransition(
-                            initialRoute = initialState.entries.lastOrNull()
-                                ?.let { routeFromContentKey(it.contentKey) },
-                            targetRoute = targetState.entries.lastOrNull()
-                                ?.let { routeFromContentKey(it.contentKey) },
-                        )
-                    },
-                    entryProvider = entryProvider {
-                        entry<Route.Login>(clazzContentKey = { routeContentKey(it) }) {
-                            LoginScreen(viewModel = koinViewModel<LoginViewModel>())
-                        }
-                        entry<Route.Home>(clazzContentKey = { routeContentKey(it) }) {
-                            HomeScreen(viewModel = homeViewModel)
-                        }
-                        entry<Route.Bag>(clazzContentKey = { routeContentKey(it) }) {
-                            BagScreen(
-                                viewModel = collectionViewModel,
-                                onOpenSynthesis = { backStack.add(Route.Synthesis) },
+                key(isWide) {
+                    NavDisplay(
+                        backStack = displayBackStack,
+                        modifier = Modifier.fillMaxSize(),
+                        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                        entryDecorators = listOf(
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(),
+                        ),
+                        sceneStrategies = listOf(dualPaneStrategy),
+                        transitionSpec = {
+                            pageTransition(
+                                initialRoute = initialState.entries.lastOrNull()
+                                    ?.let { routeFromContentKey(it.contentKey) },
+                                targetRoute = targetState.entries.lastOrNull()
+                                    ?.let { routeFromContentKey(it.contentKey) },
                             )
-                        }
-                        entry<Route.Atlas>(clazzContentKey = { routeContentKey(it) }) {
-                            AtlasScreen(collectionViewModel)
-                        }
-                        entry<Route.Synthesis>(clazzContentKey = { routeContentKey(it) }) {
-                            SynthesisScreen(
-                                viewModel = collectionViewModel,
-                                onBack = { backStack.removeAt(backStack.lastIndex) },
+                        },
+                        popTransitionSpec = {
+                            pageTransition(
+                                initialRoute = initialState.entries.lastOrNull()
+                                    ?.let { routeFromContentKey(it.contentKey) },
+                                targetRoute = targetState.entries.lastOrNull()
+                                    ?.let { routeFromContentKey(it.contentKey) },
                             )
-                        }
-                        entry<Route.Room>(clazzContentKey = { routeContentKey(it) }) {
-                            RoomScreen(viewModel = roomViewModel)
-                        }
-                        entry<Route.Settings>(clazzContentKey = { routeContentKey(it) }) {
-                            SettingsScreen(viewModel = settingsViewModel)
-                        }
-                    },
-                )
+                        },
+                        entryProvider = entryProvider {
+                            entry<Route.Login>(clazzContentKey = { routeContentKey(it) }) {
+                                LoginScreen(viewModel = koinViewModel<LoginViewModel>())
+                            }
+                            entry<Route.Home>(clazzContentKey = { routeContentKey(it) }) {
+                                HomeScreen(viewModel = homeViewModel)
+                            }
+                            entry<Route.Bag>(clazzContentKey = { routeContentKey(it) }) {
+                                BagScreen(
+                                    viewModel = collectionViewModel,
+                                    onOpenSynthesis = { backStack.add(Route.Synthesis) },
+                                )
+                            }
+                            entry<Route.Atlas>(clazzContentKey = { routeContentKey(it) }) {
+                                AtlasScreen(collectionViewModel)
+                            }
+                            entry<Route.Synthesis>(clazzContentKey = { routeContentKey(it) }) {
+                                SynthesisScreen(
+                                    viewModel = collectionViewModel,
+                                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                                )
+                            }
+                            entry<Route.Room>(clazzContentKey = { routeContentKey(it) }) {
+                                RoomScreen(viewModel = roomViewModel)
+                            }
+                            entry<Route.Settings>(clazzContentKey = { routeContentKey(it) }) {
+                                SettingsScreen(viewModel = settingsViewModel)
+                            }
+                        },
+                    )
+                }
             }
 
-            val topRoute = backStack.lastOrNull()
+            val topRoute = displayBackStack.lastOrNull()
             val showBottomBar = session != null && topRoute != Route.Synthesis &&
-                rightRoute in tabRoutes && !(isWide && rightRoute == Route.Home)
+                rightTab in tabRoutes && !(isWide && rightTab == Route.Home)
             AnimatedVisibility(
                 visible = showBottomBar,
                 modifier = Modifier
@@ -227,7 +252,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                 exit = fadeOut(tween(160)) + slideOutVertically(tween(220)) { it },
             ) {
                 WuwaBottomBar(
-                    current = rightRoute,
+                    current = rightTab,
                     backdrop = backdrop,
                     hideHomeTab = isWide,
                     onSelect = { route ->
