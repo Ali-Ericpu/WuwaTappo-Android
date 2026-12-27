@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
@@ -41,6 +44,7 @@ fun UpdateDialog(
     onCancelDownload: () -> Unit,
     onDownload: () -> Unit,
     onInstall: () -> Unit,
+    onIgnore: () -> Unit,
 ) {
     WuwaDialog(
         onDismissRequest = if (downloading) onMinimize else onDismiss,
@@ -130,6 +134,20 @@ fun UpdateDialog(
                         onClick = if (downloaded) onInstall else onDownload,
                     )
                 }
+            }
+            if (!downloading) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.update_ignore_version),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onIgnore)
+                        .padding(vertical = 8.dp),
+                )
             }
         }
     }

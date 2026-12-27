@@ -64,6 +64,8 @@ object PrefKeys {
     val rootInput = booleanPreferencesKey("root_input")
     val emoteChance = floatPreferencesKey("emote_chance")
     val lootHistory = stringPreferencesKey("loot_history")
+    /** 用户选择忽略的版本；仅抑制该版本的启动自动提醒。 */
+    val ignoredUpdateVersion = stringPreferencesKey("ignored_update_version")
 
     val assetsTs = longPreferencesKey("assets_ts")
     val dictTs = longPreferencesKey("dict_ts")

@@ -32,6 +32,7 @@ import com.rainccup.wuwatappo.feature.room.RoomScreen
 import com.rainccup.wuwatappo.feature.room.RoomViewModel
 import com.rainccup.wuwatappo.feature.settings.SettingsScreen
 import com.rainccup.wuwatappo.feature.settings.SettingsViewModel
+import com.rainccup.wuwatappo.feature.settings.UpdateDialogHost
 import com.rainccup.wuwatappo.feature.synthesis.SynthesisScreen
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -58,6 +59,8 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     val homeViewModel: HomeViewModel = koinViewModel()
     // 房间同理：跨 tab 保留房主身份和公开房开关状态。
     val roomViewModel: RoomViewModel = koinViewModel()
+    // 设置页的更新检查提升到应用层，启动时静默检查，弹窗在任意页面统一展示。
+    val settingsViewModel: SettingsViewModel = koinViewModel()
     val initialRoute: NavKey = if (session == null) Route.Login else initialTab.toRoute()
     val backStack = remember { mutableStateListOf(initialRoute) }
     var sessionInitialized by remember { mutableStateOf(false) }
@@ -117,7 +120,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                             RoomScreen(viewModel = roomViewModel)
                         }
                         entry<Route.Settings> {
-                            SettingsScreen(viewModel = koinViewModel<SettingsViewModel>())
+                            SettingsScreen(viewModel = settingsViewModel)
                         }
                     },
                 )
@@ -140,6 +143,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                 }
             }
         }
+        UpdateDialogHost(settingsViewModel)
     }
 }
 

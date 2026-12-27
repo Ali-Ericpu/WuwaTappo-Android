@@ -102,6 +102,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         (it[PrefKeys.emoteChance] ?: DEFAULT_EMOTE_CHANCE).coerceIn(0f, 1f)
     }
 
+    /** 用户选择忽略的版本；空字符串表示未忽略任何版本。 */
+    val ignoredUpdateVersion: Flow<String> = dataStore.data.map {
+        it[PrefKeys.ignoredUpdateVersion].orEmpty()
+    }
+
     suspend fun setDarkTheme(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.darkTheme] = enabled }
     }
@@ -208,6 +213,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setEmoteChance(chance: Float) {
         dataStore.edit { it[PrefKeys.emoteChance] = chance.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setIgnoredUpdateVersion(version: String) {
+        dataStore.edit {
+            if (version.isBlank()) {
+                it.remove(PrefKeys.ignoredUpdateVersion)
+            } else {
+                it[PrefKeys.ignoredUpdateVersion] = version
+            }
+        }
     }
 
     companion object {

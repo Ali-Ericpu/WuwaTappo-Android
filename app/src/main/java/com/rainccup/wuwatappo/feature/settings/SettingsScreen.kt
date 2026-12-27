@@ -113,11 +113,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             viewModel.startOverlay()
         }
     }
-    val updateNotificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {
-        viewModel.downloadUpdate()
-    }
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -628,26 +623,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             },
         )
     }
-    if (state.update.visible) state.update.release?.let { release ->
-        UpdateDialog(
-            release = release,
-            currentVersion = BuildConfig.VERSION_NAME,
-            downloading = state.update.downloading,
-            progress = state.update.progress,
-            downloaded = state.update.downloaded,
-            onDismiss = viewModel::dismissUpdate,
-            onMinimize = viewModel::minimizeUpdate,
-            onCancelDownload = viewModel::cancelUpdateDownload,
-            onDownload = {
-                if (needsNotificationPermission(context)) {
-                    updateNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    viewModel.downloadUpdate()
-                }
-            },
-            onInstall = viewModel::installUpdate,
-        )
-    }
 }
 
 @Composable
@@ -685,7 +660,7 @@ private fun preferenceSwitchColors() = SwitchDefaults.switchColors(
     uncheckedTrackColor = MiuixTheme.colorScheme.secondaryContainerVariant,
 )
 
-private fun needsNotificationPermission(context: Context): Boolean =
+internal fun needsNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
             context,

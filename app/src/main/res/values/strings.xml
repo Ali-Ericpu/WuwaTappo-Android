@@ -284,6 +284,7 @@
     <string name="update_downloading">正在下载 %1$d%%</string>
     <string name="update_install">安装更新</string>
     <string name="update_later">稍后</string>
+    <string name="update_ignore_version">忽略此版本</string>
     <string name="update_minimize">最小化</string>
     <string name="update_cancel_download">取消下载</string>
     <string name="update_background_started">已转入后台下载，完成后会发送通知</string>

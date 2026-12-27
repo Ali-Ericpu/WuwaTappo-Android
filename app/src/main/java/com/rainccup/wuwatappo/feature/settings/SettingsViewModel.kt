@@ -40,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,6 +116,7 @@ class SettingsViewModel(
 
     private var updateJob: Job? = null
     private var downloadedApk: File? = null
+    private var startupUpdateChecked = false
 
     init {
         state.update { it.copy(logCount = AppLog.count()) }
@@ -265,6 +267,11 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             settings.showClickCount.collect { enabled -> state.update { it.copy(showClickCount = enabled) } }
+        }
+        viewModelScope.launch {
+            if (startupUpdateChecked) return@launch
+            startupUpdateChecked = true
+            checkUpdateInternal(announce = false, respectIgnoredVersion = true)
         }
     }
 
@@ -665,6 +672,10 @@ class SettingsViewModel(
     }
 
     fun checkUpdate() {
+        checkUpdateInternal(announce = true, respectIgnoredVersion = false)
+    }
+
+    private fun checkUpdateInternal(announce: Boolean, respectIgnoredVersion: Boolean) {
         if (state.value.update.checking) return
         val download = downloadManager.state.value
         if (download is UpdateDownloadState.Downloading) {
@@ -684,8 +695,17 @@ class SettingsViewModel(
         downloadedApk = null
         state.update { it.copy(update = UpdateUiState(checking = true)) }
         updateJob = viewModelScope.launch {
+            val ignoredVersion = if (respectIgnoredVersion) {
+                runCatching { settings.ignoredUpdateVersion.first() }.getOrDefault("")
+            } else {
+                ""
+            }
             runCatching { updateChecker.checkForUpdate(BuildConfig.VERSION_NAME) }
                 .onSuccess { release ->
+                    if (release != null && respectIgnoredVersion && release.version == ignoredVersion) {
+                        state.update { it.copy(update = UpdateUiState()) }
+                        return@onSuccess
+                    }
                     val cached = release?.let { updateChecker.cachedApk(it) }
                     downloadedApk = cached
                     state.update {
@@ -698,13 +718,13 @@ class SettingsViewModel(
                             )
                         )
                     }
-                    if (release == null) postMessage(R.string.update_latest)
+                    if (announce && release == null) postMessage(R.string.update_latest)
                 }
                 .onFailure { error ->
                     if (error is CancellationException) throw error
                     Telemetry.failure("update.check", error)
                     state.update { it.copy(update = UpdateUiState()) }
-                    postMessage(R.string.update_check_failed)
+                    if (announce) postMessage(R.string.update_check_failed)
                 }
         }
     }
@@ -773,6 +793,21 @@ class SettingsViewModel(
         downloadManager.resetIfFinished()
         downloadedApk = null
         state.update { it.copy(update = UpdateUiState()) }
+    }
+
+    /** 忽略当前新版本：本次不再提示，后续启动也不自动提示该版本。 */
+    fun ignoreUpdate() {
+        val release = state.value.update.release ?: return
+        if (state.value.update.downloading) return
+        updateJob?.cancel()
+        updateJob = null
+        downloadManager.resetIfFinished()
+        downloadedApk = null
+        state.update { it.copy(update = UpdateUiState()) }
+        viewModelScope.launch {
+            settings.setIgnoredUpdateVersion(release.version)
+            Telemetry.event("update.ignored", "version" to release.version)
+        }
     }
 
     private fun withDiagnostics(onReady: (String) -> Unit) {
