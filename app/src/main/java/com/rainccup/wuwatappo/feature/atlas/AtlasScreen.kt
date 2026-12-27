@@ -206,7 +206,7 @@ fun AtlasScreen(viewModel: CollectionViewModel) {
                 )
             )
             else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Adaptive(100.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),

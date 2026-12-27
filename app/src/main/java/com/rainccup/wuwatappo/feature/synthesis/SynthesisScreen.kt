@@ -247,7 +247,7 @@ fun SynthesisScreen(
                 EmptyHint(stringResource(R.string.bag_empty))
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Adaptive(100.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)

@@ -199,7 +199,7 @@ fun BagScreen(
                 state.bagLoading && state.bag.isEmpty() -> LoadingBar()
                 items.isEmpty() -> EmptyHint(stringResource(R.string.bag_empty))
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(100.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
