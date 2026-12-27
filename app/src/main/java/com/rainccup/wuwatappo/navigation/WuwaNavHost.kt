@@ -1,6 +1,7 @@
 package com.rainccup.wuwatappo.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -12,9 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -37,7 +38,9 @@ import com.rainccup.wuwatappo.feature.synthesis.SynthesisScreen
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
-private val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Route.Settings)
+internal val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Route.Settings)
+private val DUAL_PANE_MIN_WIDTH = 720.dp
+private val DUAL_PANE_MIN_HEIGHT = 480.dp
 
 /**
  * 应用导航图。
@@ -45,6 +48,9 @@ private val tabRoutes = setOf(Route.Home, Route.Bag, Route.Atlas, Route.Room, Ro
  * 登录态是唯一的分流条件：未登录只保留 Login，登录后重置到 Home。底栏 tab 使用
  * 清空回退栈的方式切换，保证返回键行为稳定；Home/Room 的 ViewModel 提升到这一层，
  * 避免切换 tab 时自动开箱 ticker 或房间状态被销毁。
+ *
+ * 大屏默认双页：左侧固定首页，右侧由底部导航切换，默认背包。
+ * 双页由 Nav3 SceneStrategy 负责渲染，backStack 为 [Home, 右侧页面]。
  */
 @Composable
 fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
@@ -61,31 +67,64 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     val roomViewModel: RoomViewModel = koinViewModel()
     // 设置页的更新检查提升到应用层，启动时静默检查，弹窗在任意页面统一展示。
     val settingsViewModel: SettingsViewModel = koinViewModel()
-    val initialRoute: NavKey = if (session == null) Route.Login else initialTab.toRoute()
-    val backStack = remember { mutableStateListOf(initialRoute) }
-    var sessionInitialized by remember { mutableStateOf(false) }
-
-    LaunchedEffect(session) {
-        if (!sessionInitialized) {
-            sessionInitialized = true
-            return@LaunchedEffect
-        }
-        backStack.clear()
-        backStack.add(if (session == null) Route.Login else Route.Home)
-        Telemetry.event("nav.reset", "loggedIn" to (session != null))
+    // 双页模式下两个 pane 共享同一个收藏/背包 ViewModel。
+    val collectionViewModel: CollectionViewModel = koinViewModel()
+    val initialRoute: Route = if (session == null) Route.Login else initialTab.toRoute()
+    val backStack = remember { mutableStateListOf<Route>(initialRoute) }
+    var rightRoute by remember {
+        mutableStateOf(if (initialRoute in tabRoutes) initialRoute else Route.Bag)
     }
+    var lastSession by remember { mutableStateOf(session) }
 
     val current = backStack.lastOrNull()
-    val currentRouteName = (current as? Route)?.let { it::class.simpleName } ?: "unknown"
+    val currentRouteName = current?.let { it::class.simpleName } ?: "unknown"
     LaunchedEffect(currentRouteName) {
         Telemetry.screen(currentRouteName)
     }
-    val showBottomBar = session != null && current in tabRoutes
     val backdrop = rememberLayerBackdrop()
 
-    Box(Modifier.fillMaxSize()) {
-        TappoBackground(backdrop = backdrop) {
-            Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isWide = maxWidth >= DUAL_PANE_MIN_WIDTH && maxHeight >= DUAL_PANE_MIN_HEIGHT
+        val dualPaneStrategy = remember(isWide) { DualPaneSceneStrategy(enabled = isWide) }
+
+        LaunchedEffect(session, isWide) {
+            val sessionChanged = lastSession != session
+            lastSession = session
+            if (sessionChanged) {
+                backStack.clear()
+                backStack.add(if (session == null) Route.Login else Route.Home)
+                rightRoute = Route.Bag
+                Telemetry.event("nav.reset", "loggedIn" to (session != null))
+            }
+            if (session == null) return@LaunchedEffect
+
+            val hasSynthesis = backStack.lastOrNull() == Route.Synthesis
+            val rawRight = if (backStack.firstOrNull() == Route.Home) {
+                backStack.getOrNull(1)
+            } else {
+                backStack.lastOrNull()
+            }
+            if (rawRight != null && rawRight in tabRoutes) {
+                rightRoute = rawRight
+            }
+            if (isWide) {
+                if (rightRoute == Route.Home || rightRoute !in tabRoutes) {
+                    rightRoute = Route.Bag
+                }
+                backStack.clear()
+                backStack.add(Route.Home)
+                backStack.add(rightRoute)
+                if (hasSynthesis) backStack.add(Route.Synthesis)
+            } else {
+                if (rightRoute !in tabRoutes) rightRoute = Route.Bag
+                backStack.clear()
+                backStack.add(rightRoute)
+                if (hasSynthesis) backStack.add(Route.Synthesis)
+            }
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            TappoBackground(backdrop = backdrop) {
                 NavDisplay(
                     backStack = backStack,
                     modifier = Modifier.fillMaxSize(),
@@ -94,56 +133,66 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                         rememberSaveableStateHolderNavEntryDecorator(),
                         rememberViewModelStoreNavEntryDecorator(),
                     ),
+                    sceneStrategies = listOf(dualPaneStrategy),
                     entryProvider = entryProvider {
-                        entry<Route.Login> {
+                        entry<Route.Login>(clazzContentKey = { routeContentKey(it) }) {
                             LoginScreen(viewModel = koinViewModel<LoginViewModel>())
                         }
-                        entry<Route.Home> {
+                        entry<Route.Home>(clazzContentKey = { routeContentKey(it) }) {
                             HomeScreen(viewModel = homeViewModel)
                         }
-                        entry<Route.Bag> {
+                        entry<Route.Bag>(clazzContentKey = { routeContentKey(it) }) {
                             BagScreen(
-                                viewModel = koinViewModel<CollectionViewModel>(),
+                                viewModel = collectionViewModel,
                                 onOpenSynthesis = { backStack.add(Route.Synthesis) },
                             )
                         }
-                        entry<Route.Atlas> {
-                            AtlasScreen(koinViewModel<CollectionViewModel>())
+                        entry<Route.Atlas>(clazzContentKey = { routeContentKey(it) }) {
+                            AtlasScreen(collectionViewModel)
                         }
-                        entry<Route.Synthesis> {
+                        entry<Route.Synthesis>(clazzContentKey = { routeContentKey(it) }) {
                             SynthesisScreen(
-                                viewModel = koinViewModel<CollectionViewModel>(),
+                                viewModel = collectionViewModel,
                                 onBack = { backStack.removeAt(backStack.lastIndex) },
                             )
                         }
-                        entry<Route.Room> {
+                        entry<Route.Room>(clazzContentKey = { routeContentKey(it) }) {
                             RoomScreen(viewModel = roomViewModel)
                         }
-                        entry<Route.Settings> {
+                        entry<Route.Settings>(clazzContentKey = { routeContentKey(it) }) {
                             SettingsScreen(viewModel = settingsViewModel)
                         }
                     },
                 )
             }
-        }
 
-        val currentRoute = current as? Route
-        if (showBottomBar && currentRoute != null) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-            ) {
-                WuwaBottomBar(currentRoute, backdrop) { route ->
-                    if (backStack.lastOrNull() != route) {
-                        Telemetry.event("nav.tab", "route" to route.toString())
-                        backStack.clear()
-                        backStack.add(route)
-                    }
+            val topRoute = backStack.lastOrNull()
+            val showBottomBar = session != null && topRoute != Route.Synthesis &&
+                rightRoute in tabRoutes && !(isWide && rightRoute == Route.Home)
+            if (showBottomBar) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
+                    WuwaBottomBar(
+                        current = rightRoute,
+                        backdrop = backdrop,
+                        hideHomeTab = isWide,
+                        onSelect = { route ->
+                            if (!(isWide && route == Route.Home)) {
+                                rightRoute = route
+                                backStack.clear()
+                                if (isWide) backStack.add(Route.Home)
+                                backStack.add(route)
+                                Telemetry.event("nav.tab", "route" to route.toString())
+                            }
+                        },
+                    )
                 }
             }
+            UpdateDialogHost(settingsViewModel)
         }
-        UpdateDialogHost(settingsViewModel)
     }
 }
 

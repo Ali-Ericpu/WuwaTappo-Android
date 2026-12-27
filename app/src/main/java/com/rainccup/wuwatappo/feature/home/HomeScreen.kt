@@ -26,10 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.SwitchDefaults
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
-import com.rainccup.wuwatappo.core.designsystem.theme.successColor
+import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
 import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
@@ -61,11 +57,15 @@ import com.rainccup.wuwatappo.core.designsystem.component.StatBlock
 import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
 import com.rainccup.wuwatappo.core.designsystem.component.ValueTag
 import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
-import com.rainccup.wuwatappo.core.data.AssetResolver
-import com.rainccup.wuwatappo.core.data.SessionRepository
+import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
+import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.model.ChestResult
-import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 首页：角色台、点击按钮、宝箱倒计时、在线状态与换装入口。
@@ -159,7 +159,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(352.dp)
+                    .height(280.dp)
                     .padding(horizontal = 8.dp),
             ) {
                 AppearanceOverlay(
@@ -244,7 +244,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(140.dp),
+                    .height(120.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 TapButton(

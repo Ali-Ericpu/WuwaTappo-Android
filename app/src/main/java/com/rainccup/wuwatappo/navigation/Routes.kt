@@ -25,3 +25,20 @@ sealed interface Route : NavKey {
     @Serializable
     data object Synthesis : Route
 }
+
+/** NavEntry 的稳定 contentKey，同时可用于 SceneStrategy 判断页面类型。 */
+internal fun routeContentKey(route: Route): String =
+    route::class.simpleName ?: route.toString()
+
+internal val allRoutes: List<Route> = listOf(
+    Route.Login,
+    Route.Home,
+    Route.Bag,
+    Route.Atlas,
+    Route.Room,
+    Route.Settings,
+    Route.Synthesis,
+)
+
+internal fun routeFromContentKey(contentKey: Any?): Route? =
+    allRoutes.firstOrNull { routeContentKey(it) == contentKey }

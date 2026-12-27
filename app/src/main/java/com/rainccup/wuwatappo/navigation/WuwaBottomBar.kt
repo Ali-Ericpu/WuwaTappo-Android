@@ -30,20 +30,28 @@ private val tabs = listOf(
 )
 
 @Composable
-fun WuwaBottomBar(current: Route, backdrop: Backdrop?, onSelect: (Route) -> Unit) {
-    val items = tabs.map { tab ->
+fun WuwaBottomBar(
+    current: Route,
+    backdrop: Backdrop?,
+    onSelect: (Route) -> Unit,
+    hideHomeTab: Boolean = false,
+) {
+    val visibleTabs = if (hideHomeTab) tabs.filter { it.route != Route.Home } else tabs
+    val items = visibleTabs.map { tab ->
         GlassNavigationItem(
             icon = ImageVector.vectorResource(tab.icon),
             label = stringResource(tab.label),
             contentDescription = stringResource(tab.label),
         )
     }
-    val selectedIndex = tabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
+    val selectedIndex = visibleTabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
 
     GlassNavigationBar(
         items = items,
         selectedIndex = selectedIndex,
-        onSelect = { index -> tabs.getOrNull(index)?.let { onSelect(it.route) } },
+        onSelect = { index ->
+            visibleTabs.getOrNull(index)?.let { onSelect(it.route) }
+        },
         backdrop = backdrop,
         modifier = Modifier
             .fillMaxWidth()
