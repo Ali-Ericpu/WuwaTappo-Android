@@ -215,6 +215,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 )
                             },
                         )
+                        if (state.overlayEnabled) {
+                            add(
+                                TappoCardItem("moveOverlay") {
+                                    ArrowPreference(
+                                        title = stringResource(R.string.settings_overlay_move),
+                                        onClick = viewModel::enterOverlayEditMode,
+                                    )
+                                },
+                            )
+                        }
                         add(
                             TappoCardItem("overlayScale") {
                                 SliderPreference(
@@ -315,16 +325,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 )
                             },
                         )
-                        if (state.overlayEnabled) {
-                            add(
-                                TappoCardItem("moveOverlay") {
-                                    ArrowPreference(
-                                        title = stringResource(R.string.settings_overlay_move),
-                                        onClick = viewModel::enterOverlayEditMode,
-                                    )
-                                },
-                            )
-                        }
                         add(
                             TappoCardItem("resetOverlay") {
                                 ArrowPreference(
