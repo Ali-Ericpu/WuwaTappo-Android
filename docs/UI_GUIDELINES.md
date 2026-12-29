@@ -31,6 +31,7 @@
 ## 4. 弹窗与覆盖层
 
 - 弹窗统一使用 `TappoDialog`（玻璃 `GlassDialog`）：标题与摘要由宿主排版，正文由调用方在 `heightIn(max = ...)` 的区域内独立滚动，操作区固定在底部。
+- 不要在 `TappoDialog` 的 `modifier` 中使用 `fillMaxWidth()` 覆盖面板宽度上限；需要特定比例时通过 `maxWidth`、`outsideMargin`、`insideMargin` 显式指定。换装弹窗沿用重构前的 544dp 面板上限、24dp 横向外边距与 18dp 面板内边距，横屏紧凑布局也沿用原尺寸预设卡片（86×96dp）。
 - 弹窗内的内容卡片使用 `GlassCard`，输入使用 Miuix `TextField` 默认样式；底部操作通过 `TappoDialogActions` 排列，次要操作在左、主操作在右。
 - 长内容弹窗必须限制最大高度并让中间区域滚动，不要把按钮放进滚动容器。
 - 玻璃下拉选项使用 `GlassDropdownPreference` 并传入窗口级 `LocalTappoWindowBackdrop`；不要在页面里自建带边框的弹层。

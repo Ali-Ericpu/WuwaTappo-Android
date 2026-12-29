@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.ui.UiMessage
@@ -37,6 +39,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -323,7 +326,8 @@ fun TappoMessageHost(
 
 /**
  * 玻璃弹窗封装。标题与摘要交给 GlassDialog 宿主排版，正文由调用方在限定高度内滚动，
- * 操作区固定在底部。调用方仍可通过 modifier 限制面板最大高度。
+ * 操作区固定在底部。调用方仍可通过 modifier 限制面板最大高度，并通过 maxWidth、
+ * outsideMargin、insideMargin 调整面板尺寸与留白；未指定时沿用 GlassDialog 的默认比例。
  */
 @Composable
 fun TappoDialog(
@@ -332,6 +336,9 @@ fun TappoDialog(
     title: String? = null,
     summary: String? = null,
     contentModifier: Modifier = Modifier,
+    maxWidth: Dp = DialogDefaults.MaxWidth,
+    outsideMargin: DpSize = DialogDefaults.outsideMargin,
+    insideMargin: DpSize = DialogDefaults.insideMargin,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val onOpened = LocalTappoDialogOpened.current
@@ -347,6 +354,9 @@ fun TappoDialog(
         modifier = modifier,
         title = title,
         summary = summary,
+        maxWidth = maxWidth,
+        outsideMargin = outsideMargin,
+        insideMargin = insideMargin,
         renderInRootScaffold = true,
     ) {
         Column(

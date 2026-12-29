@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
@@ -85,6 +90,19 @@ private val WIDE_TOP_SECTION_HEIGHT =
 private val NARROW_PREVIEW_HEIGHT = 130.dp
 private val EMOTE_SLOT_SPACING = 6.dp
 private val WIDE_PRESET_LAYOUT_MIN_WIDTH = 480.dp
+
+// 与重构前平台 Dialog 的面板比例保持一致：最大宽 544dp、两侧外边距 24dp、面板内边距 18dp。
+private val WARDROBE_DIALOG_MAX_WIDTH = 544.dp
+private val WARDROBE_DIALOG_OUTSIDE_MARGIN = DpSize(24.dp, 12.dp)
+private val WARDROBE_DIALOG_INSIDE_MARGIN = DpSize(18.dp, 18.dp)
+
+// 内容高度不足以完整显示 226dp 顶部区、筛选行、至少一行物品和底部操作时，改用横屏三栏布局。
+private val WIDE_LAYOUT_MIN_HEIGHT = 480.dp
+private val COMPACT_ITEM_MIN_WIDTH = 56.dp
+private val PRESET_STRIP_WIDTH = PRESET_CARD_WIDTH * 2 + PRESET_CARD_SPACING
+internal fun shouldUseCompactWardrobeLayout(width: Dp, height: Dp): Boolean =
+    width >= WIDE_PRESET_LAYOUT_MIN_WIDTH && height < WIDE_LAYOUT_MIN_HEIGHT
+
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 private val ROLE_ID_REGEX = Regex("""\d{4}""")
@@ -199,9 +217,10 @@ internal fun WardrobeDialog(
     TappoDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.wardrobe_title),
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(0.9f),
+        modifier = Modifier.fillMaxHeight(0.9f),
+        maxWidth = WARDROBE_DIALOG_MAX_WIDTH,
+        outsideMargin = WARDROBE_DIALOG_OUTSIDE_MARGIN,
+        insideMargin = WARDROBE_DIALOG_INSIDE_MARGIN,
         contentModifier = Modifier.fillMaxHeight(),
     ) {
         val saveCharacterId = selectedCharacter?.assetId ?: characterId
@@ -210,6 +229,40 @@ internal fun WardrobeDialog(
         val previewCharacter = selectedCharacter?.assetName ?: characterName
         val previewAccessoryId = selectedAccessory?.assetId ?: accessoryId
         val previewAccessory = selectedAccessory?.assetName ?: accessoryName
+        val applyEnabled = selectedCharacter != null ||
+                selectedAccessory != null ||
+                selectedEmotes.isNotEmpty()
+        val applySelection = {
+            onApply(
+                selectedCharacter?.assetId ?: characterId,
+                selectedCharacter?.assetName ?: characterName,
+                selectedAccessory?.assetId ?: accessoryId,
+                selectedAccessory?.assetName ?: accessoryName,
+                selectedEmotes,
+            )
+            onDismiss()
+        }
+        val toggleSort = {
+            sortOrder = when (sortOrder) {
+                WardrobeSortOrder.ObtainedTime -> WardrobeSortOrder.Rarity
+                WardrobeSortOrder.Rarity -> WardrobeSortOrder.ObtainedTime
+            }
+        }
+        val itemClick: (BagItem) -> Unit = { item ->
+            when (tab) {
+                TYPE_CHARACTER -> selectedCharacter = item
+                TYPE_ACCESSORY -> selectedAccessory = item
+                else -> {
+                    selectedEmotes = if (item.assetId in selectedEmotes) {
+                        selectedEmotes - item.assetId
+                    } else if (selectedEmotes.size < EMOTE_SLOT_COUNT) {
+                        selectedEmotes + item.assetId
+                    } else {
+                        selectedEmotes
+                    }
+                }
+            }
+        }
         val presetSlot: @Composable (Int) -> Unit = { slot ->
             val preset = presets.getOrNull(slot)
             if (preset != null && preset.presetId != 0L) {
@@ -246,218 +299,289 @@ internal fun WardrobeDialog(
             }
         }
 
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= WIDE_PRESET_LAYOUT_MIN_WIDTH) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            val contentWidth = maxWidth
+            val compactLandscape = shouldUseCompactWardrobeLayout(contentWidth, maxHeight)
+            if (compactLandscape) {
+                // 横屏低高度：筛选、排序与主次操作合为顶部工具栏，预览/预设/物品三栏并排。
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .height(WIDE_TOP_SECTION_HEIGHT),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        WardrobePreview(
-                            characterId = previewCharacterId,
-                            characterName = previewCharacter,
-                            accessoryId = previewAccessoryId,
-                            accessoryName = previewAccessory,
-                            resolver = resolver,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
+                        WardrobeTabs(
+                            tab = tab,
+                            onTabChange = { tab = it },
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.height(8.dp))
-                        EmoteSlotsSection(
-                            selectedEmotes = selectedEmotes,
-                            resolver = resolver,
-                            onRemove = { id -> selectedEmotes = selectedEmotes - id },
-                            modifier = Modifier.fillMaxWidth(),
+                        WardrobeSortButton(
+                            sortOrder = sortOrder,
+                            onClick = toggleSort,
+                        )
+                        TappoSecondaryButton(
+                            text = stringResource(R.string.common_close),
+                            onClick = onDismiss,
+                        )
+                        TappoPrimaryButton(
+                            text = stringResource(R.string.common_apply),
+                            onClick = applySelection,
+                            enabled = applyEnabled,
                         )
                     }
-                    Column(Modifier.width(PRESET_GRID_WIDTH)) {
-                        PresetHeader(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(PRESET_HEADER_HEIGHT),
-                        )
-                        Spacer(Modifier.height(PRESET_HEADER_SPACING))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                         ) {
-                            repeat(2) { row ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(
-                                        PRESET_CARD_SPACING
-                                    ),
-                                ) {
-                                    repeat(3) { column ->
-                                        presetSlot(row * 3 + column)
-                                    }
+                            WardrobePreview(
+                                characterId = previewCharacterId,
+                                characterName = previewCharacter,
+                                accessoryId = previewAccessoryId,
+                                accessoryName = previewAccessory,
+                                resolver = resolver,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                            )
+                            if (tab == TYPE_EMOTE) {
+                                Spacer(Modifier.height(6.dp))
+                                EmoteSlotsSection(
+                                    selectedEmotes = selectedEmotes,
+                                    resolver = resolver,
+                                    onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                    showRule = false,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .width(PRESET_STRIP_WIDTH)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            PresetHeader(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(PRESET_HEADER_HEIGHT),
+                            )
+                            Spacer(Modifier.height(PRESET_HEADER_SPACING))
+                            LazyRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                            ) {
+                                items((0 until 6).toList(), key = { it }) { slot ->
+                                    presetSlot(slot)
                                 }
                             }
                         }
+                        WardrobeItemsSection(
+                            items = items,
+                            tab = tab,
+                            selectedCharacterId = selectedCharacter?.assetId,
+                            selectedAccessoryId = selectedAccessory?.assetId,
+                            selectedEmotes = selectedEmotes,
+                            resolver = resolver,
+                            gridState = itemGridState,
+                            onItemClick = itemClick,
+                            adaptiveColumns = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
                     }
                 }
             } else {
-                Column(Modifier.fillMaxWidth()) {
-                    WardrobePreview(
-                        characterId = previewCharacterId,
-                        characterName = previewCharacter,
-                        accessoryId = previewAccessoryId,
-                        accessoryName = previewAccessory,
-                        resolver = resolver,
-                        modifier = Modifier
-                            .height(NARROW_PREVIEW_HEIGHT),
-                    )
-                    if (tab == TYPE_EMOTE) {
-                        EmoteSlotsSection(
-                            selectedEmotes = selectedEmotes,
-                            resolver = resolver,
-                            onRemove = { id -> selectedEmotes = selectedEmotes - id },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    PresetHeader(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(PRESET_HEADER_HEIGHT),
-                    )
-                    LazyRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
-                    ) {
-                        items((0 until 6).toList(), key = { it }) { slot ->
-                            presetSlot(slot)
-                        }
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassSegmentedTabRow(
-                tabs = listOf(
-                    stringResource(R.string.wardrobe_tab_character),
-                    stringResource(R.string.wardrobe_tab_accessory),
-                    stringResource(R.string.wardrobe_tab_emote),
-                ),
-                selectedIndex = when (tab) {
-                    TYPE_CHARACTER -> 0
-                    TYPE_ACCESSORY -> 1
-                    else -> 2
-                },
-                onSelect = { index ->
-                    tab = when (index) {
-                        0 -> TYPE_CHARACTER
-                        1 -> TYPE_ACCESSORY
-                        else -> TYPE_EMOTE
-                    }
-                },
-                backdrop = LocalTappoBackdrop.current ?: rememberTappoBackdrop(),
-                modifier = Modifier.weight(1f),
-            )
-            WardrobeSortButton(
-                sortOrder = sortOrder,
-                onClick = {
-                    sortOrder = when (sortOrder) {
-                        WardrobeSortOrder.ObtainedTime -> WardrobeSortOrder.Rarity
-                        WardrobeSortOrder.Rarity -> WardrobeSortOrder.ObtainedTime
-                    }
-                },
-            )
-        }
-
-        if (items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f), contentAlignment = Alignment.Center
-            ) {
-                TappoEmptyState(
-                    stringResource(
-                        if (tab == TYPE_EMOTE) R.string.wardrobe_emote_empty
-                        else R.string.bag_empty
-                    )
-                )
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                state = itemGridState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(items, key = { it.assetId }) { item ->
-                    val selected = when (tab) {
-                        TYPE_CHARACTER -> selectedCharacter?.assetId == item.assetId
-                        TYPE_ACCESSORY -> selectedAccessory?.assetId == item.assetId
-                        else -> item.assetId in selectedEmotes
-                    }
-                    WardrobeCell(
-                        item = item,
-                        name = resolver.bagName(item)
-                            ?: stringResource(R.string.common_id_format, item.assetId),
-                        imageUrl = resolver.bagImageUrl(item),
-                        fallbackUrl = resolver.fallbackForBag(item),
-                        selected = selected,
-                        onClick = {
-                            when (tab) {
-                                TYPE_CHARACTER -> selectedCharacter = item
-                                TYPE_ACCESSORY -> selectedAccessory = item
-                                else -> {
-                                    selectedEmotes = if (item.assetId in selectedEmotes) {
-                                        selectedEmotes - item.assetId
-                                    } else if (selectedEmotes.size < EMOTE_SLOT_COUNT) {
-                                        selectedEmotes + item.assetId
-                                    } else {
-                                        selectedEmotes
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (contentWidth >= WIDE_PRESET_LAYOUT_MIN_WIDTH) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .height(WIDE_TOP_SECTION_HEIGHT),
+                            ) {
+                                WardrobePreview(
+                                    characterId = previewCharacterId,
+                                    characterName = previewCharacter,
+                                    accessoryId = previewAccessoryId,
+                                    accessoryName = previewAccessory,
+                                    resolver = resolver,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                EmoteSlotsSection(
+                                    selectedEmotes = selectedEmotes,
+                                    resolver = resolver,
+                                    onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Column(Modifier.width(PRESET_GRID_WIDTH)) {
+                                PresetHeader(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(PRESET_HEADER_HEIGHT),
+                                )
+                                Spacer(Modifier.height(PRESET_HEADER_SPACING))
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                                ) {
+                                    repeat(2) { row ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(
+                                                PRESET_CARD_SPACING
+                                            ),
+                                        ) {
+                                            repeat(3) { column ->
+                                                presetSlot(row * 3 + column)
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        },
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth()) {
+                            WardrobePreview(
+                                characterId = previewCharacterId,
+                                characterName = previewCharacter,
+                                accessoryId = previewAccessoryId,
+                                accessoryName = previewAccessory,
+                                resolver = resolver,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(NARROW_PREVIEW_HEIGHT),
+                            )
+                            if (tab == TYPE_EMOTE) {
+                                EmoteSlotsSection(
+                                    selectedEmotes = selectedEmotes,
+                                    resolver = resolver,
+                                    onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            PresetHeader(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(PRESET_HEADER_HEIGHT),
+                            )
+                            LazyRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING),
+                            ) {
+                                items((0 until 6).toList(), key = { it }) { slot ->
+                                    presetSlot(slot)
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WardrobeTabs(
+                            tab = tab,
+                            onTabChange = { tab = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WardrobeSortButton(
+                            sortOrder = sortOrder,
+                            onClick = toggleSort,
+                        )
+                    }
+
+                    WardrobeItemsSection(
+                        items = items,
+                        tab = tab,
+                        selectedCharacterId = selectedCharacter?.assetId,
+                        selectedAccessoryId = selectedAccessory?.assetId,
+                        selectedEmotes = selectedEmotes,
+                        resolver = resolver,
+                        gridState = itemGridState,
+                        onItemClick = itemClick,
+                        adaptiveColumns = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TappoSecondaryButton(
+                            text = stringResource(id = R.string.common_close),
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TappoPrimaryButton(
+                            text = stringResource(R.string.common_apply),
+                            onClick = applySelection,
+                            modifier = Modifier.weight(1f),
+                            enabled = applyEnabled,
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TappoSecondaryButton(
-                text = stringResource(id = R.string.common_close),
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
-            )
-            TappoPrimaryButton(
-                text = stringResource(R.string.common_apply),
-                onClick = {
-                    onApply(
-                        selectedCharacter?.assetId ?: characterId,
-                        selectedCharacter?.assetName ?: characterName,
-                        selectedAccessory?.assetId ?: accessoryId,
-                        selectedAccessory?.assetName ?: accessoryName,
-                        selectedEmotes,
-                    )
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-                enabled = selectedCharacter != null ||
-                        selectedAccessory != null ||
-                        selectedEmotes.isNotEmpty(),
-            )
-        }
     }
+}
+
+@Composable
+private fun WardrobeTabs(
+    tab: String,
+    onTabChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassSegmentedTabRow(
+        tabs = listOf(
+            stringResource(R.string.wardrobe_tab_character),
+            stringResource(R.string.wardrobe_tab_accessory),
+            stringResource(R.string.wardrobe_tab_emote),
+        ),
+        selectedIndex = when (tab) {
+            TYPE_CHARACTER -> 0
+            TYPE_ACCESSORY -> 1
+            else -> 2
+        },
+        onSelect = { index ->
+            onTabChange(
+                when (index) {
+                    0 -> TYPE_CHARACTER
+                    1 -> TYPE_ACCESSORY
+                    else -> TYPE_EMOTE
+                }
+            )
+        },
+        backdrop = LocalTappoBackdrop.current ?: rememberTappoBackdrop(),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -498,11 +622,69 @@ private fun WardrobeSortButton(
 }
 
 @Composable
+private fun WardrobeItemsSection(
+    items: List<BagItem>,
+    tab: String,
+    selectedCharacterId: Long?,
+    selectedAccessoryId: Long?,
+    selectedEmotes: List<Long>,
+    resolver: AssetResolver,
+    gridState: LazyGridState,
+    onItemClick: (BagItem) -> Unit,
+    adaptiveColumns: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            TappoEmptyState(
+                stringResource(
+                    if (tab == TYPE_EMOTE) R.string.wardrobe_emote_empty
+                    else R.string.bag_empty
+                )
+            )
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = if (adaptiveColumns) {
+                GridCells.Adaptive(COMPACT_ITEM_MIN_WIDTH)
+            } else {
+                GridCells.Fixed(4)
+            },
+            state = gridState,
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(items, key = { it.assetId }) { item ->
+                val selected = when (tab) {
+                    TYPE_CHARACTER -> selectedCharacterId == item.assetId
+                    TYPE_ACCESSORY -> selectedAccessoryId == item.assetId
+                    else -> item.assetId in selectedEmotes
+                }
+                WardrobeCell(
+                    item = item,
+                    name = resolver.bagName(item)
+                        ?: stringResource(R.string.common_id_format, item.assetId),
+                    imageUrl = resolver.bagImageUrl(item),
+                    fallbackUrl = resolver.fallbackForBag(item),
+                    selected = selected,
+                    onClick = { onItemClick(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun EmoteSlotsSection(
     selectedEmotes: List<Long>,
     resolver: AssetResolver,
     onRemove: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    showRule: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
     Column(modifier = modifier) {
@@ -520,11 +702,13 @@ private fun EmoteSlotsSection(
                 color = colors.onSurfaceVariantSummary,
                 fontSize = 10.sp,
             )
-            Text(
-                stringResource(R.string.wardrobe_emote_rule),
-                color = colors.onSurfaceVariantSummary,
-                fontSize = 10.sp,
-            )
+            if (showRule) {
+                Text(
+                    stringResource(R.string.wardrobe_emote_rule),
+                    color = colors.onSurfaceVariantSummary,
+                    fontSize = 10.sp,
+                )
+            }
         }
         Spacer(Modifier.height(5.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(EMOTE_SLOT_SPACING)) {
