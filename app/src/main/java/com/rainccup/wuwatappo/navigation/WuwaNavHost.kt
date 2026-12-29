@@ -145,7 +145,10 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
             if (sessionChanged) {
                 backStack.clear()
                 backStack.add(if (session == null) Route.Login else Route.Home)
-                rightRoute = Route.Bag
+                rightRoute = defaultRightRouteAfterSessionChange(
+                    loggedIn = session != null,
+                    isWide = isWide,
+                )
                 Telemetry.event("nav.reset", "loggedIn" to (session != null))
             }
             if (session == null) return@LaunchedEffect
@@ -352,3 +355,7 @@ private fun String?.toRoute(): Route = when (this?.lowercase()) {
     "synthesis" -> Route.Synthesis
     else -> Route.Home
 }
+
+/** 登录后在竖屏进入首页；横屏沿用双页布局的右侧默认页面背包。 */
+internal fun defaultRightRouteAfterSessionChange(loggedIn: Boolean, isWide: Boolean): Route =
+    if (loggedIn && !isWide) Route.Home else Route.Bag
