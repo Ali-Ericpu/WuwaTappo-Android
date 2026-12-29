@@ -70,13 +70,18 @@ class NameRepository(
     }
 
     fun atlasName(item: AtlasItem): String? = when {
-        item.assetType.startsWith("character") -> characters[roleFromName(item.assetName)]
+        item.assetType.startsWith("character") ->
+            // 适配史诗稀有度的角色，对齐桌面端
+            characters[item.assetName] ?: characters[roleFromName(item.assetName)]
+
         item.assetType.startsWith("accessory") -> accessories[item.assetCode]
         item.assetType.startsWith("emote") -> emoteName(item.assetCode, item.assetName)
         else -> null
     }
 
-    fun presetName(characterName: String?): String? = characters[roleFromName(characterName)]
+    fun presetName(characterName: String?): String? {
+        return characters[characterName] ?: characters[roleFromName(characterName)]
+    }
 
     fun characterNameForRole(role: String?): String? = role?.let { characters[it] }
 
