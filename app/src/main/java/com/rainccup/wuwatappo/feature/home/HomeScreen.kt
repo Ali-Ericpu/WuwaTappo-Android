@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AssetResolver
+import com.rainccup.wuwatappo.core.data.LootHistoryRepository
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.designsystem.component.TappoDialog
@@ -88,7 +89,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun HomeScreen(viewModel: HomeViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resolver = koinInject<AssetResolver>()
+    val lootHistory = koinInject<LootHistoryRepository>()
     val sessionRepository = koinInject<SessionRepository>()
+    val loot by lootHistory.records.collectAsStateWithLifecycle(initialValue = emptyList())
     val me = state.me
     val session by sessionRepository.session.collectAsStateWithLifecycle()
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
@@ -190,6 +193,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 WardrobeDialog(
                     bag = state.bag,
                     presets = state.presets,
+                    loot = loot,
                     resolver = resolver,
                     characterId = characterId,
                     characterName = characterName,

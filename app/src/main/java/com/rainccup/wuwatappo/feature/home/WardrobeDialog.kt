@@ -21,12 +21,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +49,10 @@ import com.rainccup.wuwatappo.core.designsystem.component.rememberTappoBackdrop
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.model.BagItem
+import com.rainccup.wuwatappo.core.model.LootRecord
 import com.rainccup.wuwatappo.core.model.Preset
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -83,9 +88,20 @@ private val WIDE_PRESET_LAYOUT_MIN_WIDTH = 480.dp
 private const val ABU_ROLE = "2000"
 private val ROLE_REGEX = Regex("""(?:role|emote)_(\d{4})_""", RegexOption.IGNORE_CASE)
 private val ROLE_ID_REGEX = Regex("""\d{4}""")
+private val RARITY_ORDER = mapOf(
+    "epic" to 0,
+    "rare" to 1,
+    "uncommon" to 2,
+    "common" to 3,
+)
+
+private enum class WardrobeSortOrder {
+    ObtainedTime,
+    Rarity,
+}
 
 /**
- * 换装弹窗：角色/配饰/表情三个 tab，加 6 个服务端预设槽位。
+ * 换装弹窗：角色/配饰/表情三个 tab，tab 右侧可切换获得时间/稀有度排序，加 6 个服务端预设槽位。
  *
  * 选择后立即写入本机并异步推送服务端；预设槽位支持覆盖，表情最多 5 个。
  */
@@ -93,6 +109,7 @@ private val ROLE_ID_REGEX = Regex("""\d{4}""")
 internal fun WardrobeDialog(
     bag: List<BagItem>,
     presets: List<Preset>,
+    loot: List<LootRecord>,
     resolver: AssetResolver,
     characterId: Long?,
     characterName: String?,
@@ -108,6 +125,9 @@ internal fun WardrobeDialog(
 ) {
     LaunchedEffect(Unit) { onLoadPresets() }
     var tab by remember { mutableStateOf(TYPE_CHARACTER) }
+    var sortOrder by rememberSaveable { mutableStateOf(WardrobeSortOrder.ObtainedTime) }
+    val itemGridState = rememberLazyGridState()
+    LaunchedEffect(sortOrder) { itemGridState.animateScrollToItem(0) }
     var selectedCharacter by remember(characterName, bag) {
         mutableStateOf(
             bag.firstOrNull {
@@ -146,11 +166,33 @@ internal fun WardrobeDialog(
         }
     }
 
-    val items = remember(tab, bag, allowedEmotes) {
-        when (tab) {
+    // 背包接口不返回获得时间，这里取本地掉落记录中每个物品最近一次获得的时间。
+    // 没有记录的物品保留在末尾，并维持背包原始顺序。
+    val obtainedAt = remember(loot) {
+        buildMap<Long, Long> {
+            loot.forEach { record ->
+                val previous = this[record.assetId]
+                if (previous == null || record.createdAt > previous) {
+                    this[record.assetId] = record.createdAt
+                }
+            }
+        }
+    }
+    val items = remember(tab, bag, allowedEmotes, sortOrder, obtainedAt) {
+        val filtered = when (tab) {
             TYPE_CHARACTER -> bag.filter { it.assetType == TYPE_CHARACTER }
             TYPE_ACCESSORY -> bag.filter { it.assetType == TYPE_ACCESSORY }
             else -> allowedEmotes
+        }
+        when (sortOrder) {
+            WardrobeSortOrder.ObtainedTime -> filtered.sortedWith(
+                compareByDescending<BagItem> { obtainedAt[it.assetId] != null }
+                    .thenByDescending { obtainedAt[it.assetId] ?: 0L },
+            )
+
+            WardrobeSortOrder.Rarity -> filtered.sortedBy {
+                RARITY_ORDER[it.rarity.lowercase()] ?: Int.MAX_VALUE
+            }
         }
     }
 
@@ -294,27 +336,42 @@ internal fun WardrobeDialog(
             }
         }
 
-        GlassSegmentedTabRow(
-            tabs = listOf(
-                stringResource(R.string.wardrobe_tab_character),
-                stringResource(R.string.wardrobe_tab_accessory),
-                stringResource(R.string.wardrobe_tab_emote),
-            ),
-            selectedIndex = when (tab) {
-                TYPE_CHARACTER -> 0
-                TYPE_ACCESSORY -> 1
-                else -> 2
-            },
-            onSelect = { index ->
-                tab = when (index) {
-                    0 -> TYPE_CHARACTER
-                    1 -> TYPE_ACCESSORY
-                    else -> TYPE_EMOTE
-                }
-            },
-            backdrop = LocalTappoBackdrop.current ?: rememberTappoBackdrop(),
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GlassSegmentedTabRow(
+                tabs = listOf(
+                    stringResource(R.string.wardrobe_tab_character),
+                    stringResource(R.string.wardrobe_tab_accessory),
+                    stringResource(R.string.wardrobe_tab_emote),
+                ),
+                selectedIndex = when (tab) {
+                    TYPE_CHARACTER -> 0
+                    TYPE_ACCESSORY -> 1
+                    else -> 2
+                },
+                onSelect = { index ->
+                    tab = when (index) {
+                        0 -> TYPE_CHARACTER
+                        1 -> TYPE_ACCESSORY
+                        else -> TYPE_EMOTE
+                    }
+                },
+                backdrop = LocalTappoBackdrop.current ?: rememberTappoBackdrop(),
+                modifier = Modifier.weight(1f),
+            )
+            WardrobeSortButton(
+                sortOrder = sortOrder,
+                onClick = {
+                    sortOrder = when (sortOrder) {
+                        WardrobeSortOrder.ObtainedTime -> WardrobeSortOrder.Rarity
+                        WardrobeSortOrder.Rarity -> WardrobeSortOrder.ObtainedTime
+                    }
+                },
+            )
+        }
 
         if (items.isEmpty()) {
             Box(
@@ -332,6 +389,7 @@ internal fun WardrobeDialog(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
+                state = itemGridState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -399,6 +457,43 @@ internal fun WardrobeDialog(
                         selectedEmotes.isNotEmpty(),
             )
         }
+    }
+}
+
+@Composable
+private fun WardrobeSortButton(
+    sortOrder: WardrobeSortOrder,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier.width(64.dp),
+        cornerRadius = 50.dp,
+        minWidth = 0.dp,
+        minHeight = 40.dp,
+        insideMargin = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+            disabledColor = colors.surfaceContainer,
+            disabledContentColor = colors.disabledOnSurface,
+        ),
+    ) {
+        Text(
+            text = stringResource(
+                if (sortOrder == WardrobeSortOrder.ObtainedTime) {
+                    R.string.wardrobe_sort_time
+                } else {
+                    R.string.wardrobe_sort_rarity
+                },
+            ),
+            color = colors.onSecondaryContainer,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 

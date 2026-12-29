@@ -75,6 +75,8 @@
     <string name="wardrobe_preview">预览</string>
     <string name="wardrobe_tab_character">角色</string>
     <string name="wardrobe_tab_emote">表情</string>
+    <string name="wardrobe_sort_time">时间</string>
+    <string name="wardrobe_sort_rarity">稀有度</string>
     <string name="wardrobe_preset_server_hint">最多支持6套预设</string>
     <string name="wardrobe_preset_replace">替换</string>
     <string name="wardrobe_preset_replaced">预设槽位已替换</string>
