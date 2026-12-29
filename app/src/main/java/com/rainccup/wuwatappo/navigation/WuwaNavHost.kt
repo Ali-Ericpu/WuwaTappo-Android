@@ -124,7 +124,8 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
     var lastSession by remember { mutableStateOf(session) }
 
     val current = backStack.lastOrNull()
-    val currentRouteName = current?.let { it::class.simpleName } ?: "unknown"
+    // Release 构建下 R8 会混淆类名，使用 toString() 获得稳定的路由名
+    val currentRouteName = current?.toString() ?: "unknown"
     LaunchedEffect(currentRouteName) {
         Telemetry.screen(currentRouteName)
     }
