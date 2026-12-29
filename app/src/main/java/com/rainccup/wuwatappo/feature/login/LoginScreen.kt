@@ -1,23 +1,22 @@
 package com.rainccup.wuwatappo.feature.login
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -35,32 +34,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
-import com.rainccup.wuwatappo.core.designsystem.component.SurfaceCard
-import com.rainccup.wuwatappo.core.designsystem.component.TappoBackground
-import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
-import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.component.LocalTappoBackdrop
+import com.rainccup.wuwatappo.core.designsystem.component.TappoDialog
+import com.rainccup.wuwatappo.core.designsystem.component.TappoMessageEffect
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPage
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPrimaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoSecondaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoTextButton
+import com.rainccup.wuwatappo.core.designsystem.component.rememberTappoBackdrop
+import com.rainccup.wuwatappo.core.designsystem.component.tappoPageContentPadding
+import com.rainccup.wuwatappo.core.designsystem.component.tappoPageScroll
 import com.rainccup.wuwatappo.core.ui.asText
 import com.rainccup.wuwatappo.feature.settings.FeedbackDialog
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.CheckboxDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -88,137 +89,149 @@ fun LoginScreen(viewModel: LoginViewModel) {
     var showDisclaimer by rememberSaveable { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
     val feedbackNoteState = rememberTextFieldState()
+    val backdrop = rememberTappoBackdrop()
+    val colors = MiuixTheme.colorScheme
 
-    TappoBackground {
-        Box(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    TappoPage(
+        title = stringResource(R.string.app_name),
+        subtitle = stringResource(R.string.login_tagline),
+        backdrop = backdrop,
+    ) { innerPadding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .imePadding(),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().tappoPageScroll(),
+                overscrollEffect = null,
+                contentPadding = tappoPageContentPadding(
+                    innerPadding = innerPadding,
+                    horizontal = 12.dp,
+                    top = 12.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Spacer(Modifier.height(56.dp))
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_yangyang),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(120.dp)
-                        .align(Alignment.CenterHorizontally)
-                        .background(
-                            color = MiuixTheme.colorScheme.primaryContainer,
-                            shape = CircleShape
-                        )
-                )
-                Text(
-                    stringResource(R.string.app_name),
-                    color = MiuixTheme.colorScheme.primary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 5.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                SurfaceCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(20.dp)) {
-                        TabRowWithContour(
-                            tabs = listOf(
-                                stringResource(R.string.login_mode_phone),
-                                stringResource(R.string.login_mode_uid),
-                            ),
-                            selectedTabIndex = if (uidMode) 1 else 0,
-                            onTabSelected = { index ->
-                                uidMode = index == 1
-                                codeState.setTextAndPlaceCursorAtEnd("")
-                                viewModel.clearError()
-                            }
-                        )
-                        Spacer(Modifier.height(16.dp))
-
-                        if (uidMode) {
-                            TextField(
-                                state = uidState,
-                                modifier = Modifier.fillMaxWidth(),
-                                label = stringResource(R.string.login_uid_label),
-                                useLabelAsPlaceholder = false,
-                                inputTransformation = remember { digitsOnlyInput(12) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                cornerRadius = 14.dp,
-                                colors = fieldColors(),
-                            )
-                        } else {
-                            TextField(
-                                state = phoneState,
-                                modifier = Modifier.fillMaxWidth(),
-                                label = stringResource(R.string.login_phone_label),
-                                useLabelAsPlaceholder = false,
-                                inputTransformation = remember { digitsOnlyInput(11) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                cornerRadius = 14.dp,
-                                colors = fieldColors(),
+                item(key = "loginHero") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(104.dp)
+                                .squircleBackground(colors.primaryContainer, 50.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_yangyang),
+                                contentDescription = null,
+                                modifier = Modifier.size(84.dp),
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextField(
-                                state = codeState,
-                                modifier = Modifier.weight(1f),
-                                label = stringResource(
-                                    if (uidMode) R.string.login_uid_code_label else R.string.login_code_label
+                    }
+                }
+
+                item(key = "loginForm") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val formBackdrop = LocalTappoBackdrop.current ?: backdrop
+                            GlassSegmentedTabRow(
+                                tabs = listOf(
+                                    stringResource(R.string.login_mode_phone),
+                                    stringResource(R.string.login_mode_uid),
                                 ),
-                                useLabelAsPlaceholder = false,
-                                inputTransformation = remember { digitsOnlyInput(6) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberSigned),
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                cornerRadius = 14.dp,
-                                colors = fieldColors(),
+                                selectedIndex = if (uidMode) 1 else 0,
+                                onSelect = { index ->
+                                    uidMode = index == 1
+                                    codeState.setTextAndPlaceCursorAtEnd("")
+                                    viewModel.clearError()
+                                },
+                                backdrop = formBackdrop,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.width(10.dp))
-                            GhostButton(
-                                text = when {
-                                    state.codeSending -> stringResource(R.string.login_sending_code)
-                                    state.cooldown > 0 -> stringResource(
-                                        R.string.login_cooldown,
-                                        state.cooldown
-                                    )
 
-                                    state.codeSent -> stringResource(R.string.login_resend_code)
-                                    else -> stringResource(R.string.login_send_code)
-                                },
-                                enabled = state.cooldown == 0 && !state.codeSending,
+                            if (uidMode) {
+                                TextField(
+                                    state = uidState,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = stringResource(R.string.login_uid_label),
+                                    useLabelAsPlaceholder = false,
+                                    inputTransformation = remember { digitsOnlyInput(12) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                )
+                            } else {
+                                TextField(
+                                    state = phoneState,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = stringResource(R.string.login_phone_label),
+                                    useLabelAsPlaceholder = false,
+                                    inputTransformation = remember { digitsOnlyInput(11) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                )
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextField(
+                                    state = codeState,
+                                    modifier = Modifier.weight(1f),
+                                    label = stringResource(
+                                        if (uidMode) R.string.login_uid_code_label else R.string.login_code_label,
+                                    ),
+                                    useLabelAsPlaceholder = false,
+                                    inputTransformation = remember { digitsOnlyInput(6) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberSigned),
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                TappoSecondaryButton(
+                                    text = when {
+                                        state.codeSending -> stringResource(R.string.login_sending_code)
+                                        state.cooldown > 0 -> stringResource(R.string.login_cooldown, state.cooldown)
+                                        state.codeSent -> stringResource(R.string.login_resend_code)
+                                        else -> stringResource(R.string.login_send_code)
+                                    },
+                                    enabled = state.cooldown == 0 && !state.codeSending,
+                                    onClick = {
+                                        if (uidMode) {
+                                            viewModel.sendUidCode(uidState.text.toString().trim())
+                                        } else {
+                                            viewModel.sendCode(phoneState.text.toString().trim())
+                                        }
+                                    },
+                                    modifier = Modifier.width(122.dp),
+                                )
+                            }
+
+                            if (uidMode) {
+                                Text(
+                                    text = stringResource(R.string.login_uid_code_hint),
+                                    color = colors.onSurfaceVariantSummary,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                )
+                            }
+
+                            val error = state.error?.asText()
+                            if (!error.isNullOrBlank()) {
+                                Text(
+                                    text = error,
+                                    color = colors.error,
+                                    style = MiuixTheme.textStyles.body2,
+                                )
+                            }
+
+                            TappoPrimaryButton(
+                                text = stringResource(R.string.login_button),
                                 onClick = {
-                                    if (uidMode) {
-                                        viewModel.sendUidCode(uidState.text.toString().trim())
-                                    } else {
-                                        viewModel.sendCode(phoneState.text.toString().trim())
-                                    }
-                                },
-                                modifier = Modifier
-                                    .width(116.dp)
-                                    .height(54.dp),
-                            )
-                        }
-                        if (uidMode) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                stringResource(R.string.login_uid_code_hint),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontSize = 10.sp,
-                                lineHeight = 15.sp,
-                            )
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        GoldButton(
-                            text = stringResource(R.string.login_button),
-                            onClick = {
-                                if (!agreed) {
-                                    showDisclaimer = true
-                                }
-                                if (agreed) {
-                                    if (uidMode) {
+                                    if (!agreed) {
+                                        showDisclaimer = true
+                                    } else if (uidMode) {
                                         viewModel.loginByUid(
                                             uidState.text.toString().trim(),
                                             codeState.text.toString().trim(),
@@ -229,125 +242,113 @@ fun LoginScreen(viewModel: LoginViewModel) {
                                             codeState.text.toString().trim(),
                                         )
                                     }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            loading = state.busy,
-                        )
-                        val error = state.error?.asText()
-                        if (!error.isNullOrBlank()) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                error,
-                                color = MiuixTheme.colorScheme.error,
-                                fontSize = 12.sp,
+                                },
                                 modifier = Modifier.fillMaxWidth(),
+                                loading = state.busy,
                             )
-                        }
-                        if (state.canRetry) {
-                            Spacer(Modifier.height(10.dp))
-                            GhostButton(
-                                text = stringResource(
-                                    if (state.pendingPlayer == null) {
-                                        R.string.login_retry_players
-                                    } else {
-                                        R.string.login_retry_login
-                                    }
-                                ),
-                                onClick = viewModel::retry,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+
+                            if (state.canRetry) {
+                                TappoSecondaryButton(
+                                    text = stringResource(
+                                        if (state.pendingPlayer == null) {
+                                            R.string.login_retry_players
+                                        } else {
+                                            R.string.login_retry_login
+                                        },
+                                    ),
+                                    onClick = viewModel::retry,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { showDisclaimer = true },
-                ) {
-                    Checkbox(
-                        state = ToggleableState(agreed),
-                        onClick = {
-                            if (agreed) {
-                                agreed = false
-                            } else if (hasReadDisclaimer) {
-                                agreed = true
-                            } else {
-                                showDisclaimer = true
-                            }
-                        },
-                        colors = CheckboxDefaults.checkboxColors(
-                            uncheckedBackgroundColor = Color.LightGray
-                        ),
-                        modifier = Modifier.scale(0.65f)
-                    )
-                    Text(
-                        stringResource(R.string.login_agreement),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 16.sp,
-                    )
+                item(key = "loginAgreement") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .squircleSurface(colors.surfaceContainer, 16.dp)
+                                .clickable { showDisclaimer = true }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                state = ToggleableState(agreed),
+                                onClick = {
+                                    if (agreed) {
+                                        agreed = false
+                                    } else if (hasReadDisclaimer) {
+                                        agreed = true
+                                    } else {
+                                        showDisclaimer = true
+                                    }
+                                },
+                                modifier = Modifier.scale(0.75f)
+                            )
+                            Text(
+                                text = stringResource(R.string.login_agreement),
+                                color = colors.onSurfaceVariantSummary,
+                                style = MiuixTheme.textStyles.body2,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.login_footer),
+                            color = colors.onSurfaceVariantSummary.copy(alpha = 0.85f),
+                            style = MiuixTheme.textStyles.footnote1,
+                            textAlign = TextAlign.Center,
+                        )
+                        TappoTextButton(
+                            text = stringResource(R.string.login_feedback),
+                            onClick = { showFeedback = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(22.dp))
-                Text(
-                    stringResource(R.string.login_footer),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.85f),
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 17.sp,
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    stringResource(R.string.login_feedback),
-                    color = MiuixTheme.colorScheme.primary,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clickable { showFeedback = true }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-                Spacer(Modifier.height(24.dp))
             }
 
-            ToastMessage(
+            TappoMessageEffect(
                 message = state.message,
                 onConsumed = viewModel::consumeMessage,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 24.dp),
             )
+
+            if (showDisclaimer) {
+                DisclaimerDialog(
+                    onDismiss = { showDisclaimer = false },
+                    onAccept = {
+                        hasReadDisclaimer = true
+                        agreed = true
+                        showDisclaimer = false
+                    },
+                )
+            }
+
+            state.players.takeIf { it.isNotEmpty() }?.let { players ->
+                PlayerPickerDialog(
+                    players = players,
+                    onPick = viewModel::choosePlayer,
+                    onDismiss = viewModel::dismissPlayerPicker,
+                )
+            }
+
+            if (showFeedback) {
+                FeedbackDialog(
+                    state = feedbackNoteState,
+                    busy = state.diagnosticsBusy,
+                    onDismiss = { showFeedback = false },
+                    onSubmit = {
+                        viewModel.openFeedback(feedbackNoteState.text.toString())
+                        showFeedback = false
+                    },
+                )
+            }
         }
-    }
-
-    if (showDisclaimer) {
-        DisclaimerDialog(
-            onDismiss = { showDisclaimer = false },
-            onAccept = {
-                hasReadDisclaimer = true
-                agreed = true
-                showDisclaimer = false
-            },
-        )
-    }
-
-    state.players.takeIf { it.isNotEmpty() }?.let { players ->
-        PlayerPickerDialog(
-            players = players,
-            onPick = viewModel::choosePlayer,
-            onDismiss = viewModel::dismissPlayerPicker,
-        )
-    }
-
-    if (showFeedback) {
-        FeedbackDialog(
-            state = feedbackNoteState,
-            busy = state.diagnosticsBusy,
-            onDismiss = { showFeedback = false },
-            onSubmit = {
-                viewModel.openFeedback(feedbackNoteState.text.toString())
-                showFeedback = false
-            },
-        )
     }
 }
 
@@ -360,14 +361,6 @@ private fun digitsOnlyInput(maxLength: Int): InputTransformation = InputTransfor
 }
 
 @Composable
-private fun fieldColors() = TextFieldDefaults.textFieldColors(
-    backgroundColor = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-    labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    borderColor = MiuixTheme.colorScheme.primary,
-)
-
-
-@Composable
 private fun DisclaimerDialog(onDismiss: () -> Unit, onAccept: () -> Unit) {
     var remaining by rememberSaveable { mutableIntStateOf(10) }
     LaunchedEffect(Unit) {
@@ -376,58 +369,38 @@ private fun DisclaimerDialog(onDismiss: () -> Unit, onAccept: () -> Unit) {
             remaining -= 1
         }
     }
-    WuwaDialog(
+    TappoDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxHeight(0.85f),
+        title = stringResource(R.string.disclaimer_title),
+        summary = stringResource(R.string.disclaimer_hint),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(),
+                .heightIn(max = 340.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                stringResource(R.string.disclaimer_title),
+                text = stringResource(R.string.disclaimer_content),
                 color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.disclaimer_hint),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 10.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    stringResource(R.string.disclaimer_content),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            GoldButton(
-                text = if (remaining > 0) {
-                    stringResource(R.string.disclaimer_wait, remaining)
-                } else {
-                    stringResource(R.string.disclaimer_ready)
-                },
-                onClick = onAccept,
-                enabled = remaining == 0,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            GhostButton(
-                stringResource(R.string.common_close),
-                onDismiss,
-                Modifier.fillMaxWidth(),
+                style = MiuixTheme.textStyles.body2,
             )
         }
+        TappoPrimaryButton(
+            text = if (remaining > 0) {
+                stringResource(R.string.disclaimer_wait, remaining)
+            } else {
+                stringResource(R.string.disclaimer_ready)
+            },
+            onClick = onAccept,
+            enabled = remaining == 0,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TappoSecondaryButton(
+            text = stringResource(R.string.common_cancel),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

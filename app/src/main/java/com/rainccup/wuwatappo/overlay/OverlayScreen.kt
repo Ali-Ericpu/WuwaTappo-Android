@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.core.data.AssetResolver
 import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.designsystem.component.ChestArt
-import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
+import com.rainccup.wuwatappo.core.designsystem.component.TappoNewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.model.ChestResult
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
@@ -269,7 +269,7 @@ private fun OverlayRewardCard(
                 fallbackText = resolver.rewardName(reward.assetType, reward.assetName),
             )
             if (reward.isNew) {
-                NewItemTag(
+                TappoNewItemTag(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(2.dp)

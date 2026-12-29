@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.SettingsRepository
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPrimaryButton
 import com.rainccup.wuwatappo.feature.home.CharacterStage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -185,7 +185,7 @@ fun RoomOverlayScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                GoldButton(
+                TappoPrimaryButton(
                     text = stringResource(R.string.room_overlay_edit_exit),
                     onClick = onExitEdit,
                 )

@@ -6,25 +6,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,13 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -51,25 +31,31 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.scale
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
 import com.rainccup.wuwatappo.core.model.ArtLayer
 import com.rainccup.wuwatappo.core.model.CharacterArt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.core.graphics.scale
 
 @Composable
 internal fun CooldownBubble(
@@ -93,19 +79,24 @@ internal fun CooldownBubble(
         formatDuration(unlockAt - now)
     }
     val colors = MiuixTheme.colorScheme
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(colors.surface.copy(alpha = 0.9f))
-            .border(1.dp, if (ready) colors.primary else colors.outline, RoundedCornerShape(50))
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Button(
+        onClick = onClick,
+        cornerRadius = 50.dp,
+        minWidth = 0.dp,
+        minHeight = 34.dp,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(
+            color = if (ready) colors.primaryContainer else colors.surfaceContainerHigh,
+            contentColor = if (ready) colors.onPrimaryContainer else colors.onSurface,
+            disabledColor = colors.surfaceContainer,
+            disabledContentColor = colors.disabledOnSurface,
+        ),
     ) {
         Text(
-            timeText,
-            color = if (ready) colors.primary else colors.onSurface,
-            fontSize = 11.sp,
+            text = timeText,
+            color = if (ready) colors.onPrimaryContainer else colors.onSurface,
+            style = MiuixTheme.textStyles.footnote1,
+            maxLines = 1,
         )
     }
 }
@@ -375,88 +366,18 @@ internal fun AppearanceOverlay(
 }
 
 @Composable
-internal fun RefreshIcon(modifier: Modifier = Modifier, tint: Color) {
-    Canvas(modifier) {
-        val stroke = 2.dp.toPx()
-        val arcSize = Size(size.width - stroke * 2, size.height - stroke * 2)
-        drawArc(
-            color = tint,
-            startAngle = -50f,
-            sweepAngle = 290f,
-            useCenter = false,
-            topLeft = androidx.compose.ui.geometry.Offset(stroke, stroke),
-            size = arcSize,
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
-        val radius = size.minDimension / 2f - stroke
-        val angle = Math.toRadians(-50.0)
-        val tipX = size.width / 2f + (radius * kotlin.math.cos(angle)).toFloat()
-        val tipY = size.height / 2f + (radius * kotlin.math.sin(angle)).toFloat()
-        val arrow = Path().apply {
-            moveTo(tipX - stroke * 1.6f, tipY - stroke * 2.2f)
-            lineTo(tipX + stroke * 1.8f, tipY - stroke * 0.2f)
-            lineTo(tipX - stroke * 0.8f, tipY + stroke * 1.4f)
-            close()
-        }
-        drawPath(arrow, color = tint)
-    }
-}
-
-@Composable
-internal fun CountBanner(clicks: String, refreshing: Boolean, onRefresh: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start,
-    ) {
-        Text("✦", color = MiuixTheme.colorScheme.primary, fontSize = 18.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            clicks,
-            color = MiuixTheme.colorScheme.onBackground,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
-            Modifier
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceVariant)
-                .clickable(enabled = !refreshing) { onRefresh() }
-                .padding(7.dp),
-        ) {
-            if (refreshing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(15.dp),
-                    size = 15.dp,
-                    strokeWidth = 2.dp,
-                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                        foregroundColor = MiuixTheme.colorScheme.primary,
-                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    ),
-                )
-            } else {
-                RefreshIcon(Modifier.size(15.dp), MiuixTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun AvatarImage(url: String?, nickname: String, modifier: Modifier = Modifier) {
     if (!url.isNullOrBlank()) {
         RemoteImage(
             url = url,
-            modifier = modifier,
-            shape = CircleShape,
+            modifier = modifier.squircleClip(50.dp),
+            shape = RectangleShape,
             contentScale = ContentScale.Crop,
+            showBackground = false,
         )
     } else {
         Box(
-            modifier.background(MiuixTheme.colorScheme.surfaceVariant),
+            modifier.squircleBackground(MiuixTheme.colorScheme.surfaceVariant, 50.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(

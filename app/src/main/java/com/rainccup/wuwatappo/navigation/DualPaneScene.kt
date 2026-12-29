@@ -85,7 +85,7 @@ private class DualPaneScene(
                 val minFraction = ((widthPx / 3f) / availablePx).coerceAtMost(0.5f)
                 val maxFraction = 1f - minFraction
                 val fraction = splitFraction.value.coerceIn(minFraction, maxFraction)
-                Row(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
                     Box(Modifier.weight(fraction).fillMaxHeight()) {
                         primary.Content()
                     }

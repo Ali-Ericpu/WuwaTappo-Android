@@ -2,23 +2,21 @@ package com.rainccup.wuwatappo.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -34,51 +32,51 @@ fun ItemDetailDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    WuwaDialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    val colors = MiuixTheme.colorScheme
+    TappoDialog(onDismissRequest = onDismiss) {
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(212.dp),
+            insideMargin = PaddingValues(0.dp),
         ) {
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                modifier = Modifier
+                    .fillMaxSize()
                     .background(rarityBackground(rarity)),
+                contentAlignment = Alignment.Center,
             ) {
                 RemoteImage(
                     url = imageUrl,
                     fallbackUrl = fallbackUrl,
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RectangleShape,
                     showPlaceholder = imageUrl != null,
                     showBackground = false,
                     fallbackText = fallbackText,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            content()
-            if (!series.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.item_series_format, series),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 11.sp,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            GoldButton(
-                text = saveLabel,
-                onClick = onSave,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !saving,
-                loading = saving,
+        }
+        content()
+        if (!series.isNullOrBlank()) {
+            Text(
+                text = stringResource(R.string.item_series_format, series),
+                color = colors.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.footnote1,
             )
-            Spacer(Modifier.height(8.dp))
-            GhostButton(
+        }
+        TappoDialogActions {
+            TappoSecondaryButton(
                 text = stringResource(R.string.common_close),
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
+            )
+            TappoPrimaryButton(
+                text = saveLabel,
+                onClick = onSave,
+                enabled = !saving,
+                loading = saving,
+                modifier = Modifier.weight(1f),
             )
         }
     }

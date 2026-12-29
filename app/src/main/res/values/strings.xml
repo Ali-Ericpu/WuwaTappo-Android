@@ -4,6 +4,9 @@
 
     <!-- common -->
     <string name="common_close">关闭</string>
+    <string name="common_back">返回</string>
+    <string name="common_previous">上一项</string>
+    <string name="common_next">下一项</string>
     <string name="item_series_format">系列：%1$s</string>
     <string name="common_cancel">取消</string>
     <string name="item_new">NEW</string>
@@ -12,6 +15,7 @@
     <string name="common_id_format">#%1$d</string>
 
     <!-- login -->
+    <string name="login_tagline">登录后同步角色、背包与房间数据</string>
     <string name="login_mode_phone">手机号登录</string>
     <string name="login_mode_uid">UID 登录</string>
     <string name="login_phone_label">手机号</string>
@@ -53,6 +57,7 @@
     <string name="home_chests">宝箱</string>
     <string name="home_auto_claim">自动开箱</string>
     <string name="home_chest_ready">可开启</string>
+    <string name="home_available_clicks">可用点击</string>
     <string name="home_tap">点 击</string>
     <string name="home_tap_english">TAP</string>
     <string name="home_refreshed">已刷新</string>
@@ -66,7 +71,6 @@
 
     <!-- wardrobe -->
     <string name="wardrobe_title">更换形象</string>
-    <string name="wardrobe_subtitle">角色和配饰来自背包</string>
     <string name="wardrobe_presets">预设造型</string>
     <string name="wardrobe_preview">预览</string>
     <string name="wardrobe_tab_character">角色</string>
@@ -80,7 +84,6 @@
     <string name="wardrobe_emote_rule">只显示阿布或当前角色的表情</string>
     <string name="wardrobe_emote_empty">当前角色没有可用表情</string>
     <string name="wardrobe_tab_accessory">配饰</string>
-    <string name="wardrobe_reset">恢复服务端</string>
     <string name="wardrobe_reference">参考</string>
     <string name="wardrobe_syncing">正在同步形象…</string>
     <string name="wardrobe_synced">形象已同步到服务器</string>
@@ -89,8 +92,7 @@
 
     <!-- bag -->
     <string name="bag_title">背包</string>
-    <string name="bag_subtitle">共 %1$d 件藏品 · 可重复获得多件</string>
-    <string name="bag_synthesis_entry">合成</string>
+    <string name="bag_subtitle">共 %1$d 件藏品</string>
     <string name="bag_filter_all">全部</string>
     <string name="bag_filter_character">角色</string>
     <string name="bag_filter_accessory">配饰</string>
@@ -115,12 +117,13 @@
 
     <!-- synthesis -->
     <string name="synthesis_title">合成</string>
-    <string name="synthesis_subtitle">10个同品类同稀有度物品合成随机1个高一级稀有度同品类物品</string>
-    <string name="synthesis_same_subtitle">5个同品类同稀有度物品合成随机1个同稀有度同品类物品</string>
+    <string name="synthesis_top_subtitle_upgrade">升阶合成 · 10 件换 1 件更高稀有度藏品</string>
+    <string name="synthesis_top_subtitle_same">同阶合成 · 5 件换 1 件同稀有度藏品</string>
+    <string name="synthesis_filter_type">类型</string>
     <string name="synthesis_mode_upgrade">升阶合成</string>
     <string name="synthesis_mode_same">同阶合成</string>
-    <string name="synthesis_available">可拿出 %1$d 个多余物品（共 %2$d 种）</string>
-    <string name="synthesis_hint">每个物品必须保留 1 个，只有大于1的部分能参与合成</string>
+    <string name="synthesis_available">可拿出 %1$d 个多余物品</string>
+    <string name="synthesis_hint">每个物品至少保留 1 个</string>
     <string name="synthesis_auto_add">一键添加</string>
     <string name="synthesis_undo">撤销</string>
     <string name="synthesis_selected">已选 %1$d / %2$d</string>
@@ -132,7 +135,7 @@
 
     <!-- room -->
     <string name="room_title">房间</string>
-    <string name="room_subtitle">和大家一起点击互动，房间里能看到彼此的角色外观</string>
+    <string name="room_subtitle">和大家一起点击互动</string>
     <string name="room_stale">服务端记录你还在房间 %1$s</string>
     <string name="room_stale_hint">不先退出这个房间，创建/加入会提示「User is still in a room」。</string>
     <string name="room_leave_named">离开 %1$s</string>
@@ -153,11 +156,7 @@
     <string name="room_number">房间 %1$s</string>
     <string name="room_members_count">%1$d 人在房间 · %2$s</string>
     <string name="room_copy_code">复制房间号</string>
-    <string name="room_reconnect">重连</string>
     <string name="room_leave">离开</string>
-    <string name="room_tap_title">点击自动同步</string>
-    <string name="room_tap_hint">所有角色点击都会自动同步给房间成员</string>
-    <string name="room_tap_other">%1$s 点了一下</string>
     <string name="room_members_title">房间成员</string>
     <string name="room_waiting_members">正在等待成员列表…</string>
     <string name="room_player">玩家</string>

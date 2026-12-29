@@ -1,11 +1,11 @@
 package com.rainccup.wuwatappo.feature.synthesis
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,42 +30,52 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AssetResolver
-import com.rainccup.wuwatappo.core.designsystem.component.Chip
-import com.rainccup.wuwatappo.core.designsystem.component.EmptyHint
-import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
-import com.rainccup.wuwatappo.core.designsystem.component.NewItemTag
+import com.rainccup.wuwatappo.core.designsystem.component.LocalTappoBackdrop
 import com.rainccup.wuwatappo.core.designsystem.component.RemoteImage
-import com.rainccup.wuwatappo.core.designsystem.component.ToastMessage
-import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.component.TappoDialog
+import com.rainccup.wuwatappo.core.designsystem.component.TappoEmptyState
+import com.rainccup.wuwatappo.core.designsystem.component.TappoFilterChip
+import com.rainccup.wuwatappo.core.designsystem.component.TappoLoading
+import com.rainccup.wuwatappo.core.designsystem.component.TappoMessageEffect
+import com.rainccup.wuwatappo.core.designsystem.component.TappoNewItemTag
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPage
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPrimaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoSecondaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.rememberTappoBackdrop
+import com.rainccup.wuwatappo.core.designsystem.component.tappoPageContentPadding
+import com.rainccup.wuwatappo.core.designsystem.component.tappoPageScroll
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityBackground
 import com.rainccup.wuwatappo.core.designsystem.theme.rarityCardBase
 import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.SynthesisRules
+import com.rainccup.wuwatappo.core.model.SynthesisResult
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 import org.koin.compose.koinInject
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
  * 合成页：升阶/同阶两种模式，每件物品至少保留 1 个。
  *
- * 选择状态保存在页面内（assetId 列表），规则由 [SynthesisRules] 保证；提交后由
- * CollectionViewModel 调接口并刷新背包。
+ * 页面使用独立顶栏、玻璃分段模式和底部固定操作条；选择状态保存在页面内
+ * （assetId 列表），规则由 [SynthesisRules] 保证，提交后由 CollectionViewModel 调接口并刷新背包。
  */
 @Composable
 fun SynthesisScreen(
@@ -80,6 +90,7 @@ fun SynthesisScreen(
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
     var hint by remember { mutableStateOf<Int?>(null) }
     var hintArgs by remember { mutableStateOf<List<Any>>(emptyList()) }
+    val backdrop = rememberTappoBackdrop()
 
     LaunchedEffect(Unit) { viewModel.loadBag() }
 
@@ -107,155 +118,144 @@ fun SynthesisScreen(
         hint = null
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_back),
-                        contentDescription = stringResource(R.string.common_close),
-                        tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.size(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.synthesis_title),
-                        color = MiuixTheme.colorScheme.onBackground,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        stringResource(
-                            if (sameLevel) R.string.synthesis_same_subtitle else R.string.synthesis_subtitle
-                        ),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp,
-                    )
-                }
-            }
-
-            TabRowWithContour(
-                tabs = listOf(
-                    stringResource(R.string.synthesis_mode_upgrade),
-                    stringResource(R.string.synthesis_mode_same),
-                ),
-                colors = TabRowDefaults.tabRowColors(
-                    backgroundColor = MiuixTheme.colorScheme.background,
-                    selectedContentColor = MiuixTheme.colorScheme.surface,
-                    selectedBackgroundColor = MiuixTheme.colorScheme.primary
-                ),
-                selectedTabIndex = if (sameLevel) 1 else 0,
-                onTabSelected = { sameLevel = it == 1 },
-                modifier = Modifier.padding(horizontal = 16.dp),
-                minWidth = 120.dp,
-                maxWidth = 200.dp,
+    TappoPage(
+        title = stringResource(R.string.synthesis_title),
+        subtitle = stringResource(
+            if (sameLevel) R.string.synthesis_top_subtitle_same else R.string.synthesis_top_subtitle_upgrade,
+        ),
+        onBack = onBack,
+        backdrop = backdrop,
+        bottomBar = {
+            SynthesisActionBar(
+                selectedCount = selected.size,
+                need = need,
+                busy = state.synthesisBusy,
+                onUndo = { selected = selected.dropLast(1) },
+                onSubmit = { viewModel.synthesize(selected, sameLevel) },
             )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        },
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(104.dp),
+                modifier = Modifier.fillMaxSize().tappoPageScroll(),
+                overscrollEffect = null,
+                contentPadding = tappoPageContentPadding(
+                    innerPadding = innerPadding,
+                    horizontal = 12.dp,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Chip(stringResource(R.string.bag_filter_character), type == TYPE_CHARACTER) { type = TYPE_CHARACTER }
-                Chip(stringResource(R.string.bag_filter_accessory), type == TYPE_ACCESSORY) { type = TYPE_ACCESSORY }
-                Chip(stringResource(R.string.bag_filter_emote), type == TYPE_EMOTE) { type = TYPE_EMOTE }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("common", "uncommon", "rare", "epic").forEach { value ->
-                    Chip(
-                        stringResource(
-                            when (value) {
-                                "uncommon" -> R.string.rarity_uncommon
-                                "rare" -> R.string.rarity_rare
-                                "epic" -> R.string.rarity_epic
-                                else -> R.string.rarity_common
-                            }
-                        ),
-                        rarity == value,
-                    ) { rarity = value }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.synthesis_available, available, items.size),
-                        color = if (available >= need) {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        } else {
-                            MiuixTheme.colorScheme.error
-                        },
-                        fontSize = 11.sp,
-                    )
-                    Text(
-                        stringResource(R.string.synthesis_hint),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 9.sp,
-                    )
-                }
-                GhostButton(
-                    stringResource(R.string.synthesis_auto_add),
-                    onClick = autoFill,
-                    modifier = Modifier.height(36.dp),
-                    enabled = available > 0,
-                )
-            }
-
-            hint?.let { resId ->
-                Text(
-                    stringResource(resId, *hintArgs.toTypedArray()),
-                    color = MiuixTheme.colorScheme.error,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            if (items.isEmpty()) {
-                EmptyHint(stringResource(R.string.bag_empty))
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(100.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                item(
+                    key = "synthesisHeader",
+                    span = { GridItemSpan(maxLineSpan) },
                 ) {
-                    items(items, key = { it.assetId }) { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GlassSegmentedTabRow(
+                            tabs = listOf(
+                                stringResource(R.string.synthesis_mode_upgrade),
+                                stringResource(R.string.synthesis_mode_same),
+                            ),
+                            selectedIndex = if (sameLevel) 1 else 0,
+                            onSelect = { sameLevel = it == 1 },
+                            backdrop = LocalTappoBackdrop.current ?: backdrop,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SynthesisFilterRow(
+                                    label = stringResource(R.string.synthesis_filter_type),
+                                    options = TYPE_OPTIONS,
+                                    selected = type,
+                                    optionLabel = { value ->
+                                        stringResource(
+                                            when (value) {
+                                                TYPE_ACCESSORY -> R.string.bag_filter_accessory
+                                                TYPE_EMOTE -> R.string.bag_filter_emote
+                                                else -> R.string.bag_filter_character
+                                            },
+                                        )
+                                    },
+                                    onSelect = { type = it },
+                                )
+                                SynthesisFilterRow(
+                                    label = stringResource(R.string.atlas_filter_rarity),
+                                    options = RARITY_OPTIONS,
+                                    selected = rarity,
+                                    optionLabel = { value ->
+                                        stringResource(
+                                            when (value) {
+                                                "uncommon" -> R.string.rarity_uncommon
+                                                "rare" -> R.string.rarity_rare
+                                                "epic" -> R.string.rarity_epic
+                                                else -> R.string.rarity_common
+                                            },
+                                        )
+                                    },
+                                    onSelect = { rarity = it },
+                                )
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            insideMargin = PaddingValues(16.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.synthesis_available, available),
+                                        color = if (available >= need) {
+                                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        } else {
+                                            MiuixTheme.colorScheme.error
+                                        },
+                                        style = MiuixTheme.textStyles.body2,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.synthesis_hint),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        style = MiuixTheme.textStyles.footnote1,
+                                    )
+                                }
+                                TappoSecondaryButton(
+                                    text = stringResource(R.string.synthesis_auto_add),
+                                    onClick = autoFill,
+                                    enabled = available > 0,
+                                )
+                            }
+                            hint?.let { resId ->
+                                Text(
+                                    text = stringResource(resId, *hintArgs.toTypedArray()),
+                                    color = MiuixTheme.colorScheme.error,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                when {
+                    state.bagLoading && items.isEmpty() -> item(
+                        key = "synthesisLoading",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) { TappoLoading() }
+
+                    items.isEmpty() -> item(
+                        key = "synthesisEmpty",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) { TappoEmptyState(stringResource(R.string.bag_empty)) }
+
+                    else -> items(items, key = { it.assetId }) { item ->
                         val picked = SynthesisRules.count(selected, item.assetId)
                         SynthCell(
                             item = item,
@@ -269,7 +269,10 @@ fun SynthesisScreen(
                                 when {
                                     picked >= SynthesisRules.extra(item) -> {
                                         hint = R.string.synthesis_only_one
-                                        hintArgs = listOf(resolver.bagName(item).orEmpty(), SynthesisRules.extra(item))
+                                        hintArgs = listOf(
+                                            resolver.bagName(item).orEmpty(),
+                                            SynthesisRules.extra(item),
+                                        )
                                     }
 
                                     selected.size >= need -> {
@@ -288,102 +291,98 @@ fun SynthesisScreen(
                 }
             }
 
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.synthesis_selected, selected.size, need),
-                    color = if (selected.size == need) {
-                        successColor()
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                if (selected.isNotEmpty()) {
-                    GhostButton(
-                        stringResource(R.string.synthesis_undo),
-                        onClick = { selected = selected.dropLast(1) },
-                        modifier = Modifier.height(44.dp),
-                    )
-                    Spacer(Modifier.size(8.dp))
-                }
-                GoldButton(
-                    text = stringResource(R.string.synthesis_action),
-                    onClick = { viewModel.synthesize(selected, sameLevel) },
-                    enabled = selected.size == need,
-                    loading = state.synthesisBusy,
-                    modifier = Modifier.height(44.dp),
+            TappoMessageEffect(
+                message = state.message,
+                onConsumed = viewModel::clearMessage,
+            )
+
+            state.synthesisResult?.let { result ->
+                SynthesisResultDialog(
+                    result = result,
+                    resolver = resolver,
+                    onDismiss = viewModel::dismissSynthesisResult,
                 )
             }
         }
-
-        ToastMessage(
-            message = state.message,
-            onConsumed = viewModel::clearMessage,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
-        )
     }
+}
 
-    state.synthesisResult?.let { result ->
-        WuwaDialog(onDismissRequest = viewModel::dismissSynthesisResult) {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(R.string.synthesis_success_title),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            rarityBackground(result.rarity)
-                        ),
-                ) {
-                    RemoteImage(
-                        url = resolver.rewardImageUrl(result.assetId, result.assetName),
-                        fallbackUrl = resolver.fallbackForName(result.assetName),
-                        modifier = Modifier.fillMaxSize(),
-                        shape = RoundedCornerShape(16.dp),
-                        showBackground = false,
-                        fallbackText = resolver.rewardName(result.assetType, result.assetName),
-                    )
-                    if (result.isNew) {
-                        NewItemTag(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    resolver.rewardName(result.assetType, result.assetName)
-                        ?: stringResource(R.string.common_id_format, result.assetId),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 15.sp,
-                )
-                Spacer(Modifier.height(14.dp))
-                GoldButton(
-                    stringResource(R.string.common_close),
-                    viewModel::dismissSynthesisResult,
-                    Modifier.fillMaxWidth(),
+@Composable
+private fun SynthesisFilterRow(
+    label: String,
+    options: List<String>,
+    selected: String,
+    optionLabel: @Composable (String) -> String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.footnote1,
+            modifier = Modifier.width(52.dp),
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { option ->
+                TappoFilterChip(
+                    text = optionLabel(option),
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SynthesisActionBar(
+    selectedCount: Int,
+    need: Int,
+    busy: Boolean,
+    onUndo: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.synthesis_selected, selectedCount, need),
+                color = if (selectedCount == need) successColor() else colors.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.body2,
+                modifier = Modifier.weight(1f),
+            )
+            if (selectedCount > 0) {
+                TappoSecondaryButton(
+                    text = stringResource(R.string.synthesis_undo),
+                    onClick = onUndo,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            TappoPrimaryButton(
+                text = stringResource(R.string.synthesis_action),
+                onClick = onSubmit,
+                enabled = selectedCount == need,
+                loading = busy,
+            )
         }
     }
 }
@@ -400,79 +399,131 @@ private fun SynthCell(
 ) {
     val colors = MiuixTheme.colorScheme
     val enabled = extra > 0
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(rarityCardBase())
-            .border(
-                if (picked > 0) 2.dp else 1.dp,
-                if (picked > 0) colors.primary else colors.outline.copy(alpha = if (enabled) 0.45f else 0.2f),
-                RoundedCornerShape(12.dp),
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(4.dp),
+    Card(
+        onClick = onClick.takeIf { enabled },
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.55f),
+        insideMargin = PaddingValues(6.dp),
+        colors = CardDefaults.defaultColors(
+            color = if (picked > 0) colors.primaryContainer else rarityCardBase(),
+            contentColor = colors.onSurfaceContainer,
+        ),
+        pressFeedbackType = if (enabled) PressFeedbackType.Sink else PressFeedbackType.None,
+        showIndication = enabled,
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .squircleClip(10.dp)
+                .background(rarityBackground(item.rarity)),
+            contentAlignment = Alignment.Center,
+        ) {
+            RemoteImage(
+                url = imageUrl,
+                fallbackUrl = fallbackUrl,
+                modifier = Modifier.fillMaxSize(),
+                shape = RectangleShape,
+                showPlaceholder = false,
+                showBackground = false,
+                fallbackText = label,
+            )
+            if (picked > 0) {
+                Text(
+                    text = "×$picked",
+                    color = colors.onPrimary,
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .squircleBackground(colors.primary, 50.dp)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                color = colors.onSurfaceContainer,
+                style = MiuixTheme.textStyles.footnote1,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "×${item.quantity}",
+                color = colors.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.footnote2,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SynthesisResultDialog(
+    result: SynthesisResult,
+    resolver: AssetResolver,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    TappoDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.synthesis_success_title),
+    ) {
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+            insideMargin = PaddingValues(0.dp),
+        ) {
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(rarityBackground(item.rarity)),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(rarityBackground(result.rarity)),
             ) {
                 RemoteImage(
-                    url = imageUrl,
-                    fallbackUrl = fallbackUrl,
+                    url = resolver.rewardImageUrl(result.assetId, result.assetName),
+                    fallbackUrl = resolver.fallbackForName(result.assetName),
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(8.dp),
-                    showPlaceholder = false,
+                    shape = RectangleShape,
                     showBackground = false,
-                    fallbackText = label,
+                    fallbackText = resolver.rewardName(result.assetType, result.assetName),
                 )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 3.dp, start = 1.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurface,
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "×${item.quantity}",
-                    color = colors.onSurfaceVariantSummary,
-                    fontSize = 8.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
+                if (result.isNew) {
+                    TappoNewItemTag(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                }
             }
         }
-        if (picked > 0) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(3.dp)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "×$picked",
-                    color = colors.onPrimary,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
+        Text(
+            text = resolver.rewardName(result.assetType, result.assetName)
+                ?: stringResource(R.string.common_id_format, result.assetId),
+            color = colors.onSurface,
+            style = MiuixTheme.textStyles.title3,
+        )
+        TappoPrimaryButton(
+            text = stringResource(R.string.common_close),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 private const val TYPE_CHARACTER = "character_skin"
 private const val TYPE_ACCESSORY = "accessory"
 private const val TYPE_EMOTE = "emote"
+private val TYPE_OPTIONS = listOf(TYPE_CHARACTER, TYPE_ACCESSORY, TYPE_EMOTE)
+private val RARITY_OPTIONS = listOf("common", "uncommon", "rare", "epic")

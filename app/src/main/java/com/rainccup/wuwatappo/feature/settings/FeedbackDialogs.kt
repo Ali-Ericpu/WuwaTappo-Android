@@ -1,17 +1,12 @@
 package com.rainccup.wuwatappo.feature.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -20,15 +15,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rainccup.wuwatappo.R
-import com.rainccup.wuwatappo.core.designsystem.component.GhostButton
-import com.rainccup.wuwatappo.core.designsystem.component.GoldButton
-import com.rainccup.wuwatappo.core.designsystem.component.WuwaDialog
+import com.rainccup.wuwatappo.core.designsystem.component.TappoDialog
+import com.rainccup.wuwatappo.core.designsystem.component.TappoDialogActions
+import com.rainccup.wuwatappo.core.designsystem.component.TappoPrimaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoSecondaryButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoTextButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -44,57 +41,35 @@ fun FeedbackDialog(
     onDismiss: () -> Unit,
     onSubmit: () -> Unit,
 ) {
-    WuwaDialog(
+    TappoDialog(
         onDismissRequest = onDismiss,
+        title = stringResource(R.string.feedback_title),
+        summary = stringResource(R.string.feedback_privacy),
         modifier = Modifier.heightIn(max = 620.dp),
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(R.string.feedback_title),
-                color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+        TextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(R.string.feedback_hint),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.MultiLine(
+                minHeightInLines = 4,
+                maxHeightInLines = 8,
+            ),
+        )
+        TappoDialogActions(modifier = Modifier.padding(top = 4.dp)) {
+            TappoSecondaryButton(
+                text = stringResource(R.string.common_cancel),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.feedback_privacy),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 11.sp,
+            TappoPrimaryButton(
+                text = stringResource(R.string.feedback_copy_and_open),
+                modifier = Modifier.weight(1f),
+                enabled = state.text.isNotBlank() && !busy,
+                loading = busy,
+                onClick = onSubmit,
             )
-            Spacer(Modifier.height(12.dp))
-            TextField(
-                state = state,
-                modifier = Modifier.fillMaxWidth(),
-                label = stringResource(R.string.feedback_hint),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.MultiLine(
-                    minHeightInLines = 4,
-                    maxHeightInLines = 8,
-                ),
-                cornerRadius = 12.dp,
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GhostButton(
-                    text = stringResource(R.string.common_cancel),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    onClick = onDismiss,
-                )
-                GoldButton(
-                    text = stringResource(R.string.feedback_copy_and_open),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    enabled = state.text.isNotBlank() && !busy,
-                    loading = busy,
-                    onClick = onSubmit,
-                )
-            }
         }
     }
 }
@@ -112,114 +87,78 @@ fun LogViewerDialog(
     onCopy: () -> Unit,
     onShare: () -> Unit,
 ) {
-    WuwaDialog(
+    val colors = MiuixTheme.colorScheme
+    TappoDialog(
         onDismissRequest = onDismiss,
+        title = stringResource(R.string.log_viewer_title),
         modifier = Modifier.heightIn(max = 640.dp),
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(R.string.log_viewer_title),
-                color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
             SelectionContainer {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(360.dp)
-                        .background(
-                            MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
-                            RoundedCornerShape(12.dp),
-                        )
+                        .height(340.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(10.dp),
+                        .padding(12.dp),
                 ) {
                     Text(
-                        text.ifBlank { stringResource(R.string.log_viewer_empty) },
-                        color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 9.sp,
+                        text = text.ifBlank { stringResource(R.string.log_viewer_empty) },
+                        color = colors.onSurface,
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
-                        lineHeight = 13.sp,
+                        lineHeight = 14.sp,
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GhostButton(
-                    text = stringResource(R.string.log_viewer_copy),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp),
-                    enabled = text.isNotBlank() && !busy,
-                    onClick = onCopy,
-                )
-                GhostButton(
-                    text = stringResource(R.string.log_viewer_share),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp),
-                    enabled = text.isNotBlank() && !busy,
-                    onClick = onShare,
-                )
-                GhostButton(
-                    text = stringResource(R.string.common_close),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp),
-                    onClick = onDismiss,
-                )
-            }
         }
+        TappoDialogActions(modifier = Modifier.padding(top = 4.dp)) {
+            TappoSecondaryButton(
+                text = stringResource(R.string.log_viewer_copy),
+                modifier = Modifier.weight(1f),
+                enabled = text.isNotBlank() && !busy,
+                onClick = onCopy,
+            )
+            TappoSecondaryButton(
+                text = stringResource(R.string.log_viewer_share),
+                modifier = Modifier.weight(1f),
+                enabled = text.isNotBlank() && !busy,
+                onClick = onShare,
+            )
+        }
+        TappoTextButton(
+            text = stringResource(R.string.common_close),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
-/**
- * 清除诊断日志的二次确认。日志是排障资料，误删成本低，但仍给用户一次确认机会。
- */
+/** 清除诊断日志的二次确认。日志是排障资料，误删成本低，但仍给用户一次确认机会。 */
 @Composable
 fun ClearLogsDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    WuwaDialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(R.string.settings_diagnostics_clear_confirm_title),
-                color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
+    TappoDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_diagnostics_clear_confirm_title),
+        summary = stringResource(R.string.settings_diagnostics_clear_confirm_message),
+    ) {
+        TappoDialogActions(modifier = Modifier.padding(top = 4.dp)) {
+            TappoSecondaryButton(
+                text = stringResource(R.string.common_cancel),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.settings_diagnostics_clear_confirm_message),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 12.sp,
+            TappoPrimaryButton(
+                text = stringResource(R.string.settings_diagnostics_clear_confirm_action),
+                modifier = Modifier.weight(1f),
+                onClick = onConfirm,
             )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GhostButton(
-                    text = stringResource(R.string.common_cancel),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    onClick = onDismiss,
-                )
-                GoldButton(
-                    text = stringResource(R.string.settings_diagnostics_clear_confirm_action),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    onClick = onConfirm,
-                )
-            }
         }
     }
 }

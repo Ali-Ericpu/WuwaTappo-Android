@@ -55,7 +55,7 @@ fun WuwaBottomBar(
         backdrop = backdrop,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         selectedColor = MiuixTheme.colorScheme.onBackground,
         unselectedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.18f),
