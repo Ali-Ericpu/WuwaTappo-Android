@@ -19,6 +19,7 @@
 - 多行设置卡片使用 `groupedTappoCards`：每行是独立 lazy item，首尾行保留 squircle 圆角，中间行使用纯背景并在接缝处向下补 2px，视觉上仍是一整张卡片。
 - 需要裁切的图片使用 `squircleClip`；静态纯色背景使用 `squircleBackground`；可点击表面优先直接用 Miuix `Card` / `Button`，它们已经处理 squircle 与涟漪裁切。不要在外部再套 `clip + clickable`。
 - 设置行的行内排版沿用 `SwitchPreference`、`ArrowPreference`、`SliderPreference`、`GlassDropdownPreference`、`BasicComponent` 的默认内边距，不再用 `LocalDensity` 缩放控件来“凑尺寸”。
+- 设置页按状态/动作分组；账号与数据压缩为摘要行。只让「悬浮窗」和「反馈与诊断」两个长分组默认收起：分组标题使用 `ArrowPreference`（摘要「展开设置」），点击后在同一个 `TappoCardSegment` 内用 `AnimatedContent` 从标题切换为正文，容器高度从上往下展开，避免标题直接移除时的高度闪烁；展开后不提供收起入口。其他分组保持展开。悬浮窗的展示选项（显示宝箱、显示点击计数、开箱奖励等）统一放在「悬浮窗」组。
 
 ## 3. 控件约定
 

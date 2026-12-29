@@ -181,20 +181,17 @@
     <!-- settings -->
     <string name="settings_title">设置</string>
     <string name="settings_account">账号</string>
+    <string name="settings_account_data">账号与数据</string>
     <string name="settings_phone">手机号</string>
     <string name="settings_uid">UID</string>
-    <string name="settings_account_name">账号</string>
-    <string name="settings_server">服务器</string>
     <string name="settings_data">数据</string>
     <string name="settings_bag_count">%1$d 件</string>
-    <string name="settings_sync_status">实时同步</string>
     <string name="settings_connected">已连接</string>
     <string name="settings_disconnected">未连接</string>
-    <string name="settings_server_time">服务器时间</string>
     <string name="settings_auto_claim">自动领取宝箱</string>
     <string name="settings_auto_replenish_clicks">自动补充点击数</string>
     <string name="settings_auto_replenish_clicks_desc">开箱时点击数不足1000将自动补充1000点击数</string>
-    <string name="settings_random_title">随机更换桌宠穿搭</string>
+    <string name="settings_automation">自动化</string>
     <string name="settings_random_character">随机更换角色</string>
     <string name="settings_random_character_desc">开启后，每 30 分钟随机更换角色一次</string>
     <string name="settings_random_accessory">随机更换配件</string>
@@ -258,7 +255,8 @@
     <string name="overlay_channel_name">悬浮窗服务</string>
     <string name="overlay_channel_desc">保持悬浮角色在其他应用上层显示</string>
     <string name="settings_dark_theme">深色模式</string>
-    <string name="settings_actions">操作</string>
+    <string name="settings_general">通用</string>
+    <string name="settings_section_expand">展开设置</string>
     <string name="settings_refresh_data">刷新账号数据</string>
     <string name="settings_clear_cache">清除图片缓存</string>
     <string name="settings_redeem">兑换码</string>

@@ -6,7 +6,13 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,8 +24,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,10 +44,10 @@ import com.rainccup.wuwatappo.core.data.ChestVisibility
 import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
-import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.designsystem.component.LocalTappoBackdrop
 import com.rainccup.wuwatappo.core.designsystem.component.LocalTappoWindowBackdrop
 import com.rainccup.wuwatappo.core.designsystem.component.TappoCardItem
+import com.rainccup.wuwatappo.core.designsystem.component.TappoCardSegment
 import com.rainccup.wuwatappo.core.designsystem.component.TappoMessageEffect
 import com.rainccup.wuwatappo.core.designsystem.component.TappoPage
 import com.rainccup.wuwatappo.core.designsystem.component.TappoSecondaryButton
@@ -49,7 +55,6 @@ import com.rainccup.wuwatappo.core.designsystem.component.groupedTappoCards
 import com.rainccup.wuwatappo.core.designsystem.component.rememberTappoBackdrop
 import com.rainccup.wuwatappo.core.designsystem.component.tappoPageContentPadding
 import com.rainccup.wuwatappo.core.designsystem.component.tappoPageScroll
-import com.rainccup.wuwatappo.core.designsystem.theme.successColor
 import com.rainccup.wuwatappo.core.system.isClickAccessibilityEnabled
 import com.rainccup.wuwatappo.core.system.needsNotificationPermission
 import org.koin.compose.koinInject
@@ -61,17 +66,15 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
  * 设置页。
  *
- * 页面按「账号 → 数据 → 悬浮窗 → 随机更换 → 辅助功能 → 操作 → 反馈与诊断 → 关于」分组。
- * 每张卡片通过 groupedTappoCards 拆成独立 lazy item，行与行之间用 squircle 圆角无缝衔接；
- * 所有设置行复用 Miuix Preference，不再缩放字体密度。
+ * 页面按「账号与数据 → 悬浮窗 → 自动化 → 通用 → 辅助功能 → 反馈与诊断 → 关于」分组；
+ * 账号信息压缩为摘要行，只有「悬浮窗」与「反馈与诊断」两个长分组默认收起；
+ * 点击标题后在同一个 TappoCardSegment 内用 AnimatedContent 从标题切换为正文，容器高度从上往下展开。
+ * 其余卡片通过 groupedTappoCards 拆成独立 lazy item，行与行之间用 squircle 圆角无缝衔接。
  */
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
@@ -79,7 +82,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val sessionRepository = koinInject<SessionRepository>()
     val session by sessionRepository.session.collectAsStateWithLifecycle()
     val uidLogin = session != null && session?.account?.phone.isNullOrBlank()
-    val config by koinInject<TappoRepository>().config.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val backdrop = rememberTappoBackdrop()
@@ -122,13 +124,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var showLogs by remember { mutableStateOf(false) }
     var logText by remember { mutableStateOf("") }
     var confirmClearLogs by remember { mutableStateOf(false) }
+    var overlayExpanded by rememberSaveable { mutableStateOf(false) }
+    var feedbackExpanded by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain"),
     ) { uri ->
         uri?.let(viewModel::exportDiagnostics)
     }
-    val colors = MiuixTheme.colorScheme
-
     TappoPage(
         title = stringResource(R.string.settings_title),
         backdrop = backdrop,
@@ -144,74 +146,52 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     bottom = 24.dp,
                 ),
             ) {
-                item(key = "accountTitle") { SmallTitle(stringResource(R.string.settings_account)) }
+                item(key = "accountDataTitle") {
+                    SmallTitle(stringResource(R.string.settings_account_data))
+                }
                 groupedTappoCards(
-                    keyPrefix = "account",
+                    keyPrefix = "accountData",
                     items = listOf(
-                        TappoCardItem("name") {
-                            ValueRow(
-                                title = stringResource(R.string.settings_account_name),
-                                value = state.me?.nickname.orEmpty(),
-                            )
-                        },
-                        TappoCardItem("credential") {
-                            if (uidLogin) {
-                                ValueRow(
-                                    title = stringResource(R.string.settings_uid),
-                                    value = session?.player?.playerId?.toString().orEmpty()
-                                        .ifBlank { state.me?.playerId.orEmpty() },
-                                )
+                        TappoCardItem("account") {
+                            val credential = if (uidLogin) {
+                                session?.player?.playerId?.toString().orEmpty()
+                                    .ifBlank { state.me?.playerId.orEmpty() }
                             } else {
-                                ValueRow(
-                                    title = stringResource(R.string.settings_phone),
-                                    value = maskedPhone(session?.account?.phone),
-                                )
+                                maskedPhone(session?.account?.phone)
                             }
+                            val credentialLabel = stringResource(
+                                if (uidLogin) R.string.settings_uid else R.string.settings_phone,
+                            )
+                            InfoRow(
+                                title = stringResource(R.string.settings_account),
+                                summary = listOfNotNull(
+                                    state.me?.nickname?.takeIf { it.isNotBlank() },
+                                    credential.takeIf { it.isNotBlank() }
+                                        ?.let { "$credentialLabel $it" },
+                                ).joinToString(" · "),
+                            )
                         },
-                        TappoCardItem("server") {
-                            ValueRow(
-                                title = stringResource(R.string.settings_server),
-                                value = session?.player?.serverId.orEmpty()
-                                    .ifBlank { state.me?.serverId.orEmpty() },
+                        TappoCardItem("data") {
+                            InfoRow(
+                                title = stringResource(R.string.settings_data),
+                                summary = listOf(
+                                    stringResource(R.string.bag_title) + " " +
+                                        stringResource(R.string.settings_bag_count, state.bagCount),
+                                    stringResource(
+                                        if (state.online) R.string.settings_connected
+                                        else R.string.settings_disconnected,
+                                    ),
+                                ).joinToString(" · "),
                             )
                         },
                     ),
                     outerBottomPadding = 12.dp,
                 )
-
-                item(key = "dataTitle") { SmallTitle(stringResource(R.string.settings_data)) }
-                groupedTappoCards(
-                    keyPrefix = "data",
-                    items = listOf(
-                        TappoCardItem("bagCount") {
-                            ValueRow(
-                                title = stringResource(R.string.bag_title),
-                                value = stringResource(R.string.settings_bag_count, state.bagCount),
-                            )
-                        },
-                        TappoCardItem("sync") {
-                            ValueRow(
-                                title = stringResource(R.string.settings_sync_status),
-                                value = stringResource(
-                                    if (state.online) R.string.settings_connected else R.string.settings_disconnected,
-                                ),
-                                valueColor = if (state.online) successColor() else colors.onSurfaceVariantSummary,
-                            )
-                        },
-                        TappoCardItem("serverTime") {
-                            ValueRow(
-                                title = stringResource(R.string.settings_server_time),
-                                value = formatClock(state.me?.let { config?.serverTime } ?: 0),
-                            )
-                        },
-                    ),
-                    outerBottomPadding = 12.dp,
-                )
-
-                item(key = "overlayTitle") { SmallTitle(stringResource(R.string.settings_overlay)) }
-                groupedTappoCards(
-                    keyPrefix = "overlay",
-                    items = buildList {
+                item(key = "overlaySectionTitle") {
+                    SmallTitle(text = stringResource(R.string.settings_overlay))
+                }
+                item(key = "overlaySection") {
+                    val overlayItems = buildList {
                         add(
                             TappoCardItem("overlaySwitch") {
                                 SwitchPreference(
@@ -266,6 +246,32 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                     onValueChange = viewModel::setEmoteChance,
                                     valueText = "${(state.emoteChance * 100).roundToInt()}%",
                                     valueRange = 0f..1f,
+                                )
+                            },
+                        )
+                        add(
+                            TappoCardItem("chestVisibility") {
+                                GlassDropdownPreference(
+                                    title = stringResource(R.string.settings_chest_visibility),
+                                    items = listOf(
+                                        stringResource(R.string.settings_chest_visibility_always),
+                                        stringResource(R.string.settings_chest_visibility_never),
+                                        stringResource(R.string.settings_chest_visibility_ready),
+                                    ),
+                                    selectedIndex = state.chestVisibility.ordinal,
+                                    backdrop = LocalTappoWindowBackdrop.current ?: LocalTappoBackdrop.current,
+                                    onSelectedIndexChange = { index ->
+                                        ChestVisibility.entries.getOrNull(index)?.let(viewModel::setChestVisibility)
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            TappoCardItem("showClickCount") {
+                                SwitchPreference(
+                                    title = stringResource(R.string.settings_show_click_count),
+                                    checked = state.showClickCount,
+                                    onCheckedChange = viewModel::setShowClickCount,
                                 )
                             },
                         )
@@ -327,13 +333,37 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 )
                             },
                         )
-                    },
-                    outerBottomPadding = 0.dp,
-                )
+                    }
+                    TappoCardSegment(
+                        isFirst = true,
+                        isLast = true,
+                        outerBottomPadding = 12.dp,
+                    ) {
+                        AnimatedContent(
+                            targetState = overlayExpanded,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(180)) togetherWith
+                                    fadeOut(animationSpec = tween(120))
+                            },
+                            label = "overlaySection",
+                        ) { expanded ->
+                            Column(Modifier.fillMaxWidth()) {
+                                if (expanded) {
+                                    overlayItems.forEach { it.content.invoke(this) }
+                                } else {
+                                    SettingsSectionHeader(
+                                        title = stringResource(R.string.settings_overlay),
+                                        onExpand = { overlayExpanded = true },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-                item(key = "randomTitle") { SmallTitle(stringResource(R.string.settings_random_title)) }
+                item(key = "automationTitle") { SmallTitle(stringResource(R.string.settings_automation)) }
                 groupedTappoCards(
-                    keyPrefix = "random",
+                    keyPrefix = "automation",
                     items = listOf(
                         TappoCardItem("randomCharacter") {
                             SwitchPreference(
@@ -370,33 +400,28 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 },
                             )
                         },
-                        TappoCardItem("chestVisibility") {
-                            GlassDropdownPreference(
-                                title = stringResource(R.string.settings_chest_visibility),
-                                items = listOf(
-                                    stringResource(R.string.settings_chest_visibility_always),
-                                    stringResource(R.string.settings_chest_visibility_never),
-                                    stringResource(R.string.settings_chest_visibility_ready),
-                                ),
-                                selectedIndex = state.chestVisibility.ordinal,
-                                backdrop = LocalTappoWindowBackdrop.current ?: LocalTappoBackdrop.current,
-                                onSelectedIndexChange = { index ->
-                                    ChestVisibility.entries.getOrNull(index)?.let(viewModel::setChestVisibility)
-                                },
+                        TappoCardItem("autoClaim") {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_auto_claim),
+                                checked = state.autoClaim,
+                                onCheckedChange = viewModel::setAutoClaim,
                             )
                         },
-                        TappoCardItem("showClickCount") {
+                        TappoCardItem("autoReplenish") {
                             SwitchPreference(
-                                title = stringResource(R.string.settings_show_click_count),
-                                checked = state.showClickCount,
-                                onCheckedChange = viewModel::setShowClickCount,
+                                title = stringResource(R.string.settings_auto_replenish_clicks),
+                                summary = stringResource(R.string.settings_auto_replenish_clicks_desc),
+                                checked = state.autoReplenishClicks,
+                                onCheckedChange = viewModel::setAutoReplenishClicks,
                             )
                         },
                     ),
                     outerBottomPadding = 12.dp,
                 )
 
-                item(key = "accessibilityTitle") { SmallTitle(stringResource(R.string.settings_screen_click_section)) }
+                item(key = "accessibilityTitle") {
+                    SmallTitle(stringResource(R.string.settings_screen_click_section))
+                }
                 groupedTappoCards(
                     keyPrefix = "accessibility",
                     items = listOf(
@@ -439,7 +464,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     outerBottomPadding = 12.dp,
                 )
 
-                item(key = "actionsTitle") { SmallTitle(stringResource(R.string.settings_actions)) }
+                item(key = "actionsTitle") { SmallTitle(stringResource(R.string.settings_general)) }
                 groupedTappoCards(
                     keyPrefix = "actions",
                     items = buildList {
@@ -449,25 +474,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                     title = stringResource(R.string.settings_dark_theme),
                                     checked = state.darkTheme,
                                     onCheckedChange = viewModel::setDarkTheme,
-                                )
-                            },
-                        )
-                        add(
-                            TappoCardItem("autoClaim") {
-                                SwitchPreference(
-                                    title = stringResource(R.string.settings_auto_claim),
-                                    checked = state.autoClaim,
-                                    onCheckedChange = viewModel::setAutoClaim,
-                                )
-                            },
-                        )
-                        add(
-                            TappoCardItem("autoReplenish") {
-                                SwitchPreference(
-                                    title = stringResource(R.string.settings_auto_replenish_clicks),
-                                    summary = stringResource(R.string.settings_auto_replenish_clicks_desc),
-                                    checked = state.autoReplenishClicks,
-                                    onCheckedChange = viewModel::setAutoReplenishClicks,
                                 )
                             },
                         )
@@ -517,10 +523,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     outerBottomPadding = 12.dp,
                 )
 
-                item(key = "feedbackTitle") { SmallTitle(stringResource(R.string.settings_feedback_section)) }
-                groupedTappoCards(
-                    keyPrefix = "feedback",
-                    items = listOf(
+                item(key = "feedbackSectionTitle") {
+                    SmallTitle(text = stringResource(R.string.feedback_title))
+                }
+                item(key = "feedbackSection") {
+                    val feedbackItems = listOf(
                         TappoCardItem("feedback") {
                             ArrowPreference(
                                 title = stringResource(R.string.settings_feedback),
@@ -572,11 +579,37 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 onClick = { confirmClearLogs = true },
                             )
                         },
-                    ),
-                    outerBottomPadding = 12.dp,
-                )
+                    )
+                    TappoCardSegment(
+                        isFirst = true,
+                        isLast = true,
+                        outerBottomPadding = 12.dp,
+                    ) {
+                        AnimatedContent(
+                            targetState = feedbackExpanded,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(180)) togetherWith
+                                    fadeOut(animationSpec = tween(120))
+                            },
+                            label = "feedbackSection",
+                        ) { expanded ->
+                            Column(Modifier.fillMaxWidth()) {
+                                if (expanded) {
+                                    feedbackItems.forEach { it.content.invoke(this) }
+                                } else {
+                                    SettingsSectionHeader(
+                                        title = stringResource(R.string.settings_feedback_section),
+                                        onExpand = { feedbackExpanded = true },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-                item(key = "aboutTitle") { SmallTitle(stringResource(R.string.settings_about)) }
+                item(key = "aboutTitle") {
+                    SmallTitle(stringResource(R.string.settings_about))
+                }
                 groupedTappoCards(
                     keyPrefix = "about",
                     items = listOf(
@@ -675,13 +708,32 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 }
 
 @Composable
+private fun SettingsSectionHeader(
+    title: String,
+    onExpand: () -> Unit,
+) {
+    ArrowPreference(
+        title = title,
+        summary = stringResource(R.string.settings_section_expand),
+        onClick = onExpand,
+    )
+}
+
+@Composable
+private fun InfoRow(title: String, summary: String) {
+    BasicComponent(title = title, summary = summary)
+}
+
+@Composable
 private fun ValueRow(
     title: String,
     value: String,
     valueColor: Color = MiuixTheme.colorScheme.onSurfaceContainer,
+    summary: String? = null,
 ) {
     BasicComponent(
         title = title,
+        summary = summary,
         endActions = {
             Text(
                 text = value,
@@ -698,11 +750,4 @@ private fun ValueRow(
 private fun maskedPhone(phone: String?): String {
     if (phone.isNullOrBlank() || phone.length < 7) return phone.orEmpty()
     return "${phone.take(2)}*******${phone.takeLast(2)}"
-}
-
-private fun formatClock(ms: Long): String {
-    if (ms <= 0) return "--:--"
-    val date = Date(ms)
-    val format = SimpleDateFormat("HH:mm", Locale.getDefault())
-    return format.format(date)
 }
