@@ -57,20 +57,18 @@ fun FeedbackDialog(
                 maxHeightInLines = 8,
             ),
         )
-        TappoDialogActions(modifier = Modifier.padding(top = 4.dp)) {
-            TappoSecondaryButton(
-                text = stringResource(R.string.common_cancel),
-                modifier = Modifier.weight(1f),
-                onClick = onDismiss,
-            )
-            TappoPrimaryButton(
-                text = stringResource(R.string.feedback_copy_and_open),
-                modifier = Modifier.weight(1f),
-                enabled = state.text.isNotBlank() && !busy,
-                loading = busy,
-                onClick = onSubmit,
-            )
-        }
+        TappoPrimaryButton(
+            text = stringResource(R.string.feedback_copy_and_open),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = state.text.isNotBlank() && !busy,
+            loading = busy,
+            onClick = onSubmit,
+        )
+        TappoSecondaryButton(
+            text = stringResource(R.string.common_cancel),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onDismiss,
+        )
     }
 }
 
