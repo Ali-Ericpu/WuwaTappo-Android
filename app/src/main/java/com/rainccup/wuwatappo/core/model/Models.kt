@@ -43,6 +43,8 @@ data class Me(
     val playerId: String,
     val serverId: String,
     val roomNo: String,
+    /** 1.0.7 起的当前活跃设备；"legacy" 表示旧版单设备会话。 */
+    val activeDeviceId: String = "",
 )
 
 data class ActivityConfig(

@@ -77,7 +77,14 @@ val appModule = module {
             json = get(),
         )
     }
-    single { TappoRepository(get(), get()) { get<SessionRepository>().logout(expired = true) } }
+    single {
+        TappoRepository(
+            api = get(),
+            json = get(),
+            onSessionExpired = { get<SessionRepository>().logout(expired = true) },
+            onDeviceInactive = { get<SessionRepository>().markDeviceInactive() },
+        )
+    }
     single { AssetCatalogRepository(androidContext(), get(), get(), get()) }
     single { NameRepository(androidContext(), get(), get(), get()) }
     single { AssetResolver(get(), get()) }
@@ -143,6 +150,7 @@ val appModule = module {
             diagnostics = get(),
             updateChecker = get(),
             downloadManager = get(),
+            clickCounter = get(),
         )
     }
     viewModel {

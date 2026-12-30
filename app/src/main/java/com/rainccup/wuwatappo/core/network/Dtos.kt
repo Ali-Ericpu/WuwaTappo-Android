@@ -50,10 +50,45 @@ data class PlayerQueryDataDto(
     val items: List<PlayerDto> = emptyList(),
 )
 
+/** 登录/设备接口的 data：成功时是 token，12001 时是设备列表与临时凭证。 */
 @Serializable
-data class LoginTokenDto(
+data class LoginResponseDto(
     val token: String = "",
     @SerialName("expire_time") val expireTime: Long = 0,
+    @SerialName("device_id") val deviceId: String = "",
+    @SerialName("is_active") val isActive: Int? = null,
+    @SerialName("active_device_id") val activeDeviceId: String = "",
+    val devices: List<LoginDeviceDto> = emptyList(),
+    val count: Int = 0,
+    val limit: Int = 0,
+    @SerialName("pending_device_id") val pendingDeviceId: String = "",
+    @SerialName("kick_ticket") val kickTicket: String = "",
+    @SerialName("kick_expire_at") val kickExpireAt: Long = 0,
+)
+
+@Serializable
+data class LoginDeviceDto(
+    @SerialName("device_id") val deviceId: String = "",
+    @SerialName("device_name") val deviceName: String = "",
+    val platform: String = "",
+    @SerialName("last_active_at") val lastActiveAt: Long = 0,
+    @SerialName("is_active") val isActive: Int? = null,
+)
+
+@Serializable
+data class DeviceRemoveRequest(
+    @SerialName("device_id") val deviceId: String,
+)
+
+@Serializable
+data class DeviceUpdateRequest(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val deviceName: String,
+)
+
+@Serializable
+data class UserLogoutRequest(
+    @SerialName("click_num") val clickNum: Long,
 )
 
 @Serializable
@@ -77,6 +112,8 @@ data class MeDto(
     @SerialName("player_id") val playerId: String = "",
     @SerialName("server_id") val serverId: String = "",
     @SerialName("room_no") val roomNo: String = "",
+    /** 1.0.7 起用于识别旧版会话（"legacy"）与当前活跃设备。 */
+    @SerialName("active_device_id") val activeDeviceId: String = "",
 )
 
 @Serializable

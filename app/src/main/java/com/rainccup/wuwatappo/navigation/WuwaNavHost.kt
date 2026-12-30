@@ -47,6 +47,7 @@ import com.rainccup.wuwatappo.feature.bag.BagScreen
 import com.rainccup.wuwatappo.feature.collection.CollectionViewModel
 import com.rainccup.wuwatappo.feature.home.HomeScreen
 import com.rainccup.wuwatappo.feature.home.HomeViewModel
+import com.rainccup.wuwatappo.feature.login.DeviceSleepingHost
 import com.rainccup.wuwatappo.feature.login.LoginScreen
 import com.rainccup.wuwatappo.feature.login.LoginViewModel
 import com.rainccup.wuwatappo.feature.room.RoomScreen
@@ -296,6 +297,7 @@ fun WuwaNavHost(appViewModel: AppViewModel, initialTab: String?) {
                         }
                     }
                     UpdateDialogHost(settingsViewModel)
+                    DeviceSleepingHost(appViewModel)
                     // 全局唯一的 SnackbarHost：页面只上报消息，底部留白在这里统一处理。
                     Box(
                         modifier = Modifier.fillMaxSize(),

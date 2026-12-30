@@ -151,40 +151,68 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 }
                 groupedTappoCards(
                     keyPrefix = "accountData",
-                    items = listOf(
-                        TappoCardItem("account") {
-                            val credential = if (uidLogin) {
-                                session?.player?.playerId?.toString().orEmpty()
-                                    .ifBlank { state.me?.playerId.orEmpty() }
-                            } else {
-                                maskedPhone(session?.account?.phone)
-                            }
-                            val credentialLabel = stringResource(
-                                if (uidLogin) R.string.settings_uid else R.string.settings_phone,
+                    items = buildList {
+                        add(
+                            TappoCardItem("account") {
+                                val credential = if (uidLogin) {
+                                    session?.player?.playerId?.toString().orEmpty()
+                                        .ifBlank { state.me?.playerId.orEmpty() }
+                                } else {
+                                    maskedPhone(session?.account?.phone)
+                                }
+                                val credentialLabel = stringResource(
+                                    if (uidLogin) R.string.settings_uid else R.string.settings_phone,
+                                )
+                                InfoRow(
+                                    title = stringResource(R.string.settings_account),
+                                    summary = listOfNotNull(
+                                        state.me?.nickname?.takeIf { it.isNotBlank() },
+                                        credential.takeIf { it.isNotBlank() }
+                                            ?.let { "$credentialLabel $it" },
+                                    ).joinToString(" · "),
+                                )
+                            },
+                        )
+                        add(
+                            TappoCardItem("data") {
+                                InfoRow(
+                                    title = stringResource(R.string.settings_data),
+                                    summary = listOf(
+                                        stringResource(R.string.bag_title) + " " +
+                                            stringResource(R.string.settings_bag_count, state.bagCount),
+                                        stringResource(
+                                            if (state.online) R.string.settings_connected
+                                            else R.string.settings_disconnected,
+                                        ),
+                                    ).joinToString(" · "),
+                                )
+                            },
+                        )
+                        add(
+                            TappoCardItem("loginDevices") {
+                                ArrowPreference(
+                                    title = stringResource(R.string.login_devices_title),
+                                    summary = stringResource(R.string.login_devices_tip),
+                                    onClick = viewModel::openLoginDevices,
+                                )
+                            },
+                        )
+                        if (state.deviceSleeping) {
+                            add(
+                                TappoCardItem("activateDevice") {
+                                    ArrowPreference(
+                                        title = stringResource(R.string.device_activate),
+                                        summary = if (state.deviceActivating) {
+                                            stringResource(R.string.login_devices_loading)
+                                        } else {
+                                            stringResource(R.string.device_activate_desc)
+                                        },
+                                        onClick = viewModel::activateDevice,
+                                    )
+                                },
                             )
-                            InfoRow(
-                                title = stringResource(R.string.settings_account),
-                                summary = listOfNotNull(
-                                    state.me?.nickname?.takeIf { it.isNotBlank() },
-                                    credential.takeIf { it.isNotBlank() }
-                                        ?.let { "$credentialLabel $it" },
-                                ).joinToString(" · "),
-                            )
-                        },
-                        TappoCardItem("data") {
-                            InfoRow(
-                                title = stringResource(R.string.settings_data),
-                                summary = listOf(
-                                    stringResource(R.string.bag_title) + " " +
-                                        stringResource(R.string.settings_bag_count, state.bagCount),
-                                    stringResource(
-                                        if (state.online) R.string.settings_connected
-                                        else R.string.settings_disconnected,
-                                    ),
-                                ).joinToString(" · "),
-                            )
-                        },
-                    ),
+                        }
+                    },
                     outerBottomPadding = 12.dp,
                 )
                 item(key = "overlaySectionTitle") {
@@ -651,6 +679,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     TappoSecondaryButton(
                         text = stringResource(R.string.settings_logout),
                         onClick = viewModel::logout,
+                        enabled = !state.loggingOut,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
@@ -681,6 +710,15 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     onDismiss = { showLogs = false },
                     onCopy = { viewModel.copyLogText(logText) },
                     onShare = { viewModel.shareLogText(logText) },
+                )
+            }
+            if (state.deviceList.visible) {
+                LoginDevicesDialog(
+                    state = state.deviceList,
+                    currentDeviceId = state.currentDeviceId,
+                    onDismiss = viewModel::dismissLoginDevices,
+                    onRefresh = viewModel::refreshLoginDevices,
+                    onRemove = { device -> viewModel.removeLoginDevice(device.deviceId) },
                 )
             }
             if (showRedeem) {

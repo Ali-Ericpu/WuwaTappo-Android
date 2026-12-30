@@ -2,6 +2,7 @@ package com.rainccup.wuwatappo.core.network
 
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 
@@ -54,4 +55,26 @@ interface TappoApi {
 
     @POST("api/frontend/redeems/use")
     suspend fun useRedeem(@Body body: RedeemRequest): ApiEnvelope<Boolean>
+
+    @GET("api/frontend/user/devices")
+    suspend fun devices(): ApiEnvelope<LoginResponseDto>
+
+    @POST("api/frontend/user/devices/remove")
+    suspend fun removeDevice(@Body body: DeviceRemoveRequest): ApiEnvelope<LoginResponseDto>
+
+    /** 登录设备上限流程：使用 kick_ticket 作为 Bearer 凭证。 */
+    @POST("api/frontend/user/devices/remove")
+    suspend fun removeDeviceWithTicket(
+        @Header("Authorization") authorization: String,
+        @Body body: DeviceRemoveRequest,
+    ): ApiEnvelope<LoginResponseDto>
+
+    @POST("api/frontend/user/devices/activate")
+    suspend fun activateDevice(@Body body: EmptyRequest = EmptyRequest()): ApiEnvelope<LoginResponseDto>
+
+    @POST("api/frontend/user/devices/update")
+    suspend fun updateDevice(@Body body: DeviceUpdateRequest): ApiEnvelope<LoginResponseDto>
+
+    @POST("api/frontend/user/logout")
+    suspend fun logout(@Body body: UserLogoutRequest): ApiEnvelope<Unit>
 }

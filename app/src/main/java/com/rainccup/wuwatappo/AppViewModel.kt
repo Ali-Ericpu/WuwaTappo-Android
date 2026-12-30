@@ -13,7 +13,12 @@ import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.LogFormat
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.network.ClickSocket
+import com.rainccup.wuwatappo.core.ui.UiMessage
+import com.rainccup.wuwatappo.core.ui.toUiMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -36,6 +41,10 @@ class AppViewModel(
 
     val session = sessionRepository.session
     val ready = sessionRepository.ready
+    val deviceSleeping = sessionRepository.deviceSleeping
+    val deviceActivating = sessionRepository.deviceActivating
+    private val _activationError = MutableStateFlow<UiMessage?>(null)
+    val activationError: StateFlow<UiMessage?> = _activationError
     val darkTheme: Flow<Boolean> = settings.darkTheme
     val splitPaneFraction: Flow<Float> = settings.splitPaneFraction
 
@@ -45,6 +54,7 @@ class AppViewModel(
 
     init {
         viewModelScope.launch {
+            var lastBootstrappedToken: String? = null
             session.collectLatest { current ->
                 if (current == null) {
                     Telemetry.event("session.cleared")
@@ -52,13 +62,32 @@ class AppViewModel(
                     clickCounter.reset()
                     backgroundRewards.clear()
                     tappo.clear()
+                    _activationError.value = null
+                    lastBootstrappedToken = null
                 } else {
                     Telemetry.event(
                         "session.active",
                         "player" to LogFormat.maskId(current.player.playerId.toString()),
                     )
-                    bootstrap()
+                    _activationError.value = null
+                    // session 的 expireTime 等字段更新不应重复执行整套 bootstrap；只在 token 变化时初始化。
+                    if (current.token != lastBootstrappedToken && !sessionRepository.deviceSleeping.value) {
+                        lastBootstrappedToken = current.token
+                        bootstrap()
+                    }
                 }
+            }
+        }
+        // 设备休眠（12002）时暂停 Socket；激活成功后自动重新拉取资料并恢复连接。
+        viewModelScope.launch {
+            var wasSleeping = sessionRepository.deviceSleeping.value
+            sessionRepository.deviceSleeping.collect { sleeping ->
+                if (sleeping && session.value != null) socket.pauseForDeviceSleep()
+                if (wasSleeping && !sleeping && session.value != null) {
+                    socket.resumeAfterDeviceSleep()
+                    launch { bootstrap() }
+                }
+                wasSleeping = sleeping
             }
         }
         // 进入房间后，角色点击（手动/无障碍/Root）全部同步给房间，不再依赖单独互动按钮。
@@ -74,10 +103,13 @@ class AppViewModel(
      * 素材失败不阻塞首页，图片会退回内置目录。
      */
     private suspend fun bootstrap() {
+        if (sessionRepository.deviceSleeping.value) return
         val me = runCatching { tappo.refreshMe() }.getOrElse { error ->
             Telemetry.failure("app.bootstrap.me", error)
             return
         }
+        runCatching { sessionRepository.migrateLegacyDeviceIfNeeded(me.activeDeviceId) }
+            .onFailure { Telemetry.failure("app.bootstrap.migrate_device", it) }
         socket.start(me.id)
         val config = runCatching { tappo.refreshConfig() }.getOrElse { error ->
             Telemetry.failure("app.bootstrap.config", error)
@@ -92,6 +124,30 @@ class AppViewModel(
         runCatching { tappo.refreshBag() }
             .onFailure { Telemetry.failure("app.bootstrap.bag", it) }
         AppLog.i(TAG, "bootstrap finished for player=${me.id}")
+    }
+
+    /** 激活休眠设备；成功后会通过 deviceSleeping 流自动恢复连接与资料刷新。 */
+    fun activateDevice() {
+        if (sessionRepository.deviceActivating.value) return
+        _activationError.value = null
+        viewModelScope.launch {
+            runCatching { sessionRepository.activateCurrentDevice() }
+                .onFailure { error ->
+                    if (error !is CancellationException) _activationError.value = error.toUiMessage()
+                }
+        }
+    }
+
+    fun clearActivationError() {
+        _activationError.value = null
+    }
+
+    /** 休眠弹窗里的退出登录：本地清理登录态，便于重新登录时走设备上限移除流程。 */
+    fun logoutFromDeviceSleep() {
+        viewModelScope.launch {
+            _activationError.value = null
+            sessionRepository.logout()
+        }
     }
 
     private companion object {

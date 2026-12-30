@@ -51,6 +51,24 @@
     <string name="login_player_format">Lv.%1$d · UID %2$d</string>
     <string name="login_welcome">欢迎回来，%1$s</string>
     <string name="login_multiple_players">该账号有 %1$d 个角色，请选择</string>
+    <string name="login_devices_title">登录设备</string>
+    <string name="login_devices_limit_help">最多同时登录 %1$d 台设备。登出后，该设备将退出登录。</string>
+    <string name="login_devices_current">本设备</string>
+    <string name="login_devices_remove">登出</string>
+    <string name="login_devices_confirm_title">确认登出设备？</string>
+    <string name="login_devices_confirm">确认登出</string>
+    <string name="login_devices_removed">登出成功</string>
+    <string name="login_devices_count">已登录 %1$d/%2$d 台设备</string>
+    <string name="login_devices_tip">当前已登录设备</string>
+    <string name="login_devices_empty">暂无已登录设备</string>
+    <string name="login_devices_loading">加载中…</string>
+    <string name="login_device_ticket_expired">临时凭证请求超时，请尝试重新登录</string>
+    <string name="device_summary">%1$s · 最近活跃 %2$s</string>
+    <string name="device_sleeping_title">设备处于非活跃状态</string>
+    <string name="device_sleeping_summary">当前设备处于非活跃状态，请先激活设备</string>
+    <string name="device_activate">激活设备</string>
+    <string name="device_activate_desc">当前设备未激活，点击激活后恢复同步</string>
+    <string name="device_later">稍后再激活</string>
 
     <!-- home -->
     <string name="home_switch_appearance">换装</string>

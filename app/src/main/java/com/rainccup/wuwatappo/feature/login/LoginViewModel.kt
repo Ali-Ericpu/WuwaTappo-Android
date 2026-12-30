@@ -9,6 +9,9 @@ import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.diagnostics.FeedbackHandoff
 import com.rainccup.wuwatappo.core.diagnostics.LogFormat
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
+import com.rainccup.wuwatappo.core.model.ApiException
+import com.rainccup.wuwatappo.core.model.DeviceLimitException
+import com.rainccup.wuwatappo.core.model.LoginDevices
 import com.rainccup.wuwatappo.core.model.Player
 import com.rainccup.wuwatappo.core.model.SdkAccount
 import com.rainccup.wuwatappo.core.ui.UiMessage
@@ -33,6 +36,10 @@ data class LoginUiState(
     val error: UiMessage? = null,
     val message: UiMessage? = null,
     val diagnosticsBusy: Boolean = false,
+    /** 登录上限弹窗：需要先用 kick_ticket 移除一台已登录设备。 */
+    val deviceLimit: LoginDevices? = null,
+    val deviceLimitBusy: Boolean = false,
+    val deviceLimitError: UiMessage? = null,
 ) {
     val canRetry: Boolean get() = pendingAccount != null && !busy
 }
@@ -56,6 +63,14 @@ class LoginViewModel(
     val lastPhone = repository.lastPhone
 
     private var cooldownJob: Job? = null
+
+    /** 被设备上限拦截时，记住待完成的登录流程，移除旧设备后据此收尾。 */
+    private sealed interface DeviceLogin {
+        data class Phone(val account: SdkAccount, val player: Player) : DeviceLogin
+        data class Uid(val playerId: Long) : DeviceLogin
+    }
+
+    private var pendingDeviceLogin: DeviceLogin? = null
 
     init {
         viewModelScope.launch {
@@ -138,10 +153,12 @@ class LoginViewModel(
             state.update { it.copy(error = UiMessage.Resource(R.string.login_error_uid_code)) }
             return
         }
+        pendingDeviceLogin = DeviceLogin.Uid(playerId)
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             runCatching { repository.loginByUid(playerId, code) }
                 .onSuccess { session ->
+                    pendingDeviceLogin = null
                     Telemetry.event(
                         "login.uid.success",
                         "player" to LogFormat.maskId(session.player.playerId.toString()),
@@ -152,6 +169,9 @@ class LoginViewModel(
                             pendingAccount = null,
                             pendingPlayer = null,
                             players = emptyList(),
+                            deviceLimit = null,
+                            deviceLimitBusy = false,
+                            deviceLimitError = null,
                             message = UiMessage.Resource(
                                 R.string.login_welcome,
                                 listOf(session.player.playerName),
@@ -159,10 +179,7 @@ class LoginViewModel(
                         )
                     }
                 }
-                .onFailure { error ->
-                    Telemetry.failure("login", error)
-                    state.update { it.copy(busy = false, error = error.toUiMessage()) }
-                }
+                .onFailure { error -> handleLoginFailure(error) }
         }
     }
 
@@ -313,6 +330,7 @@ class LoginViewModel(
     }
 
     private fun completeLogin(account: SdkAccount, player: Player) {
+        pendingDeviceLogin = DeviceLogin.Phone(account, player)
         state.update {
             it.copy(
                 busy = true,
@@ -325,12 +343,16 @@ class LoginViewModel(
         viewModelScope.launch {
             runCatching { repository.createSession(account, player) }
                 .onSuccess {
+                    pendingDeviceLogin = null
                     Telemetry.event("login.completed", "player" to LogFormat.maskId(player.playerId.toString()))
                     state.update {
                         it.copy(
                             busy = false,
                             pendingAccount = null,
                             pendingPlayer = null,
+                            deviceLimit = null,
+                            deviceLimitBusy = false,
+                            deviceLimitError = null,
                             message = UiMessage.Resource(
                                 R.string.login_welcome,
                                 listOf(player.playerName),
@@ -338,10 +360,97 @@ class LoginViewModel(
                         )
                     }
                 }
-                .onFailure { error ->
-                    Telemetry.failure("login", error)
-                    state.update { it.copy(busy = false, error = error.toUiMessage()) }
+                .onFailure { error -> handleLoginFailure(error) }
+        }
+    }
+
+    /** 登录上限弹窗里选择一台设备登出，成功后直接完成本次登录。 */
+    fun removeDeviceForLogin(deviceId: String) {
+        val limit = state.value.deviceLimit ?: return
+        if (state.value.deviceLimitBusy) return
+        if (!limit.canRemoveWithTicket()) {
+            state.update {
+                it.copy(
+                    deviceLimit = limit.copy(kickTicket = "", kickExpireAt = 0L),
+                    deviceLimitError = UiMessage.Resource(R.string.login_device_ticket_expired),
+                )
+            }
+            return
+        }
+        state.update { it.copy(deviceLimitBusy = true, deviceLimitError = null) }
+        viewModelScope.launch {
+            runCatching {
+                val token = repository.removeDeviceDuringLogin(deviceId, limit.kickTicket)
+                when (val pending = pendingDeviceLogin) {
+                    is DeviceLogin.Phone ->
+                        repository.createSessionAfterDeviceRemoval(pending.account, pending.player, token)
+                    is DeviceLogin.Uid -> repository.loginByUidAfterDeviceRemoval(pending.playerId, token)
+                    null -> throw ApiException(-1, "")
                 }
+            }.onSuccess { session ->
+                Telemetry.event("login.device_removed", "device" to LogFormat.maskId(deviceId))
+                pendingDeviceLogin = null
+                state.update {
+                    it.copy(
+                        busy = false,
+                        pendingAccount = null,
+                        pendingPlayer = null,
+                        players = emptyList(),
+                        deviceLimit = null,
+                        deviceLimitBusy = false,
+                        deviceLimitError = null,
+                        message = UiMessage.Resource(
+                            R.string.login_welcome,
+                            listOf(session.player.playerName),
+                        ),
+                    )
+                }
+            }.onFailure { error ->
+                Telemetry.failure("login.device_remove", error)
+                val expiredTicket = error is ApiException && error.code in TICKET_EXPIRED_CODES
+                state.update { current ->
+                    val currentLimit = current.deviceLimit
+                    current.copy(
+                        deviceLimitBusy = false,
+                        deviceLimit = if (expiredTicket && currentLimit != null) {
+                            currentLimit.copy(kickTicket = "", kickExpireAt = 0L)
+                        } else {
+                            currentLimit
+                        },
+                        deviceLimitError = if (expiredTicket) {
+                            UiMessage.Resource(R.string.login_device_ticket_expired)
+                        } else {
+                            error.toUiMessage()
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissDeviceLimit() {
+        if (state.value.deviceLimitBusy) return
+        pendingDeviceLogin = null
+        state.update {
+            it.copy(deviceLimit = null, deviceLimitBusy = false, deviceLimitError = null, busy = false)
+        }
+    }
+
+    private fun handleLoginFailure(error: Throwable) {
+        Telemetry.failure("login", error)
+        if (error is DeviceLimitException) {
+            state.update {
+                it.copy(
+                    busy = false,
+                    error = null,
+                    deviceLimit = error.limit,
+                    deviceLimitBusy = false,
+                    deviceLimitError = null,
+                )
+            }
+        } else {
+            pendingDeviceLogin = null
+            state.update { it.copy(busy = false, error = error.toUiMessage()) }
         }
     }
 
@@ -359,5 +468,7 @@ class LoginViewModel(
         val PHONE_REGEX = Regex("^\\d{11}$")
         val UID_REGEX = Regex("^\\d{6,12}$")
         val UID_CODE_REGEX = Regex("^\\d{6}$")
+        /** 临时凭证相关的业务码：超时/登录失效后需要重新走登录流程。 */
+        val TICKET_EXPIRED_CODES = setOf(10002, 10003, 12006)
     }
 }

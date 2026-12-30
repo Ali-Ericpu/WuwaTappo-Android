@@ -67,7 +67,8 @@ class NetworkModule(
     }
 
     private val headersInterceptor = Interceptor { chain ->
-        val request = chain.request().newBuilder()
+        val original = chain.request()
+        val builder = original.newBuilder()
             .header("User-Agent", USER_AGENT)
             .header("Origin", "http://tauri.localhost")
             .header("Referer", "http://tauri.localhost/")
@@ -75,11 +76,11 @@ class NetworkModule(
             .header("kr-ver", "1.9.0")
             .header("x-blm-cid", device.cid)
             .header("x-blm-frid", newFrid())
-            .apply {
-                holder.token?.let { header("Authorization", "Bearer $it") }
-            }
-            .build()
-        chain.proceed(request)
+        // 显式传入的 Authorization（例如设备上限流程的 kick_ticket）优先于会话 token。
+        if (original.header("Authorization") == null) {
+            holder.token?.let { builder.header("Authorization", "Bearer $it") }
+        }
+        chain.proceed(builder.build())
     }
 
     private val secureRandom = SecureRandom()
@@ -129,6 +130,6 @@ class NetworkModule(
 
         const val SDK_BASE = "https://sdkapi.kurogame.com/"
         const val BIZ_BASE = "https://api-mc-wuwatappo.kurogames-global.com/"
-        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"
     }
 }

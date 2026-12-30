@@ -22,6 +22,16 @@ suspend fun <T> apiCall(
     throw error
 }
 
+/** 返回原始信封，供需要读取非 0 业务码 data（如 12001 设备列表）的调用方使用。 */
+suspend fun <T> apiEnvelope(
+    json: Json,
+    block: suspend () -> ApiEnvelope<T>,
+): ApiEnvelope<T> = try {
+    block()
+} catch (error: HttpException) {
+    throw error.toApiException(json)
+}
+
 suspend fun apiCallNoData(
     json: Json,
     block: suspend () -> ApiEnvelope<*>,
@@ -45,7 +55,7 @@ private fun <T> ApiEnvelope<T>.requireData(): T {
     return data ?: throw ApiException(code, message)
 }
 
-private fun HttpException.toApiException(json: Json): ApiException {
+internal fun HttpException.toApiException(json: Json): ApiException {
     AppLog.w(TAG, "HTTP error ${code()} on ${response()?.raw()?.request?.url?.encodedPath}")
     val body = runCatching { response()?.errorBody()?.string() }.getOrNull().orEmpty()
     val envelope = runCatching {
@@ -57,4 +67,7 @@ private fun HttpException.toApiException(json: Json): ApiException {
         ApiException(code(), "HTTP ${code()}")
     }
 }
+/** 业务码：登录态失效或已在其他设备登录，需要重新登录。 */
+val AUTH_ERROR_CODES = setOf(401, 403, 10002, 10003, 90002)
+
 private const val TAG = "Api"

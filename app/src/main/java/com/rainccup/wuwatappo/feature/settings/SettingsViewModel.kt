@@ -13,6 +13,7 @@ import com.rainccup.wuwatappo.BuildConfig
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.data.AppearanceRandomizer
 import com.rainccup.wuwatappo.core.data.ChestVisibility
+import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.OverlayScaleState
 import com.rainccup.wuwatappo.core.data.RootInputListener
 import com.rainccup.wuwatappo.core.data.SessionRepository
@@ -21,8 +22,10 @@ import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.DiagnosticsCollector
 import com.rainccup.wuwatappo.core.diagnostics.FeedbackHandoff
+import com.rainccup.wuwatappo.core.diagnostics.LogFormat
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ApiException
+import com.rainccup.wuwatappo.core.model.LoginDevices
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
@@ -44,7 +47,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+
+/** 设置页「登录设备」弹窗状态。 */
+data class DeviceListUiState(
+    val visible: Boolean = false,
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val data: LoginDevices = LoginDevices(),
+    val removingId: String? = null,
+    val error: UiMessage? = null,
+)
 
 data class SettingsUiState(
     val me: Me? = null,
@@ -79,6 +93,11 @@ data class SettingsUiState(
     val redeemSuccess: Boolean = false,
     val redeemResult: UiMessage? = null,
     val message: UiMessage? = null,
+    val deviceList: DeviceListUiState = DeviceListUiState(),
+    val currentDeviceId: String = "",
+    val deviceSleeping: Boolean = false,
+    val deviceActivating: Boolean = false,
+    val loggingOut: Boolean = false,
 )
 
 data class UpdateUiState(
@@ -109,6 +128,7 @@ class SettingsViewModel(
     private val diagnostics: DiagnosticsCollector,
     private val updateChecker: UpdateChecker,
     private val downloadManager: UpdateDownloadManager,
+    private val clickCounter: ClickCounter,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsUiState>
@@ -119,7 +139,22 @@ class SettingsViewModel(
     private var startupUpdateChecked = false
 
     init {
-        state.update { it.copy(logCount = AppLog.count()) }
+        state.update {
+            it.copy(
+                logCount = AppLog.count(),
+                currentDeviceId = sessionRepository.currentDeviceId,
+            )
+        }
+        viewModelScope.launch {
+            sessionRepository.deviceSleeping.collect { sleeping ->
+                state.update { it.copy(deviceSleeping = sleeping) }
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.deviceActivating.collect { busy ->
+                state.update { it.copy(deviceActivating = busy) }
+            }
+        }
         viewModelScope.launch {
             downloadManager.state.collect { download ->
                 when (download) {
@@ -539,11 +574,124 @@ class SettingsViewModel(
         }
     }
 
+    fun openLoginDevices() {
+        state.update {
+            it.copy(deviceList = it.deviceList.copy(visible = true, error = null))
+        }
+        refreshLoginDevices()
+    }
+
+    fun dismissLoginDevices() {
+        if (state.value.deviceList.removingId != null) return
+        state.update { it.copy(deviceList = it.deviceList.copy(visible = false)) }
+    }
+
+    fun refreshLoginDevices() {
+        if (state.value.deviceList.loading) return
+        state.update {
+            it.copy(deviceList = it.deviceList.copy(loading = true, error = null))
+        }
+        viewModelScope.launch {
+            runCatching { sessionRepository.fetchLoginDevices() }
+                .onSuccess { data ->
+                    state.update {
+                        it.copy(
+                            deviceList = it.deviceList.copy(
+                                loading = false,
+                                loaded = true,
+                                data = data,
+                                error = null,
+                            )
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    state.update {
+                        it.copy(
+                            deviceList = it.deviceList.copy(
+                                loading = false,
+                                error = error.toUiMessage(),
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun removeLoginDevice(deviceId: String) {
+        if (state.value.deviceList.removingId != null) return
+        state.update {
+            it.copy(deviceList = it.deviceList.copy(removingId = deviceId, error = null))
+        }
+        viewModelScope.launch {
+            runCatching { sessionRepository.removeLoginDevice(deviceId) }
+                .onSuccess {
+                    Telemetry.event("settings.device_removed", "device" to LogFormat.maskId(deviceId))
+                    state.update { current ->
+                        val data = current.deviceList.data
+                        current.copy(
+                            deviceList = current.deviceList.copy(
+                                removingId = null,
+                                data = data.copy(
+                                    devices = data.devices.filterNot { it.deviceId == deviceId },
+                                    count = (data.count - 1).coerceAtLeast(0),
+                                ),
+                                error = null,
+                            ),
+                            message = UiMessage.Resource(R.string.login_devices_removed),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    state.update {
+                        it.copy(
+                            deviceList = it.deviceList.copy(
+                                removingId = null,
+                                error = error.toUiMessage(),
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun activateDevice() {
+        if (sessionRepository.deviceActivating.value) return
+        viewModelScope.launch {
+            runCatching { sessionRepository.activateCurrentDevice() }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    postMessage(error)
+                }
+        }
+    }
+
     fun logout() {
+        if (state.value.loggingOut) return
         Telemetry.event("settings.logout")
-        socket.stop()
-        sessionRepository.logout()
-        repository.clear()
+        state.update { it.copy(loggingOut = true) }
+        viewModelScope.launch {
+            // 通知服务端释放设备名额；离线时最多等待几秒，随后照常清理本地会话。
+            runCatching {
+                withTimeoutOrNull(LOGOUT_REMOTE_TIMEOUT_MILLIS) {
+                    // 多设备同时在线时服务端点击总数可能已被其他设备推进，
+                    // 退出前刷新一次，避免 logout 因点击同步失败而保留设备名额。
+                    val latestTotal = runCatching { repository.refreshMe().totalClickCount }
+                        .getOrNull()
+                    val clickNum = maxOf(
+                        clickCounter.clicks.value,
+                        latestTotal ?: state.value.me?.totalClickCount ?: 0L,
+                    )
+                    sessionRepository.logoutOnServer(clickNum)
+                }
+            }.onFailure { Telemetry.failure("settings.logout_remote", it) }
+            socket.stop()
+            sessionRepository.logout()
+            repository.clear()
+            state.update { it.copy(loggingOut = false) }
+        }
     }
 
     /**
@@ -845,6 +993,7 @@ class SettingsViewModel(
     }
 }
 
+private const val LOGOUT_REMOTE_TIMEOUT_MILLIS = 4_000L
 private const val GITHUB_URL = "https://github.com/Ali-Ericpu/WuwaTappo-Android"
 private const val QQ_GROUP_INVITE_URL = "https://qm.qq.com/q/MGg53C4HUA"
 private const val QQ_GROUP_JOIN_KEY = "SmrJ3I2OaLmrTwH5GUwbK3MUfWIxcMbg"

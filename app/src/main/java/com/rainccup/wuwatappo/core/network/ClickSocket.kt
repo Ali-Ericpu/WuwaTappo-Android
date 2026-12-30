@@ -83,6 +83,9 @@ class ClickSocket(
     @Volatile
     private var active = false
 
+    /** 设备休眠时暂停重连但保留房间订阅信息，激活后 resume 即可重新订阅。 */
+    private val pausedState = MutableStateFlow(false)
+
     @Volatile
     private var roomNo: String? = null
 
@@ -106,6 +109,8 @@ class ClickSocket(
     private fun launchLoop() {
         loopJob = scope.launch {
             while (isActive && active) {
+                pausedState.first { !it }
+                if (!active) break
                 val generation = reconnectGeneration.value
                 connectOnce()
                 if (active) {
@@ -117,9 +122,31 @@ class ClickSocket(
         }
     }
 
+    /** 设备休眠（12002）：断开连接并暂停重连，保留当前房间/成员状态。 */
+    fun pauseForDeviceSleep() {
+        if (!active || pausedState.value) return
+        pausedState.value = true
+        Telemetry.event("socket.paused")
+        reconnectGeneration.update { it + 1 }
+        connectionSeq.incrementAndGet()
+        stopHeartbeat()
+        updateStatus(Status.Offline)
+        val current = socket
+        socket = null
+        current?.close(1000, "device-sleep")
+    }
+
+    /** 设备激活后恢复连接；握手完成后仍按原 roomNo 重新订阅房间。 */
+    fun resumeAfterDeviceSleep() {
+        if (!active || !pausedState.value) return
+        pausedState.value = false
+        Telemetry.event("socket.resumed")
+        reconnectGeneration.update { it + 1 }
+    }
+
     /** 手动重连：立即断开当前连接/等待，保留当前房间并重新订阅。 */
     fun reconnect() {
-        if (!active) return
+        if (!active || pausedState.value) return
         Telemetry.event("socket.reconnect.request")
         reconnectGeneration.update { it + 1 }
         connectionSeq.incrementAndGet()
@@ -138,6 +165,7 @@ class ClickSocket(
     fun stop() {
         if (active) Telemetry.event("socket.stop")
         active = false
+        pausedState.value = false
         connectionSeq.incrementAndGet()
         stopHeartbeat()
         socket?.close(1000, "bye")
@@ -206,6 +234,7 @@ class ClickSocket(
     }
 
     private suspend fun connectOnce() {
+        if (pausedState.value) return
         val token = holder.token
         if (token.isNullOrBlank()) {
             AppLog.d(TAG, "connect skipped: no token")
@@ -321,6 +350,12 @@ class ClickSocket(
         send("42" + nextAck() + "[\"rd\",{\"r\":\"" + room + "\"}]")
     }
 
+    /** 重新订阅当前房间以刷新公开状态与成员快照（不清空本地房间）。 */
+    private fun requestRoomSnapshot() {
+        val room = roomNo ?: return
+        send("42" + nextAck() + "[\"rm\",{\"r\":\"" + room + "\"}]")
+    }
+
     private fun stopHeartbeat() {
         heartbeatJob?.cancel()
         heartbeatJob = null
@@ -350,6 +385,32 @@ class ClickSocket(
                     return
                 }
 
+                // 房主转移：1.0.7 起房主连续离线满 72 小时会由服务端随机转移（也用于手动转让）。
+                first.content == "rt" -> {
+                    val payload = array.getOrNull(1) as? JsonObject ?: return
+                    val previousOwner = payload["a"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
+                    val newOwner = payload["o"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
+                    if (previousOwner <= 0 || newOwner <= 0 || previousOwner == newOwner) return
+                    ownerIdState.value = newOwner
+                    membersState.value = membersState.value.map {
+                        it.copy(isOwner = it.userId == newOwner)
+                    }
+                    Telemetry.event("room.owner_transferred", "newOwner" to LogFormat.maskId(newOwner.toString()))
+                    // 新房主需要拿到最新的公开房状态；非房主也刷新一次成员快照以对齐服务端。
+                    requestRoomSnapshot()
+                    return
+                }
+                // 成员离线：只更新在线标记，保留在成员列表中。
+                first.content == "ro" -> {
+                    val payload = array.getOrNull(1) as? JsonObject ?: return
+                    val userId = payload["a"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
+                    if (userId > 0) {
+                        membersState.value = membersState.value.map {
+                            if (it.userId == userId) it.copy(online = false) else it
+                        }
+                    }
+                    return
+                }
                 first.content == "rj" -> {
                     val payload = array.getOrNull(1) as? JsonObject ?: return
                     val userId = payload["a"]?.jsonPrimitive?.content?.toLongOrNull() ?: return

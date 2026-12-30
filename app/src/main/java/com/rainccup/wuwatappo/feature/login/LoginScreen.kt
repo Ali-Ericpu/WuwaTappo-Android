@@ -348,6 +348,16 @@ fun LoginScreen(viewModel: LoginViewModel) {
                     },
                 )
             }
+
+            state.deviceLimit?.let { limit ->
+                DeviceLimitDialog(
+                    limit = limit,
+                    busy = state.deviceLimitBusy,
+                    error = state.deviceLimitError,
+                    onDismiss = viewModel::dismissDeviceLimit,
+                    onRemove = { device -> viewModel.removeDeviceForLogin(device.deviceId) },
+                )
+            }
         }
     }
 }

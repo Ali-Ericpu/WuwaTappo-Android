@@ -22,6 +22,9 @@ data class UidSendCodeRequest(
 data class UidLoginRequest(
     val playerId: Long,
     val code: Int,
+    @SerialName("device_id") val deviceId: String = "",
+    @SerialName("device_name") val deviceName: String = "",
+    val platform: String = "",
 )
 
 @Serializable
@@ -36,6 +39,9 @@ data class AuthLoginRequest(
     val playerId: Long,
     val serverId: String,
     @SerialName("is_domestic") val isDomestic: Int,
+    @SerialName("device_id") val deviceId: String = "",
+    @SerialName("device_name") val deviceName: String = "",
+    val platform: String = "",
 )
 
 /** 库洛账号接口：角色查询、短信/UUID 登录。 */
@@ -44,11 +50,11 @@ interface AccountApi {
     suspend fun playerQuery(@Body body: PlayerQueryRequest): ApiEnvelope<PlayerQueryDataDto>
 
     @POST("api/auth/login")
-    suspend fun login(@Body body: AuthLoginRequest): ApiEnvelope<LoginTokenDto>
+    suspend fun login(@Body body: AuthLoginRequest): ApiEnvelope<LoginResponseDto>
 
     @POST("api/auth/uid-send-code")
     suspend fun uidSendCode(@Body body: UidSendCodeRequest): ApiEnvelope<Unit>
 
     @POST("api/auth/uid-login")
-    suspend fun uidLogin(@Body body: UidLoginRequest): ApiEnvelope<LoginTokenDto>
+    suspend fun uidLogin(@Body body: UidLoginRequest): ApiEnvelope<LoginResponseDto>
 }

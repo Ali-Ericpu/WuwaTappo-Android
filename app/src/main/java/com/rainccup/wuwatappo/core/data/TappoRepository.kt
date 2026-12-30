@@ -11,6 +11,7 @@ import com.rainccup.wuwatappo.core.model.ChestResult
 import com.rainccup.wuwatappo.core.model.Me
 import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.model.SynthesisResult
+import com.rainccup.wuwatappo.core.network.AUTH_ERROR_CODES
 import com.rainccup.wuwatappo.core.network.ApiEnvelope
 import com.rainccup.wuwatappo.core.network.AppearanceRequest
 import com.rainccup.wuwatappo.core.network.ChestOpenRequest
@@ -41,6 +42,8 @@ class TappoRepository(
     private val api: TappoApi,
     private val json: Json,
     private val onSessionExpired: () -> Unit,
+    /** 业务码 12002：设备进入休眠，保留登录态并等待激活。 */
+    private val onDeviceInactive: () -> Unit = {},
 ) {
     val me: StateFlow<Me?>
         field = MutableStateFlow<Me?>(null)
@@ -352,6 +355,9 @@ class TappoRepository(
         try {
             apiCall(json, block)
         } catch (error: ApiException) {
+            if (error.code == CODE_DEVICE_INACTIVE) {
+                onDeviceInactive()
+            }
             if (error.code in AUTH_ERROR_CODES) {
                 Telemetry.event("session.expired", "code" to error.code)
                 onSessionExpired()
@@ -375,6 +381,7 @@ class TappoRepository(
         playerId = playerId,
         serverId = serverId,
         roomNo = roomNo,
+        activeDeviceId = activeDeviceId,
     )
 
     private companion object {
@@ -382,6 +389,6 @@ class TappoRepository(
         const val CHEST_COOLDOWN_MILLIS = 30 * 60 * 1000L
         const val PLACE_LEFT = "left"
         const val PLACE_RIGHT = "right"
-        val AUTH_ERROR_CODES = setOf(401, 403, 10003)
+        const val CODE_DEVICE_INACTIVE = 12002
     }
 }

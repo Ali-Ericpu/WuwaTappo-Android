@@ -3,25 +3,37 @@ package com.rainccup.wuwatappo.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.rainccup.wuwatappo.core.diagnostics.AppLog
 import com.rainccup.wuwatappo.core.diagnostics.LogFormat
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
 import com.rainccup.wuwatappo.core.model.ApiException
+import com.rainccup.wuwatappo.core.model.DeviceLimitException
+import com.rainccup.wuwatappo.core.model.LoginDevice
+import com.rainccup.wuwatappo.core.model.LoginDevices
 import com.rainccup.wuwatappo.core.model.Player
 import com.rainccup.wuwatappo.core.model.SdkAccount
 import com.rainccup.wuwatappo.core.model.Session
+import com.rainccup.wuwatappo.core.network.AUTH_ERROR_CODES
 import com.rainccup.wuwatappo.core.network.AccountApi
+import com.rainccup.wuwatappo.core.network.ApiEnvelope
 import com.rainccup.wuwatappo.core.network.AuthLoginRequest
+import com.rainccup.wuwatappo.core.network.DeviceRemoveRequest
+import com.rainccup.wuwatappo.core.network.DeviceUpdateRequest
+import com.rainccup.wuwatappo.core.network.LoginResponseDto
 import com.rainccup.wuwatappo.core.network.KuroSdkApi
 import com.rainccup.wuwatappo.core.network.PlayerQueryRequest
 import com.rainccup.wuwatappo.core.network.TappoApi
 import com.rainccup.wuwatappo.core.network.UidLoginRequest
 import com.rainccup.wuwatappo.core.network.UidSendCodeRequest
+import com.rainccup.wuwatappo.core.network.UserLogoutRequest
+import com.rainccup.wuwatappo.core.network.apiEnvelope
 import com.rainccup.wuwatappo.core.network.apiCall
 import com.rainccup.wuwatappo.core.network.apiCallNoData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,27 +68,50 @@ class SessionRepository(
     val sessionExpired: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    /** 1.0.7 设备休眠：业务码 12002 时置位，激活设备后恢复，不清理登录态。 */
+    private val _deviceSleeping = MutableStateFlow(false)
+    val deviceSleeping: StateFlow<Boolean> = _deviceSleeping
+
+    private val _deviceActivating = MutableStateFlow(false)
+    val deviceActivating: StateFlow<Boolean> = _deviceActivating
+
+    val currentDeviceId: String get() = device.loginDeviceId
+    val currentDeviceName: String get() = device.loginDeviceName
+
     /** 上一次记录的会话玩家，避免 DataStore 每次写入都重复打日志。 */
     private var lastRestoredPlayerId: Long? = null
+
+    /** 登出期间忽略 DataStore 中尚未清理的旧会话，避免旧快照把 session 又写回来。 */
+    @Volatile
+    private var logoutPending = false
 
     init {
         scope.launch {
             dataStore.data.collect { prefs ->
-                val restored = prefs.toSession()
-                session.value = restored
-                holder.token = restored?.token
-                lastPhone.value = prefs[PrefKeys.lastPhone].orEmpty()
-                ready.value = true
-                val playerId = restored?.player?.playerId
-                if (playerId != lastRestoredPlayerId) {
-                    lastRestoredPlayerId = playerId
-                    Telemetry.event(
-                        "session.restored",
-                        "loggedIn" to (restored != null),
-                        "player" to LogFormat.maskId(playerId?.toString().orEmpty()),
-                    )
-                }
+                if (logoutPending && prefs.toSession() != null) return@collect
+                applyPreferences(prefs)
             }
+        }
+    }
+
+    private fun applyPreferences(prefs: Preferences) {
+        val restored = prefs.toSession()
+        session.value = restored
+        holder.token = restored?.token
+        if (restored == null) {
+            _deviceSleeping.value = false
+            _deviceActivating.value = false
+        }
+        lastPhone.value = prefs[PrefKeys.lastPhone].orEmpty()
+        ready.value = true
+        val playerId = restored?.player?.playerId
+        if (playerId != lastRestoredPlayerId) {
+            lastRestoredPlayerId = playerId
+            Telemetry.event(
+                "session.restored",
+                "loggedIn" to (restored != null),
+                "player" to LogFormat.maskId(playerId?.toString().orEmpty()),
+            )
         }
     }
 
@@ -151,7 +186,7 @@ class SessionRepository(
 
     suspend fun createSession(account: SdkAccount, player: Player): Session =
         withContext(Dispatchers.IO) {
-            val token = apiCall(json) {
+            val response = requestLogin {
                 accountApi.login(
                     AuthLoginRequest(
                         cuid = account.cuid,
@@ -164,16 +199,20 @@ class SessionRepository(
                         playerId = player.playerId,
                         serverId = player.serverId,
                         isDomestic = 1,
+                        deviceId = device.loginDeviceId,
+                        deviceName = device.loginDeviceName,
+                        platform = device.loginPlatform,
                     )
                 )
             }
+            if (response.token.isBlank() || response.expireTime <= 0) throw ApiException(-1, "")
             val session = Session(
-                token = token.token,
-                expireTime = token.expireTime,
+                token = response.token,
+                expireTime = response.expireTime,
                 player = player,
                 account = account,
             )
-            saveSession(session)
+            saveSession(session, active = response.isActive != 0)
             Telemetry.event(
                 "login.session.created",
                 "player" to LogFormat.maskId(player.playerId.toString()),
@@ -194,65 +233,281 @@ class SessionRepository(
         withContext(Dispatchers.IO) {
             Telemetry.event("login.uid.start", "player" to LogFormat.maskId(playerId.toString()))
             val codeValue = code.toIntOrNull() ?: throw ApiException(-1, "")
-            val token = apiCall(json) {
-                accountApi.uidLogin(UidLoginRequest(playerId, codeValue))
+            val response = requestLogin {
+                accountApi.uidLogin(
+                    UidLoginRequest(
+                        playerId = playerId,
+                        code = codeValue,
+                        deviceId = device.loginDeviceId,
+                        deviceName = device.loginDeviceName,
+                        platform = device.loginPlatform,
+                    )
+                )
             }
-            if (token.token.isBlank() || token.expireTime <= 0) throw ApiException(-1, "")
+            finishUidLogin(playerId, response)
+        }
 
-            holder.token = token.token
-            val me = try {
+    /** 登录上限流程移除旧设备后，用 kick_ticket 换来的登录态完成 UID 登录。 */
+    suspend fun loginByUidAfterDeviceRemoval(playerId: Long, token: LoginResponseDto): Session =
+        withContext(Dispatchers.IO) { finishUidLogin(playerId, token) }
+
+    private suspend fun finishUidLogin(playerId: Long, response: LoginResponseDto): Session {
+        if (response.token.isBlank() || response.expireTime <= 0) throw ApiException(-1, "")
+        // 非活跃设备（is_active=0）暂不请求 /user/me：该接口会返回 12002，
+        // 先保存最小会话并进入休眠态，激活后再由启动流程补全资料。
+        val me = if (response.isActive == 0) {
+            null
+        } else {
+            val previous = holder.token
+            holder.token = response.token
+            try {
                 apiCall(json) { tappoApi.userMe() }
             } catch (error: Throwable) {
-                holder.token = null
+                holder.token = previous
                 throw error
             }
-
-            val session = Session(
-                token = token.token,
-                expireTime = token.expireTime,
-                player = Player(
-                    playerId = me.playerId.toLongOrNull() ?: playerId,
-                    playerName = me.nickname.ifBlank { playerId.toString() },
-                    serverId = me.serverId,
-                    level = 0,
-                    headPhoto = "",
-                ),
-                account = SdkAccount(
-                    uid = playerId,
-                    cuid = me.cuid,
-                    cname = me.nickname.ifBlank { playerId.toString() },
-                    phone = "",
-                    accessToken = token.token,
-                ),
-            )
-            saveSession(session)
-            Telemetry.event(
-                "login.uid.success",
-                "player" to LogFormat.maskId(playerId.toString()),
-            )
-            session
         }
+        val session = Session(
+            token = response.token,
+            expireTime = response.expireTime,
+            player = Player(
+                playerId = me?.playerId?.toLongOrNull() ?: playerId,
+                playerName = me?.nickname?.ifBlank { playerId.toString() } ?: playerId.toString(),
+                serverId = me?.serverId.orEmpty(),
+                level = 0,
+                headPhoto = "",
+            ),
+            account = SdkAccount(
+                uid = playerId,
+                cuid = me?.cuid.orEmpty(),
+                cname = me?.nickname?.ifBlank { playerId.toString() } ?: playerId.toString(),
+                phone = "",
+                accessToken = response.token,
+            ),
+        )
+        saveSession(session, active = response.isActive != 0)
+        Telemetry.event(
+            "login.uid.success",
+            "player" to LogFormat.maskId(playerId.toString()),
+        )
+        return session
+    }
+
+    /** 登录上限流程移除了旧设备后，用 kick_ticket 换来的登录态完成手机号登录。 */
+    suspend fun createSessionAfterDeviceRemoval(
+        account: SdkAccount,
+        player: Player,
+        token: LoginResponseDto,
+    ): Session = withContext(Dispatchers.IO) {
+        if (token.token.isBlank() || token.expireTime <= 0) throw ApiException(-1, "")
+        val session = Session(
+            token = token.token,
+            expireTime = token.expireTime,
+            player = player,
+            account = account,
+        )
+        saveSession(session, active = token.isActive != 0)
+        Telemetry.event(
+            "login.session.created",
+            "player" to LogFormat.maskId(player.playerId.toString()),
+            "server" to LogFormat.maskId(player.serverId),
+        )
+        session
+    }
 
     fun logout(expired: Boolean = false) {
         Telemetry.event("session.logout", "expired" to expired)
+        logoutPending = true
         sessionExpired.value = expired
         holder.token = null
+        // 同步清空会话，避免 deviceSleeping 变化时被 AppViewModel 误判为仍已登录。
+        session.value = null
+        _deviceSleeping.value = false
+        _deviceActivating.value = false
         scope.launch {
-            dataStore.edit { prefs ->
-                prefs.remove(PrefKeys.sessionToken)
-                prefs.remove(PrefKeys.sessionExpire)
-                prefs.remove(PrefKeys.sessionPlayerId)
-                prefs.remove(PrefKeys.sessionPlayerName)
-                prefs.remove(PrefKeys.sessionServerId)
-                prefs.remove(PrefKeys.sessionLevel)
-                prefs.remove(PrefKeys.sessionHeadPhoto)
-                prefs.remove(PrefKeys.sessionUid)
-                prefs.remove(PrefKeys.sessionCuid)
-                prefs.remove(PrefKeys.sessionCname)
-                prefs.remove(PrefKeys.sessionPhone)
-                prefs.remove(PrefKeys.sessionAccessToken)
+            var cleared = false
+            try {
+                dataStore.edit { prefs ->
+                    prefs.remove(PrefKeys.sessionToken)
+                    prefs.remove(PrefKeys.sessionExpire)
+                    prefs.remove(PrefKeys.sessionPlayerId)
+                    prefs.remove(PrefKeys.sessionPlayerName)
+                    prefs.remove(PrefKeys.sessionServerId)
+                    prefs.remove(PrefKeys.sessionLevel)
+                    prefs.remove(PrefKeys.sessionHeadPhoto)
+                    prefs.remove(PrefKeys.sessionUid)
+                    prefs.remove(PrefKeys.sessionCuid)
+                    prefs.remove(PrefKeys.sessionCname)
+                    prefs.remove(PrefKeys.sessionPhone)
+                    prefs.remove(PrefKeys.sessionAccessToken)
+                }
+                cleared = true
+            } finally {
+                logoutPending = false
+                // 仅清理成功时才补应用最新快照（防止漏掉登出期间的新登录）；
+                // 清理失败时保持内存中已登出的状态，不把旧会话重新拉回来。
+                if (cleared) {
+                    runCatching { applyPreferences(dataStore.data.first()) }
+                        .onFailure { AppLog.w(TAG, "failed to re-apply preferences after logout", it) }
+                }
             }
         }
+    }
+
+    /** 业务码 12002：当前设备处于非活跃状态，进入休眠而不是退出登录。 */
+    fun markDeviceInactive() {
+        if (holder.token == null || _deviceSleeping.value) return
+        _deviceSleeping.value = true
+        Telemetry.event("device.inactive")
+        AppLog.w(TAG, "device marked inactive by 12002")
+    }
+
+    /** 设置页「登录设备」列表。 */
+    suspend fun fetchLoginDevices(): LoginDevices = withContext(Dispatchers.IO) {
+        val envelope = apiEnvelope(json) { tappoApi.devices() }
+        ensureSuccess(envelope.code, envelope.message, envelope.msg)
+        val data = envelope.data ?: throw ApiException(-1, "")
+        data.toLoginDevices()
+    }
+
+    /** 在当前会话中登出一台其他设备（「登录设备」列表）。 */
+    suspend fun removeLoginDevice(deviceId: String) = withContext(Dispatchers.IO) {
+        val envelope = apiEnvelope(json) { tappoApi.removeDevice(DeviceRemoveRequest(deviceId)) }
+        ensureSuccess(envelope.code, envelope.message, envelope.msg)
+    }
+
+    /** 登录上限流程：用 kick_ticket 移除旧设备，返回可继续登录的新会话凭证。 */
+    suspend fun removeDeviceDuringLogin(deviceId: String, ticket: String): LoginResponseDto =
+        withContext(Dispatchers.IO) {
+            val response = requestLogin {
+                tappoApi.removeDeviceWithTicket(
+                    authorization = "Bearer $ticket",
+                    body = DeviceRemoveRequest(deviceId),
+                )
+            }
+            val valid = response.isActive == 1 &&
+                response.deviceId == device.loginDeviceId &&
+                response.activeDeviceId == response.deviceId &&
+                response.expireTime > System.currentTimeMillis() &&
+                (response.token.isBlank() || response.token == ticket)
+            if (!valid) throw ApiException(CODE_DEVICE_INVALID, "")
+            // 服务端以 kick_ticket 作为新会话 token；个别版本不回传 token 时补上。
+            response.copy(token = ticket)
+        }
+
+    /** 激活休眠设备（12002 后）。12004 表示已激活，再用设备列表确认归属。 */
+    suspend fun activateCurrentDevice() = withContext(Dispatchers.IO) {
+        if (holder.token == null) throw ApiException(10003, "")
+        if (_deviceActivating.value) return@withContext
+        _deviceActivating.value = true
+        try {
+            val envelope = apiEnvelope(json) { tappoApi.activateDevice() }
+            when (envelope.code) {
+                0 -> {
+                    val data = envelope.data ?: throw ApiException(-1, "")
+                    val valid = data.token == holder.token &&
+                        data.isActive == 1 &&
+                        data.deviceId.isNotBlank() &&
+                        data.deviceId == data.activeDeviceId &&
+                        data.deviceId == device.loginDeviceId &&
+                        data.expireTime > System.currentTimeMillis()
+                    if (!valid) throw ApiException(CODE_DEVICE_INVALID, "")
+                    updateSessionExpiry(data.expireTime)
+                }
+                CODE_DEVICE_ALREADY_ACTIVE -> {
+                    val listEnvelope = apiEnvelope(json) { tappoApi.devices() }
+                    ensureSuccess(listEnvelope.code, listEnvelope.message, listEnvelope.msg)
+                    val list = listEnvelope.data?.toLoginDevices()
+                    if (list?.activeDeviceId != device.loginDeviceId) {
+                        throw ApiException(CODE_DEVICE_INACTIVE, "")
+                    }
+                }
+                else -> ensureSuccess(envelope.code, envelope.message, envelope.msg)
+            }
+            _deviceSleeping.value = false
+            Telemetry.event("device.activated")
+        } finally {
+            _deviceActivating.value = false
+        }
+    }
+
+    /** 旧版会话的 active_device_id 为 "legacy"，登录后补登记当前设备。 */
+    suspend fun migrateLegacyDeviceIfNeeded(activeDeviceId: String) {
+        if (activeDeviceId != LEGACY_DEVICE_ID || holder.token == null) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val envelope = apiEnvelope(json) {
+                    tappoApi.updateDevice(DeviceUpdateRequest(device.loginDeviceId, device.loginDeviceName))
+                }
+                if (envelope.code != 0) {
+                    Telemetry.event("device.migrate_failed", "code" to envelope.code)
+                }
+            }.onFailure { Telemetry.failure("device.migrate", it) }
+        }
+    }
+
+    /** 退出登录前调用服务端接口，释放本设备占用的登录名额。 */
+    suspend fun logoutOnServer(clickNum: Long) = withContext(Dispatchers.IO) {
+        if (holder.token == null) return@withContext
+        val envelope = apiEnvelope(json) { tappoApi.logout(UserLogoutRequest(clickNum)) }
+        // 正在主动退出时不再触发「登录已过期」提示。
+        if (envelope.code != 0) {
+            throw ApiException(envelope.code, envelope.message.ifBlank { envelope.msg })
+        }
+    }
+
+    private fun ensureSuccess(code: Int, message: String, msg: String) {
+        if (code == 0) return
+        val error = ApiException(code, message.ifBlank { msg })
+        if (code in AUTH_ERROR_CODES) {
+            Telemetry.event("session.expired", "code" to code)
+            logout(expired = true)
+        }
+        throw error
+    }
+
+    private suspend fun requestLogin(
+        block: suspend () -> ApiEnvelope<LoginResponseDto>,
+    ): LoginResponseDto {
+        val envelope = apiEnvelope(json, block)
+        if (envelope.code == CODE_DEVICE_LIMIT) {
+            val data = envelope.data
+            if (data != null && data.devices.isNotEmpty()) {
+                throw DeviceLimitException(data.toLoginDevices())
+            }
+        }
+        if (envelope.code != 0) {
+            val message = envelope.message.ifBlank { envelope.msg }
+            AppLog.w(TAG, "login failed code=${envelope.code} message=$message")
+            // 登录流程失败不触发「登录已过期」提示，直接交给登录页展示错误。
+            throw ApiException(envelope.code, message)
+        }
+        return envelope.data ?: throw ApiException(-1, "")
+    }
+
+    private fun LoginResponseDto.toLoginDevices(): LoginDevices = LoginDevices(
+        devices = devices.map {
+            LoginDevice(
+                deviceId = it.deviceId,
+                name = it.deviceName.ifBlank { it.deviceId.ifBlank { "Android" } },
+                platform = it.platform,
+                lastActiveAt = it.lastActiveAt,
+                isActive = it.isActive?.let { value -> value != 0 },
+            )
+        },
+        count = count,
+        limit = limit,
+        activeDeviceId = activeDeviceId,
+        pendingDeviceId = pendingDeviceId,
+        kickTicket = kickTicket,
+        kickExpireAt = kickExpireAt,
+    )
+
+    private suspend fun updateSessionExpiry(expireTime: Long) {
+        val current = session.value ?: return
+        if (expireTime <= current.expireTime) return
+        session.value = current.copy(expireTime = expireTime)
+        dataStore.edit { prefs -> prefs[PrefKeys.sessionExpire] = expireTime }
     }
 
     fun saveLastPhone(phone: String) {
@@ -263,9 +518,10 @@ class SessionRepository(
         sessionExpired.value = false
     }
 
-    private suspend fun saveSession(session: Session) {
+    private suspend fun saveSession(session: Session, active: Boolean = true) {
         holder.token = session.token
         sessionExpired.value = false
+        _deviceSleeping.value = !active
         Telemetry.event(
             "session.saved",
             "player" to LogFormat.maskId(session.player.playerId.toString()),
@@ -329,6 +585,12 @@ class SessionRepository(
     )
 
     private companion object {
+        const val TAG = "SessionRepository"
+        const val CODE_DEVICE_LIMIT = 12001
+        const val CODE_DEVICE_INACTIVE = 12002
+        const val CODE_DEVICE_ALREADY_ACTIVE = 12004
+        const val CODE_DEVICE_INVALID = 12007
+        const val LEGACY_DEVICE_ID = "legacy"
         const val PROJECT_ID = "G152"
         const val PRODUCT_ID = "A1476"
         const val CHANNEL_ID = "201"
