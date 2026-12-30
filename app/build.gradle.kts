@@ -24,7 +24,7 @@ val hasReleaseSigning = releaseKeystore != null &&
 val releaseVersionName = System.getenv("RELEASE_VERSION")
     ?.removePrefix("v")
     ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?""")) }
-    ?: "1.0.7.0"
+    ?: "1.0.7.1"
 
 version = releaseVersionName
 
@@ -49,7 +49,7 @@ android {
         applicationId = "com.rainccup.wuwatappo"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10700
+        versionCode = 10701
         versionName = releaseVersionName
     }
 

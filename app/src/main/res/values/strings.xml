@@ -285,7 +285,7 @@
     <string name="settings_version">版本</string>
     <string name="settings_original_version">原始版本</string>
     <string name="settings_version_value">%1$s</string>
-    <string name="settings_original_version_value">WuwaTappo 1.0.6 (Windows / Tauri)</string>
+    <string name="settings_original_version_value">WuwaTappo 1.0.7 (Windows / Tauri)</string>
     <string name="settings_github">应用源码</string>
     <string name="settings_github_link">github.com/Ali-Ericpu/WuwaTappo-Android</string>
     <string name="settings_check_update">检查更新</string>
