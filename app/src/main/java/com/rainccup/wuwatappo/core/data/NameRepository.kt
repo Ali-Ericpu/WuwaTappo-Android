@@ -63,7 +63,8 @@ class NameRepository(
     }
 
     fun bagName(item: BagItem): String? = when {
-        item.assetType.startsWith("character") -> characters[item.roleId]
+        item.assetType.startsWith("character") ->
+            resolveCharacterNameFromDict(characters, item.assetName, item.roleId)
         item.assetType.startsWith("accessory") -> accessories[item.assetCode]
         item.assetType.startsWith("emote") -> emoteName(item.assetCode, item.assetName)
         else -> null
@@ -71,17 +72,16 @@ class NameRepository(
 
     fun atlasName(item: AtlasItem): String? = when {
         item.assetType.startsWith("character") ->
-            // 适配史诗稀有度的角色，对齐桌面端
-            characters[item.assetName] ?: characters[roleFromName(item.assetName)]
+            // 史诗稀有度角色在字典中有独立全名键，必须优先于 roleId 回退。
+            resolveCharacterNameFromDict(characters, item.assetName)
 
         item.assetType.startsWith("accessory") -> accessories[item.assetCode]
         item.assetType.startsWith("emote") -> emoteName(item.assetCode, item.assetName)
         else -> null
     }
 
-    fun presetName(characterName: String?): String? {
-        return characters[characterName] ?: characters[roleFromName(characterName)]
-    }
+    fun presetName(characterName: String?): String? =
+        resolveCharacterNameFromDict(characters, characterName)
 
     fun characterNameForRole(role: String?): String? = role?.let { characters[it] }
 
@@ -91,7 +91,8 @@ class NameRepository(
     }
 
     fun rewardName(assetType: String, assetName: String?): String? = when {
-        assetType.startsWith("character") -> characters[roleFromName(assetName)]
+        assetType.startsWith("character") ->
+            resolveCharacterNameFromDict(characters, assetName)
         assetType.startsWith("emote") -> emoteName("", assetName.orEmpty())
         assetType.startsWith("accessory") -> accessoryName(assetName)
         else -> null
@@ -103,9 +104,6 @@ class NameRepository(
         val key = fileName.substringBeforeLast('.').split('_').lastOrNull() ?: return null
         return emotes[key]
     }
-
-    private fun roleFromName(name: String?): String? =
-        ROLE_REGEX.find(name.orEmpty())?.groupValues?.getOrNull(1)
 
     private fun download(url: String): String? = runCatching {
         val request = Request.Builder()
@@ -136,6 +134,30 @@ class NameRepository(
 
     private companion object {
         const val TAG = "NameRepository"
-        val ROLE_REGEX = Regex("role_(\\d{4})_")
     }
 }
+
+/**
+ * 角色名解析：字典中的完整资产名键（如 `role_1209_1007.png`）优先于 roleId 基础名。
+ * 兼容调用方传入带/不带扩展名的资产名；都匹配不到时才按 4 位 roleId 回退。
+ */
+internal fun resolveCharacterNameFromDict(
+    characters: Map<String, String>,
+    assetName: String?,
+    roleId: String? = null,
+): String? {
+    val name = assetName?.trim().orEmpty()
+    if (name.isNotEmpty()) {
+        val base = name.substringBeforeLast('.')
+        characters[name]?.let { return it }
+        characters[base]?.let { return it }
+        characters["$base.png"]?.let { return it }
+    }
+    roleId?.trim()?.takeIf { it.isNotEmpty() }?.let { role ->
+        characters[role]?.let { return it }
+    }
+    val role = ROLE_REGEX.find(name)?.groupValues?.getOrNull(1) ?: return null
+    return characters[role]
+}
+
+private val ROLE_REGEX = Regex("role_(\\d{4})_")
