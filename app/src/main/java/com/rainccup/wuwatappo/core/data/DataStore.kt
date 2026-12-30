@@ -74,6 +74,8 @@ object PrefKeys {
     val lootHistory = stringPreferencesKey("loot_history")
     /** 用户选择忽略的版本；仅抑制该版本的启动自动提醒。 */
     val ignoredUpdateVersion = stringPreferencesKey("ignored_update_version")
+    /** 上次启动时的应用 versionCode，用于检测版本升级。 */
+    val lastVersionCode = intPreferencesKey("last_version_code")
     /** 大屏双页左右比例，0.5 为均分；实际显示时按左右最小 1/3 再约束。 */
     val splitPaneFraction = floatPreferencesKey("split_pane_fraction")
 

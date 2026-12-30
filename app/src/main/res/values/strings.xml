@@ -307,6 +307,10 @@
     <string name="update_current_version">当前版本 %1$s</string>
     <string name="update_notes_title">更新内容</string>
     <string name="update_notes_empty">暂无更新说明</string>
+    <string name="update_compat_title">登录兼容性提示</string>
+    <string name="update_compat_message">检测到应用已从旧版本升级。\n\n1.0.7 起支持最多 3 台设备同时登录，旧版本保存的登录状态未登记本机设备，可能出现房间连接失败或同步异常。\n\n如遇异常，请点击「重新登录」完成设备登记；角色、背包和房间数据不会丢失。</string>
+    <string name="update_compat_relogin">重新登录</string>
+    <string name="update_compat_later">稍后</string>
     <string name="update_download">下载更新</string>
     <string name="update_downloading">正在下载 %1$d%%</string>
     <string name="update_install">安装更新</string>

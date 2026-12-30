@@ -260,6 +260,19 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PrefKeys.splitPaneFraction] = fraction.coerceIn(0.25f, 0.75f) }
     }
 
+    /**
+     * 记录当前启动的版本号，并返回上一次记录的值。
+     * 返回 null 表示升级前没有记录（包括首次安装或首次引入版本记录）。
+     */
+    suspend fun consumePreviousVersionCode(currentCode: Int): Int? {
+        var previous: Int? = null
+        dataStore.edit { prefs ->
+            previous = prefs[PrefKeys.lastVersionCode]
+            prefs[PrefKeys.lastVersionCode] = currentCode
+        }
+        return previous
+    }
+
     suspend fun setIgnoredUpdateVersion(version: String) {
         dataStore.edit {
             if (version.isBlank()) {

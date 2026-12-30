@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -45,6 +46,9 @@ class AppViewModel(
     val deviceActivating = sessionRepository.deviceActivating
     private val _activationError = MutableStateFlow<UiMessage?>(null)
     val activationError: StateFlow<UiMessage?> = _activationError
+    /** 从旧版本首次升级到多设备登录版本时显示一次兼容性提示。 */
+    private val _updateCompatibilityVisible = MutableStateFlow(false)
+    val updateCompatibilityVisible: StateFlow<Boolean> = _updateCompatibilityVisible
     val darkTheme: Flow<Boolean> = settings.darkTheme
     val splitPaneFraction: Flow<Float> = settings.splitPaneFraction
 
@@ -63,6 +67,7 @@ class AppViewModel(
                     backgroundRewards.clear()
                     tappo.clear()
                     _activationError.value = null
+                    _updateCompatibilityVisible.value = false
                     lastBootstrappedToken = null
                 } else {
                     Telemetry.event(
@@ -76,6 +81,26 @@ class AppViewModel(
                         bootstrap()
                     }
                 }
+            }
+        }
+        // 旧版本升级到 1.0.7 后，如果本机已有登录会话，提示重新登录完成设备登记。
+        viewModelScope.launch {
+            val previous = runCatching {
+                settings.consumePreviousVersionCode(BuildConfig.VERSION_CODE)
+            }
+            sessionRepository.ready.first { it }
+            if (previous.isSuccess && shouldShowUpdateCompatibilityNotice(
+                    previousVersionCode = previous.getOrNull(),
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                    hasSession = sessionRepository.session.value != null,
+                )
+            ) {
+                _updateCompatibilityVisible.value = true
+                Telemetry.event(
+                    "update.compatibility_notice",
+                    "from" to (previous.getOrNull() ?: 0),
+                    "to" to BuildConfig.VERSION_CODE,
+                )
             }
         }
         // 设备休眠（12002）时暂停 Socket；激活成功后自动重新拉取资料并恢复连接。
@@ -142,6 +167,17 @@ class AppViewModel(
         _activationError.value = null
     }
 
+    fun dismissUpdateCompatibility() {
+        _updateCompatibilityVisible.value = false
+    }
+
+    /** 兼容性提示里的重新登录：清理本地会话后回到登录页，重新登录会登记本机设备。 */
+    fun reloginForUpdateCompatibility() {
+        _updateCompatibilityVisible.value = false
+        Telemetry.event("update.compatibility_relogin")
+        viewModelScope.launch { sessionRepository.logout() }
+    }
+
     /** 休眠弹窗里的退出登录：本地清理登录态，便于重新登录时走设备上限移除流程。 */
     fun logoutFromDeviceSleep() {
         viewModelScope.launch {
@@ -153,4 +189,16 @@ class AppViewModel(
     private companion object {
         const val TAG = "AppViewModel"
     }
+}
+
+/** 1.0.7 起支持多设备登录；旧版本首次升级且仍有会话时提示重新登录。 */
+internal const val MULTI_DEVICE_VERSION_CODE = 10700
+
+internal fun shouldShowUpdateCompatibilityNotice(
+    previousVersionCode: Int?,
+    currentVersionCode: Int,
+    hasSession: Boolean,
+): Boolean {
+    if (!hasSession || currentVersionCode < MULTI_DEVICE_VERSION_CODE) return false
+    return previousVersionCode == null || previousVersionCode < MULTI_DEVICE_VERSION_CODE
 }
