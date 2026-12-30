@@ -51,6 +51,8 @@ class ClickSocket(
     private val client: OkHttpClient,
     private val holder: SessionHolder,
     private val json: Json,
+    /** 服务端 fd 事件下发 90003：本设备被其他设备挤下线，进入休眠而非退出登录。 */
+    private val onDeviceSleeping: () -> Unit = {},
 ) {
     enum class Status { Offline, Connecting, Online }
 
@@ -382,6 +384,18 @@ class ClickSocket(
                         ?.get("a")?.jsonPrimitive?.content
                         .orEmpty()
                     emitTaps(value)
+                    return
+                }
+
+                // 设备状态通知：c=90003 表示其他设备激活后本设备转入休眠（桌面端 onDeviceSleeping）。
+                first.content == "fd" -> {
+                    val payload = array.getOrNull(1) as? JsonObject ?: return
+                    val code = payload["c"]?.jsonPrimitive?.content?.toIntOrNull() ?: return
+                    Telemetry.event("socket.fd", "code" to code)
+                    if (code == 90003) {
+                        AppLog.w(TAG, "device sleeping signal received via socket fd")
+                        onDeviceSleeping()
+                    }
                     return
                 }
 

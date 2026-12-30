@@ -94,6 +94,8 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val loot by lootHistory.records.collectAsStateWithLifecycle(initialValue = emptyList())
     val me = state.me
     val session by sessionRepository.session.collectAsStateWithLifecycle()
+    val sleeping by sessionRepository.deviceSleeping.collectAsStateWithLifecycle()
+    val activating by sessionRepository.deviceActivating.collectAsStateWithLifecycle()
     var particles by remember { mutableStateOf<List<Long>>(emptyList()) }
     var nextParticleId by remember { mutableLongStateOf(0L) }
     var tapPulse by remember { mutableIntStateOf(0) }
@@ -113,7 +115,9 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val accessoryId = state.appearance?.accessoryId ?: me?.accessoryId
     val accessoryName = state.appearance?.accessoryName ?: me?.accessoryName
     val avatarUrl = session?.player?.headPhoto
-    val nickname = me?.nickname ?: stringResource(R.string.home_player_loading)
+    val nickname = me?.nickname?.takeIf { it.isNotBlank() }
+        ?: session?.player?.playerName?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.home_player_loading)
     val levelLine = stringResource(
         R.string.home_level,
         session?.player?.level ?: 0,
@@ -156,6 +160,9 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         accessoryId = accessoryId,
                         accessoryName = accessoryName,
                         tapPulse = tapPulse,
+                        sleeping = sleeping,
+                        activating = activating,
+                        onActivate = viewModel::activateDevice,
                         onSwitchAppearance = {
                             viewModel.loadPresets()
                             wardrobeVisible = true
@@ -173,6 +180,7 @@ fun HomeScreen(viewModel: HomeViewModel) {
                         clicks = formatNumber(state.availableClicks),
                         totalClicks = formatNumber(state.clicks),
                         consumedClicks = formatNumber(state.consume),
+                        sleeping = sleeping,
                         onTap = viewModel::tap,
                     ) {
                         particles.forEach { id ->
@@ -243,9 +251,12 @@ private fun ProfileCard(
     accessoryId: Long?,
     accessoryName: String?,
     tapPulse: Int,
+    sleeping: Boolean,
+    activating: Boolean,
     leftUnlockAt: Long,
     rightUnlockAt: Long,
     autoClaim: Boolean,
+    onActivate: () -> Unit,
     onSwitchAppearance: () -> Unit,
     onOpenLeft: () -> Unit,
     onOpenRight: () -> Unit,
@@ -310,15 +321,27 @@ private fun ProfileCard(
                     accessoryId = accessoryId,
                     accessoryName = accessoryName,
                     tapPulse = tapPulse,
+                    sleeping = sleeping,
                     modifier = Modifier.fillMaxSize(),
                 )
-                TappoSecondaryButton(
-                    text = stringResource(R.string.home_switch_appearance),
-                    onClick = onSwitchAppearance,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                )
+                if (sleeping) {
+                    TappoPrimaryButton(
+                        text = stringResource(R.string.device_activate),
+                        onClick = onActivate,
+                        loading = activating,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                } else {
+                    TappoSecondaryButton(
+                        text = stringResource(R.string.home_switch_appearance),
+                        onClick = onSwitchAppearance,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                }
             }
             BasicComponent(
                 title = stringResource(R.string.home_chests),
@@ -343,6 +366,7 @@ private fun ClickCard(
     clicks: String,
     totalClicks: String,
     consumedClicks: String,
+    sleeping: Boolean,
     onTap: () -> Unit,
     particles: @Composable () -> Unit,
 ) {
@@ -371,7 +395,7 @@ private fun ClickCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                TapButton(onTap = onTap)
+                TapButton(onTap = onTap, enabled = !sleeping)
                 particles()
             }
             Row(
@@ -406,11 +430,12 @@ private fun ClickCard(
 }
 
 @Composable
-private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit) {
+private fun TapButton(modifier: Modifier = Modifier, onTap: () -> Unit, enabled: Boolean = true) {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val colors = MiuixTheme.colorScheme
     Button(
+        enabled = enabled,
         onClick = {
             onTap()
             scope.launch {

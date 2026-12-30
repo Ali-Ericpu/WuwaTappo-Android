@@ -6,10 +6,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,10 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -55,6 +66,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -109,6 +121,9 @@ private const val BLINK_DURATION_MILLIS = 120L
 private const val ACCESSORY_DROP_FRACTION = 0.04f
 private const val ART_CANVAS_SIZE = 560
 
+/** 悬浮窗中角色包围盒约 206dp 高；Zzz 的尺寸与位移以此为基准按实际渲染高度等比缩放。 */
+private const val SLEEP_Z_REFERENCE_HEIGHT_DP = 206f
+
 /**
  * 用桌面端的分层素材绘制角色。
  *
@@ -130,6 +145,7 @@ internal fun CharacterStage(
      * 避免 ComposeView 重新挂载后丢失眨眼循环。
      */
     blinkOverride: Boolean? = null,
+    sleeping: Boolean = false,
 ) {
     val context = LocalContext.current
     val resolver = org.koin.compose.koinInject<com.rainccup.wuwatappo.core.data.AssetResolver>()
@@ -163,9 +179,15 @@ internal fun CharacterStage(
     var tapActive by remember(art) { mutableStateOf(false) }
     var tapSide by remember(art) { mutableIntStateOf(0) }
     var localBlinking by remember(art) { mutableStateOf(false) }
-    val blinking = blinkOverride ?: localBlinking
+    val blinking = !sleeping && (blinkOverride ?: localBlinking)
+    val density = LocalDensity.current
+    var stageSize by remember { mutableStateOf(IntSize.Zero) }
 
-    LaunchedEffect(tapPulse) {
+    LaunchedEffect(tapPulse, sleeping) {
+        if (sleeping) {
+            tapActive = false
+            return@LaunchedEffect
+        }
         if (tapPulse == 0 || frames.size < 2) return@LaunchedEffect
         // 每次点击交替左手(body2)/右手(body3)，不要同时绘制两份身体。
         tapSide = 1 - tapSide
@@ -173,8 +195,11 @@ internal fun CharacterStage(
         delay(TAP_FRAME_MILLIS.milliseconds)
         tapActive = false
     }
-    LaunchedEffect(frames.size, blinkOverride == null) {
-        if (blinkOverride != null || frames.size < 2) return@LaunchedEffect
+    LaunchedEffect(frames.size, blinkOverride == null, sleeping) {
+        if (sleeping || blinkOverride != null || frames.size < 2) {
+            localBlinking = false
+            return@LaunchedEffect
+        }
         try {
             while (isActive) {
                 delay(
@@ -199,66 +224,176 @@ internal fun CharacterStage(
             accessoryLayer?.let(::add)
         }
     }
-    val union = remember(allLayers) {
-        var left = Int.MAX_VALUE
-        var top = Int.MAX_VALUE
-        var right = Int.MIN_VALUE
-        var bottom = Int.MIN_VALUE
-        allLayers.forEach { layer ->
-            val bounds = layer.bounds ?: return@forEach
-            left = min(left, bounds[0] + layer.art.myOffsetX)
-            top = min(top, bounds[1] + layer.art.myOffsetY)
-            right = max(right, bounds[2] + layer.art.myOffsetX)
-            bottom = max(bottom, bounds[3] + layer.art.myOffsetY)
-        }
-        if (right < left) null else intArrayOf(left, top, right, bottom)
-    }
-
-    Canvas(modifier) {
-        val box = union ?: return@Canvas
-        val boxWidth = (box[2] - box[0] + 1).coerceAtLeast(1)
-        val boxHeight = (box[3] - box[1] + 1).coerceAtLeast(1)
-        val scale = min(
-            size.width * widthFraction / boxWidth,
-            size.height * heightFraction / boxHeight,
+    val union = remember(allLayers) { unionBounds(allLayers) }
+    // Zzz 跟随角色（不含配饰）左上角，避免配饰向左/向上延伸时把 Zzz 带到配饰旁边。
+    val characterUnion = remember(frames, full) {
+        unionBounds(
+            buildList {
+                frames.forEach { addAll(it.layers) }
+                full?.let(::add)
+            }
         )
-        val left = (size.width - boxWidth * scale) / 2f
-        val top = size.height - boxHeight * scale
-
-        val idle = frames.getOrNull(0)
-        val tap = frames.getOrNull(2) ?: idle
-        val base = if (tapActive) tap else idle
-        val head = if (blinking) frames.getOrNull(1)?.head ?: base?.head else base?.head
-        // body2 是左手，body3 是右手；每次只绘制其中一只，下一次点击切换。
-        val tapBody = if (tapSide == 0) {
-            frames.getOrNull(1)?.body ?: frames.getOrNull(2)?.body
+    }
+    val zGeometry = remember(
+        stageSize,
+        union,
+        characterUnion,
+        widthFraction,
+        heightFraction,
+        density,
+    ) {
+        val anchor = characterUnion ?: union
+        if (union == null || anchor == null || stageSize.width <= 0 || stageSize.height <= 0) {
+            null
         } else {
-            frames.getOrNull(2)?.body ?: frames.getOrNull(1)?.body
-        }
-        val characterLayers = when {
-            tapActive && head != null && tapBody != null -> listOf(head, tapBody)
-            head != null && base?.body != null -> listOf(head, base.body)
-            base != null -> base.layers
-            else -> listOfNotNull(full)
-        }
-
-        fun drawLayer(layer: BitmapLayer, extraY: Float = 0f) {
-            drawImage(
-                image = layer.bitmap.asImageBitmap(),
-                dstOffset = IntOffset(
-                    (left + (layer.art.myOffsetX - box[0]) * scale).toInt(),
-                    (top + (layer.art.myOffsetY - box[1]) * scale + extraY).toInt(),
-                ),
-                dstSize = IntSize(
-                    (layer.bitmap.width * scale).toInt(),
-                    (layer.bitmap.height * scale).toInt(),
-                ),
+            val boxWidth = (union[2] - union[0] + 1).coerceAtLeast(1)
+            val boxHeight = (union[3] - union[1] + 1).coerceAtLeast(1)
+            val characterScale = min(
+                stageSize.width * widthFraction / boxWidth,
+                stageSize.height * heightFraction / boxHeight,
+            )
+            val left = (stageSize.width - boxWidth * characterScale) / 2f
+            val top = stageSize.height - boxHeight * characterScale
+            val renderedHeightDp = with(density) { (boxHeight * characterScale).toDp() }
+            // 首页角色比悬浮窗小，Zzz 需随角色渲染高度缩放，保证两处相对大小和偏移一致。
+            val zScale = (renderedHeightDp.value / SLEEP_Z_REFERENCE_HEIGHT_DP)
+                .coerceAtLeast(0.35f)
+            val anchorLeft = left + (anchor[0] - union[0]) * characterScale
+            val anchorTop = top + (anchor[1] - union[1]) * characterScale
+            SleepZGeometry(
+                x = anchorLeft - with(density) { (8f * zScale).dp.toPx() },
+                y = anchorTop + with(density) { (4f * zScale).dp.toPx() },
+                scale = zScale,
             )
         }
-
-        characterLayers.forEach { drawLayer(it) }
-        accessoryLayer?.let { drawLayer(it, extraY = boxHeight * scale * ACCESSORY_DROP_FRACTION) }
     }
+
+    Box(modifier.onSizeChanged { stageSize = it }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val box = union ?: return@Canvas
+            val boxWidth = (box[2] - box[0] + 1).coerceAtLeast(1)
+            val boxHeight = (box[3] - box[1] + 1).coerceAtLeast(1)
+            val scale = min(
+                size.width * widthFraction / boxWidth,
+                size.height * heightFraction / boxHeight,
+            )
+            val left = (size.width - boxWidth * scale) / 2f
+            val top = size.height - boxHeight * scale
+
+            val idle = frames.getOrNull(0)
+            val tap = frames.getOrNull(2) ?: idle
+            val tapActiveNow = tapActive && !sleeping
+            val base = if (tapActiveNow) tap else idle
+            val head = if (sleeping || blinking) {
+                frames.getOrNull(1)?.head ?: base?.head
+            } else {
+                base?.head
+            }
+            // body2 是左手，body3 是右手；每次只绘制其中一只，下一次点击切换。
+            val tapBody = if (tapSide == 0) {
+                frames.getOrNull(1)?.body ?: frames.getOrNull(2)?.body
+            } else {
+                frames.getOrNull(2)?.body ?: frames.getOrNull(1)?.body
+            }
+            val characterLayers = when {
+                tapActiveNow && head != null && tapBody != null -> listOf(head, tapBody)
+                head != null && base?.body != null -> listOf(head, base.body)
+                base != null -> base.layers
+                else -> listOfNotNull(full)
+            }
+
+            fun drawLayer(layer: BitmapLayer, extraY: Float = 0f) {
+                drawImage(
+                    image = layer.bitmap.asImageBitmap(),
+                    dstOffset = IntOffset(
+                        (left + (layer.art.myOffsetX - box[0]) * scale).toInt(),
+                        (top + (layer.art.myOffsetY - box[1]) * scale + extraY).toInt(),
+                    ),
+                    dstSize = IntSize(
+                        (layer.bitmap.width * scale).toInt(),
+                        (layer.bitmap.height * scale).toInt(),
+                    ),
+                )
+            }
+
+            characterLayers.forEach { drawLayer(it) }
+            accessoryLayer?.let {
+                drawLayer(
+                    it,
+                    extraY = boxHeight * scale * ACCESSORY_DROP_FRACTION
+                )
+            }
+        }
+        if (sleeping && zGeometry != null) {
+            SleepZzz(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            zGeometry.x.roundToInt(),
+                            zGeometry.y.roundToInt(),
+                        )
+                    },
+                zScale = zGeometry.scale,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SleepZzz(modifier: Modifier = Modifier, zScale: Float = 1f) {
+    val tint = remember { ColorFilter.tint(Color(0xFF6B6258)) }
+    Box(modifier) {
+        repeat(3) { index ->
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(index) {
+                delay((index * 1_000L).milliseconds)
+                while (isActive) {
+                    progress.snapTo(0f)
+                    progress.animateTo(1f, tween(durationMillis = 3_000, easing = LinearEasing))
+                }
+            }
+            Image(
+                painter = painterResource(R.drawable.sleep_z),
+                contentDescription = null,
+                colorFilter = tint,
+                modifier = Modifier
+                    .graphicsLayer {
+                        val p = progress.value
+                        alpha = when {
+                            p < 0.16f -> p / 0.16f
+                            p > 0.72f -> (1f - p) / 0.28f
+                            else -> 1f
+                        }.coerceIn(0f, 1f)
+                        translationX = 38.dp.toPx() * zScale * (1f - p)
+                        translationY = 46.dp.toPx() * zScale * (1f - p)
+                        val scale = 0.55f + 0.75f * p
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                    .width(21.dp * zScale)
+                    .aspectRatio(30f / 26f),
+            )
+        }
+    }
+}
+
+private data class SleepZGeometry(val x: Float, val y: Float, val scale: Float)
+
+private fun unionBounds(layers: List<BitmapLayer>): IntArray? {
+    var left = Int.MAX_VALUE
+    var top = Int.MAX_VALUE
+    var right = Int.MIN_VALUE
+    var bottom = Int.MIN_VALUE
+    layers.forEach { layer ->
+        val bounds = layer.bounds ?: return@forEach
+        left = min(left, bounds[0] + layer.art.myOffsetX)
+        top = min(top, bounds[1] + layer.art.myOffsetY)
+        right = max(right, bounds[2] + layer.art.myOffsetX)
+        bottom = max(bottom, bounds[3] + layer.art.myOffsetY)
+    }
+    return if (right < left) null else intArrayOf(left, top, right, bottom)
 }
 
 private data class BitmapLayer(val bitmap: Bitmap, val art: ArtLayer, val bounds: IntArray?) {
@@ -343,8 +478,15 @@ internal fun AppearanceOverlay(
     accessoryName: String?,
     modifier: Modifier = Modifier,
     tapPulse: Int = 0,
+    sleeping: Boolean = false,
 ) {
-    Box(modifier) {
+    val sleepingFilter = remember {
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    }
+    val sleepingLayer = remember(sleeping, sleepingFilter) {
+        if (sleeping) Modifier.graphicsLayer { colorFilter = sleepingFilter } else Modifier
+    }
+    Box(modifier.then(sleepingLayer)) {
         if (characterId == null && characterName == null) {
             Text(
                 "TAPPO",
@@ -362,6 +504,7 @@ internal fun AppearanceOverlay(
                 accessoryName = accessoryName,
                 modifier = Modifier.fillMaxSize(),
                 tapPulse = tapPulse,
+                sleeping = sleeping,
             )
         }
     }

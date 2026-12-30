@@ -72,6 +72,10 @@ class SessionRepository(
     private val _deviceSleeping = MutableStateFlow(false)
     val deviceSleeping: StateFlow<Boolean> = _deviceSleeping
 
+    /** /user/me 的用户 ID（与 session.player.playerId 不同），用于休眠冷启动时读取外观缓存。 */
+    private val _meId = MutableStateFlow<Long?>(null)
+    val meId: StateFlow<Long?> = _meId
+
     private val _deviceActivating = MutableStateFlow(false)
     val deviceActivating: StateFlow<Boolean> = _deviceActivating
 
@@ -96,11 +100,17 @@ class SessionRepository(
 
     private fun applyPreferences(prefs: Preferences) {
         val restored = prefs.toSession()
+        val firstLoad = !ready.value
         session.value = restored
         holder.token = restored?.token
         if (restored == null) {
             _deviceSleeping.value = false
             _deviceActivating.value = false
+            _meId.value = null
+        } else if (firstLoad) {
+            // 冷启动时从本地恢复休眠状态；运行期间以内存状态为准，避免 DataStore 异步写回乱序覆盖。
+            _deviceSleeping.value = prefs[PrefKeys.sessionSleeping] == true
+            _meId.value = prefs[PrefKeys.sessionMeId]?.takeIf { it > 0 }
         }
         lastPhone.value = prefs[PrefKeys.lastPhone].orEmpty()
         ready.value = true
@@ -324,6 +334,7 @@ class SessionRepository(
         session.value = null
         _deviceSleeping.value = false
         _deviceActivating.value = false
+        _meId.value = null
         scope.launch {
             var cleared = false
             try {
@@ -340,6 +351,8 @@ class SessionRepository(
                     prefs.remove(PrefKeys.sessionCname)
                     prefs.remove(PrefKeys.sessionPhone)
                     prefs.remove(PrefKeys.sessionAccessToken)
+                    prefs.remove(PrefKeys.sessionSleeping)
+                    prefs.remove(PrefKeys.sessionMeId)
                 }
                 cleared = true
             } finally {
@@ -358,8 +371,22 @@ class SessionRepository(
     fun markDeviceInactive() {
         if (holder.token == null || _deviceSleeping.value) return
         _deviceSleeping.value = true
+        scope.launch {
+            runCatching { dataStore.edit { it[PrefKeys.sessionSleeping] = true } }
+                .onFailure { AppLog.w(TAG, "failed to persist sleeping state", it) }
+        }
         Telemetry.event("device.inactive")
         AppLog.w(TAG, "device marked inactive by 12002")
+    }
+
+    /** /user/me 成功后记录服务端用户 ID，供休眠冷启动时定位本地外观缓存。 */
+    fun updateMeId(id: Long) {
+        if (id <= 0 || _meId.value == id) return
+        _meId.value = id
+        scope.launch {
+            runCatching { dataStore.edit { it[PrefKeys.sessionMeId] = id } }
+                .onFailure { AppLog.w(TAG, "failed to persist me id", it) }
+        }
     }
 
     /** 设置页「登录设备」列表。 */
@@ -425,6 +452,10 @@ class SessionRepository(
                 else -> ensureSuccess(envelope.code, envelope.message, envelope.msg)
             }
             _deviceSleeping.value = false
+            scope.launch {
+                runCatching { dataStore.edit { it.remove(PrefKeys.sessionSleeping) } }
+                    .onFailure { AppLog.w(TAG, "failed to persist awake state", it) }
+            }
             Telemetry.event("device.activated")
         } finally {
             _deviceActivating.value = false
@@ -522,6 +553,7 @@ class SessionRepository(
         holder.token = session.token
         sessionExpired.value = false
         _deviceSleeping.value = !active
+        _meId.value = null
         Telemetry.event(
             "session.saved",
             "player" to LogFormat.maskId(session.player.playerId.toString()),
@@ -539,6 +571,12 @@ class SessionRepository(
             prefs[PrefKeys.sessionCname] = session.account.cname
             prefs[PrefKeys.sessionPhone] = session.account.phone
             prefs[PrefKeys.sessionAccessToken] = session.account.accessToken
+            if (active) {
+                prefs.remove(PrefKeys.sessionSleeping)
+            } else {
+                prefs[PrefKeys.sessionSleeping] = true
+            }
+            prefs.remove(PrefKeys.sessionMeId)
             if (session.account.phone.isNotBlank()) {
                 prefs[PrefKeys.lastPhone] = session.account.phone
             }

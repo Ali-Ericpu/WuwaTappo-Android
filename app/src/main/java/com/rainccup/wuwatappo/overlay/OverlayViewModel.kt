@@ -53,6 +53,7 @@ data class OverlayUiState(
     val showClickCount: Boolean = true,
     val showChestReward: Boolean = true,
     val blinking: Boolean = false,
+    val sleeping: Boolean = false,
     val darkTheme: Boolean = false,
     val reward: ChestResult? = null,
     val opacity: Float = 1f,
@@ -107,6 +108,7 @@ class OverlayViewModel(
     private val roomTapPulses = mutableMapOf<Long, MutableIntState>()
 
     private var appearanceJob: Job? = null
+    private var appearanceUserId: Long? = null
     private var appearance: Appearance? = null
     private var lastOpenAt = 0L
     private var lastOpenFailureAt = 0L
@@ -124,13 +126,26 @@ class OverlayViewModel(
                 closeEvents.emit(Unit)
                 return@launch
             }
+            // 先按已持久化的服务端用户 ID 加载本地缓存外观，保证休眠冷启动也能画出角色。
+            sessionRepository.meId.value?.let { observeAppearance(it) }
             bootstrap()
+        }
+        viewModelScope.launch {
+            sessionRepository.ready.first { it }
+            sessionRepository.meId.collect { userId ->
+                if (userId != null) observeAppearance(userId)
+            }
         }
         viewModelScope.launch {
             sessionRepository.ready.first { it }
             sessionRepository.session.collect { session ->
                 if (session == null) closeEvents.emit(Unit)
                 refreshRoomOverlay()
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.deviceSleeping.collect { sleeping ->
+                state.update { it.copy(sleeping = sleeping) }
             }
         }
         viewModelScope.launch {
@@ -154,7 +169,7 @@ class OverlayViewModel(
                 }
                 updateUrls()
                 refreshRoomOverlay()
-                if (appearanceJob == null) observeAppearance(me.id)
+                if (appearanceUserId != me.id) observeAppearance(me.id)
             }
         }
         viewModelScope.launch {
@@ -293,13 +308,14 @@ class OverlayViewModel(
     }
 
     fun tap() {
+        if (state.value.sleeping) return
         clickCounter.tap()
         state.update { it.copy(clicks = maxOf(it.clicks, clickCounter.clicks.value)) }
     }
 
     fun openChest(place: String) {
         val current = state.value
-        if (openInFlight) return
+        if (current.sleeping || openInFlight) return
         Telemetry.event("chest.request", "place" to place, "source" to "overlay")
         val bagBefore = repository.bag.value
         val chestAt = if (place == PLACE_LEFT) current.me?.leftChest ?: 0 else current.me?.rightChest ?: 0
@@ -371,6 +387,7 @@ class OverlayViewModel(
     }
 
     private suspend fun bootstrap() {
+        if (sessionRepository.deviceSleeping.value) return
         val me = runCatching { repository.refreshMe() }.getOrElse { error ->
             Telemetry.failure("overlay.bootstrap", error)
             return
@@ -385,6 +402,9 @@ class OverlayViewModel(
     }
 
     private fun observeAppearance(userId: Long) {
+        if (appearanceUserId == userId && appearanceJob?.isActive == true) return
+        appearanceUserId = userId
+        appearanceJob?.cancel()
         appearanceJob = viewModelScope.launch {
             appearanceRepository.appearance(userId).collect { local ->
                 appearance = local
@@ -522,6 +542,7 @@ class OverlayViewModel(
      * 悬浮窗的点击反馈用已装备表情替代 +1，概率由设置控制。
      */
     private fun maybeShowEmote() {
+        if (state.value.sleeping) return
         val ids = state.value.emoteIds
         if (ids.isEmpty() || Random.nextFloat() >= emoteChance) return
         val picked = ids[Random.nextInt(ids.size)]

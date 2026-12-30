@@ -8,6 +8,7 @@ import com.rainccup.wuwatappo.core.data.AppearanceRepository
 import com.rainccup.wuwatappo.core.data.BackgroundRewardStore
 import com.rainccup.wuwatappo.core.data.ClickCounter
 import com.rainccup.wuwatappo.core.data.LootHistoryRepository
+import com.rainccup.wuwatappo.core.data.SessionRepository
 import com.rainccup.wuwatappo.core.data.SettingsRepository
 import com.rainccup.wuwatappo.core.data.TappoRepository
 import com.rainccup.wuwatappo.core.diagnostics.Telemetry
@@ -21,6 +22,7 @@ import com.rainccup.wuwatappo.core.model.Preset
 import com.rainccup.wuwatappo.core.network.ClickSocket
 import com.rainccup.wuwatappo.core.ui.UiMessage
 import com.rainccup.wuwatappo.core.ui.toUiMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,7 @@ data class HomeUiState(
  */
 class HomeViewModel(
     private val repository: TappoRepository,
+    private val sessionRepository: SessionRepository,
     private val settings: SettingsRepository,
     private val appearanceRepository: AppearanceRepository,
     private val clickCounter: ClickCounter,
@@ -77,6 +80,7 @@ class HomeViewModel(
     private var lastOpenFailureAt = 0L
     private var ticker: Job? = null
     private var appearanceJob: Job? = null
+    private var appearanceUserId: Long? = null
     private var pendingSync: Appearance? = null
     private var syncInFlight = false
 
@@ -90,11 +94,30 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            repository.me.collect { me ->
-                if (me == null) {
+            // 休眠时 /user/me 不可用，外观需按已持久化的服务端用户 ID 直接从本地缓存加载。
+            sessionRepository.ready.first { it }
+            sessionRepository.session.collect { session ->
+                if (session == null) {
                     appearanceJob?.cancel()
                     appearanceJob = null
-                    state.update { it.copy(me = null, reward = null, appearance = null) }
+                    appearanceUserId = null
+                    state.update { it.copy(appearance = null) }
+                } else {
+                    sessionRepository.meId.value?.let { observeAppearance(it) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            sessionRepository.ready.first { it }
+            sessionRepository.meId.collect { userId ->
+                if (userId != null) observeAppearance(userId)
+            }
+        }
+        viewModelScope.launch {
+            repository.me.collect { me ->
+                if (me == null) {
+                    // 休眠冷启动时保留本地缓存外观，仅清空需要服务端 /user/me 的字段。
+                    state.update { it.copy(me = null, reward = null) }
                     return@collect
                 }
                 clickCounter.syncFromServer(me.totalClickCount, me.totalClickConsume)
@@ -105,7 +128,7 @@ class HomeViewModel(
                         consume = maxOf(current.consume, me.totalClickConsume),
                     )
                 }
-                if (appearanceJob == null) observeAppearance(me.id)
+                if (appearanceUserId != me.id) observeAppearance(me.id)
                 val local = runCatching { appearanceRepository.appearance(me.id).first() }.getOrNull()
                 val pending = pendingSync
                 when {
@@ -145,6 +168,8 @@ class HomeViewModel(
             while (isActive) {
                 delay(1_000.milliseconds)
 
+                // 设备休眠时服务端不会接受交互；避免继续轮询开箱。
+                if (sessionRepository.deviceSleeping.value) continue
                 val current = state.value
                 if (!current.autoClaim || current.busy) continue
                 val now = System.currentTimeMillis()
@@ -161,11 +186,13 @@ class HomeViewModel(
     }
 
     fun tap() {
+        if (sessionRepository.deviceSleeping.value) return
         clickCounter.tap()
         state.update { it.copy(clicks = maxOf(it.clicks, clickCounter.clicks.value)) }
     }
 
     fun openChest(place: String) {
+        if (sessionRepository.deviceSleeping.value) return
         val current = state.value
         if (current.busy) return
         Telemetry.event("chest.request", "place" to place)
@@ -253,6 +280,18 @@ class HomeViewModel(
 
     fun dismissReward() {
         state.update { it.copy(reward = null) }
+    }
+
+    /** 休眠状态下的首页快捷入口；成功后由 deviceSleeping 流恢复换装按钮与资料同步。 */
+    fun activateDevice() {
+        if (sessionRepository.deviceActivating.value) return
+        viewModelScope.launch {
+            runCatching { sessionRepository.activateCurrentDevice() }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    postMessage(error)
+                }
+        }
     }
 
     fun dismissBackgroundRewards() {
@@ -400,6 +439,9 @@ class HomeViewModel(
     }
 
     private fun observeAppearance(userId: Long) {
+        if (appearanceUserId == userId && appearanceJob?.isActive == true) return
+        appearanceUserId = userId
+        appearanceJob?.cancel()
         appearanceJob = viewModelScope.launch {
             appearanceRepository.appearance(userId).collect { appearance ->
                 state.update { it.copy(appearance = appearance) }

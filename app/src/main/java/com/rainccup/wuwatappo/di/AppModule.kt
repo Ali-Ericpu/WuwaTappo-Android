@@ -83,6 +83,7 @@ val appModule = module {
             json = get(),
             onSessionExpired = { get<SessionRepository>().logout(expired = true) },
             onDeviceInactive = { get<SessionRepository>().markDeviceInactive() },
+            onUserLoaded = { get<SessionRepository>().updateMeId(it) },
         )
     }
     single { AssetCatalogRepository(androidContext(), get(), get(), get()) }
@@ -90,7 +91,14 @@ val appModule = module {
     single { AssetResolver(get(), get()) }
     single { ImageExportRepository(androidContext(), get()) }
     single { LootHistoryRepository(get(), get()) }
-    single { ClickSocket(get(), get(), get()) }
+    single {
+        ClickSocket(
+            client = get(),
+            holder = get(),
+            json = get(),
+            onDeviceSleeping = { get<SessionRepository>().markDeviceInactive() },
+        )
+    }
     single { UpdateChecker(androidContext(), get()) }
     single { UpdateDownloadManager(androidContext(), get()) }
     single { ClickCounter(get()) }
@@ -124,6 +132,7 @@ val appModule = module {
     viewModel {
         HomeViewModel(
             repository = get(),
+            sessionRepository = get(),
             settings = get(),
             appearanceRepository = get(),
             clickCounter = get(),

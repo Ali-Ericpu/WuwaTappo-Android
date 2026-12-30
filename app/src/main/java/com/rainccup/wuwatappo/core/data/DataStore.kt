@@ -32,6 +32,10 @@ object PrefKeys {
     val sessionCname = stringPreferencesKey("session_cname")
     val sessionPhone = stringPreferencesKey("session_phone")
     val sessionAccessToken = stringPreferencesKey("session_access_token")
+    /** 当前设备是否处于休眠（非活跃）状态；冷启动时据此直接恢复休眠动画。 */
+    val sessionSleeping = booleanPreferencesKey("session_sleeping")
+    /** 服务端 /user/me 返回的用户 ID，外观缓存按此 ID 存取；休眠冷启动时无法再请求该接口。 */
+    val sessionMeId = longPreferencesKey("session_me_id")
     val lastPhone = stringPreferencesKey("last_phone")
 
     val darkTheme = booleanPreferencesKey("dark_theme")

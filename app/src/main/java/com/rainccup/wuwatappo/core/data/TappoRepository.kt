@@ -44,6 +44,8 @@ class TappoRepository(
     private val onSessionExpired: () -> Unit,
     /** 业务码 12002：设备进入休眠，保留登录态并等待激活。 */
     private val onDeviceInactive: () -> Unit = {},
+    /** /user/me 成功拿到用户 ID 时通知会话层持久化，供休眠冷启动恢复外观。 */
+    private val onUserLoaded: (Long) -> Unit = {},
 ) {
     val me: StateFlow<Me?>
         field = MutableStateFlow<Me?>(null)
@@ -75,6 +77,7 @@ class TappoRepository(
     suspend fun refreshMe(): Me = withContext(Dispatchers.IO) {
         call { api.userMe() }.toModel().mergeChestCooldown().also {
             me.value = it
+            onUserLoaded(it.id)
             AppLog.d(TAG, "me refreshed, clicks=${it.totalClickCount} consume=${it.totalClickConsume}")
         }
     }
@@ -267,6 +270,7 @@ class TappoRepository(
             api.updateAppearance(AppearanceRequest(characterId, accessoryId, emoteIds))
         }.toModel().mergeChestCooldown().also {
             me.value = it
+            onUserLoaded(it.id)
             Telemetry.event(
                 "appearance.synced",
                 "character" to (it.characterId ?: 0),

@@ -45,7 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -99,6 +102,12 @@ fun OverlayScreen(
         }
     }
     val colors = MiuixTheme.colorScheme
+    val sleepingFilter = remember {
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    }
+    val sleepingLayer = remember(state.sleeping, sleepingFilter) {
+        if (state.sleeping) Modifier.graphicsLayer { colorFilter = sleepingFilter } else Modifier
+    }
     val leftReady = (state.me?.leftChest ?: 0) <= state.now
     val rightReady = (state.me?.rightChest ?: 0) <= state.now
     val showLeftChest = state.chestVisibility == ChestVisibility.ALWAYS ||
@@ -110,6 +119,7 @@ fun OverlayScreen(
         modifier
             .wrapContentSize()
             .alpha(state.opacity.coerceIn(0.2f, 1f))
+            .then(sleepingLayer)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragEnd = onDragEnd,
@@ -142,31 +152,34 @@ fun OverlayScreen(
                     modifier = Modifier.fillMaxSize(),
                     tapPulse = tapPulse,
                     blinkOverride = state.blinking,
+                    sleeping = state.sleeping,
                 )
             }
 
-            Column(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 26.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showLeftChest) {
-                    ChestBubble(
-                        unlockAt = state.me?.leftChest ?: 0,
-                        now = state.now,
-                        ready = leftReady,
-                        onClick = { onChest("left") },
-                    )
-                }
-                if (showRightChest) {
-                    ChestBubble(
-                        unlockAt = state.me?.rightChest ?: 0,
-                        now = state.now,
-                        ready = rightReady,
-                        onClick = { onChest("right") },
-                    )
+            if (!state.sleeping) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 26.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showLeftChest) {
+                        ChestBubble(
+                            unlockAt = state.me?.leftChest ?: 0,
+                            now = state.now,
+                            ready = leftReady,
+                            onClick = { onChest("left") },
+                        )
+                    }
+                    if (showRightChest) {
+                        ChestBubble(
+                            unlockAt = state.me?.rightChest ?: 0,
+                            now = state.now,
+                            ready = rightReady,
+                            onClick = { onChest("right") },
+                        )
+                    }
                 }
             }
 
@@ -186,7 +199,7 @@ fun OverlayScreen(
                 }
             }
             AnimatedVisibility(
-                visible = state.reward != null && state.showChestReward,
+                visible = state.reward != null && state.showChestReward && !state.sleeping,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 12.dp, top = 32.dp),
