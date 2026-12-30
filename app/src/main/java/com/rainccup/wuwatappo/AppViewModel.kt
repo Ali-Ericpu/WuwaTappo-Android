@@ -125,7 +125,7 @@ class AppViewModel(
 
     /**
      * 会话恢复后的初始化顺序：先拿 me 才能建立 Socket，再拉活动配置和素材；
-     * 素材失败不阻塞首页，图片会退回内置目录。
+     * 素材失败不阻塞首页，图片读取本地缓存。
      */
     private suspend fun bootstrap() {
         if (sessionRepository.deviceSleeping.value) return

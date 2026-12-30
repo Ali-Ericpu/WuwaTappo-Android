@@ -5,6 +5,7 @@ import com.rainccup.wuwatappo.core.model.AtlasItem
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.CharacterArt
 import com.rainccup.wuwatappo.core.model.Preset
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 素材解析门面：把「名称 / 图片 URL / 角色立绘」的查询统一到一处，界面层不直接
@@ -14,6 +15,8 @@ class AssetResolver(
     private val catalog: AssetCatalogRepository,
     private val names: NameRepository,
 ) {
+    val catalogRevision: StateFlow<Long> get() = catalog.revision
+
     fun bagName(item: BagItem): String? = names.bagName(item)
 
     fun atlasName(item: AtlasItem): String? = names.atlasName(item)

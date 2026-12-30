@@ -10,6 +10,10 @@ import com.rainccup.wuwatappo.core.model.CharacterArt
 import com.rainccup.wuwatappo.core.model.CharacterFrame
 import com.rainccup.wuwatappo.core.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +29,8 @@ import java.io.File
 /**
  * 角色/配饰/表情素材目录。
  *
- * 数据来自 APK 内置的 `appearance_asset.json` 与服务端同名文件，内存里按名称和
+ * 启动时读取 `filesDir/appearance_asset_v2.json` 的网络下载缓存；缓存缺失或服务端版本变化时，
+ * 从 `{assetsHost}/app/asset-json/appearance_asset.json` 拉取并覆盖缓存。内存里按名称和
  * assetId 建立多张索引，供背包、图鉴、换装、悬浮窗复用。服务端版本通过
  * [CacheRepository.assetsTs] 判断是否需要重新下载。
  */
@@ -43,52 +48,67 @@ class AssetCatalogRepository(
     private var thumbsById: Map<Long, String> = emptyMap()
     private var emoteAtlasById: Map<Long, String> = emptyMap()
     private var roleFallbacks: Map<String, String> = emptyMap()
-    private var bundledLoaded = false
     private var loaded = false
+    private val _revision = MutableStateFlow(0L)
 
-    private val cacheFile: File get() = File(context.filesDir, "appearance_asset.json")
+    /** 目录内容每次解析成功后递增，供界面在缓存更新后重新解析角色立绘与图片。 */
+    val revision: StateFlow<Long> = _revision.asStateFlow()
+
+    private val cacheFile: File get() = File(context.filesDir, "appearance_asset_v2.json")
+    private val legacyCacheFile: File get() = File(context.filesDir, "appearance_asset.json")
 
     fun loadFromDisk() {
         if (loaded) return
-        loadBundled()
-        if (cacheFile.exists()) {
-            runCatching { parse(cacheFile.readText(), merge = true) }
-        }
         loaded = true
-    }
-
-    private fun loadBundled() {
-        if (bundledLoaded) return
-        bundledLoaded = true
-        runCatching {
-            context.assets.open("appearance_asset.json").bufferedReader().use { reader ->
-                parse(reader.readText(), merge = false)
-            }
-            AppLog.i(TAG, "bundled catalog loaded: ${charactersById.size} characters")
-        }.onFailure { AppLog.e(TAG, "bundled catalog load failed", it) }
+        if (!cacheFile.exists()) return
+        val parsed = runCatching { parse(cacheFile.readText()) }
+            .onFailure { AppLog.e(TAG, "catalog cache read failed", it) }
+            .getOrDefault(false)
+        if (parsed) {
+            AppLog.i(TAG, "catalog cache loaded: ${charactersById.size} characters")
+        } else {
+            AppLog.w(TAG, "catalog cache invalid, waiting for remote refresh")
+        }
     }
 
     suspend fun ensure(host: String, assetsJsonTs: Long) = withContext(Dispatchers.IO) {
-        loadBundled()
+        loadFromDisk()
         val cachedTs = cache.assetsTs()
-        val fresh = charactersById.isNotEmpty() && cachedTs == assetsJsonTs
+        val fresh = cacheFile.exists() && charactersById.isNotEmpty() && cachedTs == assetsJsonTs
         if (fresh) {
             AppLog.d(TAG, "catalog cache hit, ts=$assetsJsonTs")
             return@withContext
         }
         val base = host.trimEnd('/')
-        val text = download("$base/appearance_asset.json?ts=$assetsJsonTs")
-            ?: download("$base/appearance_asset.json")
-            ?: cacheFile.takeIf { it.exists() }?.readText()
-        if (text != null) {
-            parse(text, merge = true)
-            runCatching { cacheFile.writeText(text) }
-            cache.setAssetsTs(assetsJsonTs)
-            AppLog.i(TAG, "remote catalog merged: ${charactersById.size} characters")
-            Telemetry.event("catalog.updated", "ts" to assetsJsonTs, "characters" to charactersById.size)
-        } else {
-            AppLog.w(TAG, "remote catalog unavailable, keeping bundled data")
+        val downloaded = download("$base/app/asset-json/appearance_asset.json?ts=$assetsJsonTs")
+            ?: download("$base/app/asset-json/appearance_asset.json")
+        if (downloaded == null) {
+            AppLog.w(TAG, "remote catalog unavailable, keeping cached data")
+            return@withContext
         }
+        val parsed = runCatching { parse(downloaded) }
+            .onFailure { AppLog.e(TAG, "remote catalog parse failed", it) }
+            .getOrDefault(false)
+        if (!parsed) {
+            AppLog.w(TAG, "remote catalog invalid, keeping cached data")
+            return@withContext
+        }
+        val cached = runCatching { cacheFile.writeText(downloaded) }
+            .onFailure { AppLog.e(TAG, "catalog cache write failed", it) }
+            .isSuccess
+        if (cached) {
+            cache.setAssetsTs(assetsJsonTs)
+            runCatching { legacyCacheFile.delete() }
+        } else {
+            AppLog.w(TAG, "remote catalog updated in memory only, ts=$assetsJsonTs")
+        }
+        AppLog.i(TAG, "remote catalog updated: ${charactersById.size} characters")
+        Telemetry.event(
+            "catalog.updated",
+            "ts" to assetsJsonTs,
+            "characters" to charactersById.size,
+            "cached" to cached,
+        )
     }
 
     fun thumbUrl(name: String?): String? {
@@ -129,15 +149,15 @@ class AssetCatalogRepository(
         }
     }.getOrNull()
 
-    private fun parse(text: String, merge: Boolean) {
-        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-        val characterMap = if (merge) HashMap(characters) else HashMap()
-        val characterIdMap = if (merge) HashMap(charactersById) else HashMap()
-        val accessoryMap = if (merge) HashMap(accessories) else HashMap()
-        val accessoryIdMap = if (merge) HashMap(accessoriesById) else HashMap()
-        val thumbMap = if (merge) HashMap(thumbs) else HashMap()
-        val thumbIdMap = if (merge) HashMap(thumbsById) else HashMap()
-        val emoteAtlasMap = if (merge) HashMap(emoteAtlasById) else HashMap()
+    private fun parse(text: String): Boolean {
+        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+        val characterMap = HashMap<String, CharacterArt>()
+        val characterIdMap = HashMap<Long, CharacterArt>()
+        val accessoryMap = HashMap<String, ArtLayer>()
+        val accessoryIdMap = HashMap<Long, ArtLayer>()
+        val thumbMap = HashMap<String, String>()
+        val thumbIdMap = HashMap<Long, String>()
+        val emoteAtlasMap = HashMap<Long, String>()
 
         root["character_skin"]?.jsonObject?.forEach { [assetId, element] ->
             val entry = element as? JsonObject ?: return@forEach
@@ -194,7 +214,7 @@ class AssetCatalogRepository(
             val entry = element as? JsonObject ?: return@forEach
             val layer = layer(entry) ?: return@forEach
             val sourceId = entry["height_light_id"]?.jsonPrimitive?.longOrNull ?: return@forEach
-            emoteAtlasMap[sourceId] = layer.url
+            emoteAtlasMap.putIfAbsent(sourceId, layer.url)
         }
 
         listOf("character_skin_atlas", "accessory_atlas", "emote_atlas").forEach { section ->
@@ -210,7 +230,7 @@ class AssetCatalogRepository(
 
         val fallbackMap = HashMap<String, String>()
         val fallbackKeys = HashMap<String, String>()
-        thumbMap.forEach { (name, url) ->
+        thumbMap.forEach { [name, url] ->
             val role = ROLE_REGEX.find(name)?.groupValues?.getOrNull(1) ?: return@forEach
             val candidate = name.substringAfterLast('_').substringBefore('.')
             val current = fallbackKeys[role]
@@ -218,6 +238,9 @@ class AssetCatalogRepository(
                 fallbackKeys[role] = candidate
                 fallbackMap[role] = url
             }
+        }
+        if (characterMap.isEmpty() && accessoryMap.isEmpty() && thumbMap.isEmpty() && emoteAtlasMap.isEmpty()) {
+            return false
         }
         characters = characterMap
         charactersById = characterIdMap
@@ -227,15 +250,16 @@ class AssetCatalogRepository(
         thumbsById = thumbIdMap
         emoteAtlasById = emoteAtlasMap
         roleFallbacks = fallbackMap
+        _revision.update { it + 1 }
+        return true
     }
 
     private fun layer(entry: JsonObject?): ArtLayer? {
         if (entry == null) return null
         val raw = entry["url"]?.jsonPrimitive?.contentOrNull.orEmpty()
         if (raw.isBlank()) return null
-        val absolute = if (raw.startsWith("http")) raw else ASSETS_BASE + raw.trimStart('/')
         return ArtLayer(
-            url = absolute,
+            url = resolveCatalogAssetUrl(raw),
             offsetX = entry.int("offset_x"),
             offsetY = entry.int("offset_y"),
             myOffsetX = entry.int("my_offset_x"),
@@ -251,7 +275,19 @@ class AssetCatalogRepository(
 
     private companion object {
         const val TAG = "AssetCatalog"
-        const val ASSETS_BASE = "https://mc-wuwatappo.kurogames-global.com/"
         val ROLE_REGEX = Regex("role_(\\d{4})_")
+    }
+}
+
+private const val ASSETS_BASE = "https://mc-wuwatappo.kurogames-global.com/"
+private const val TEST_ASSETS_BASE = "https://kurowuwabuddy2602.test.modiarts.com/"
+
+/** 将相对路径和测试 CDN 地址统一到正式资源主机；OSS 等其它绝对地址原样保留。 */
+internal fun resolveCatalogAssetUrl(raw: String, assetsBase: String = ASSETS_BASE): String {
+    val base = assetsBase.trimEnd('/')
+    return when {
+        !raw.startsWith("http") -> "$base/${raw.trimStart('/')}"
+        raw.startsWith(TEST_ASSETS_BASE) -> "$base/${raw.removePrefix(TEST_ASSETS_BASE)}"
+        else -> raw
     }
 }

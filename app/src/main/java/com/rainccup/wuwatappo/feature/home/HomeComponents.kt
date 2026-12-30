@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -132,12 +133,13 @@ internal fun CharacterStage(
 ) {
     val context = LocalContext.current
     val resolver = org.koin.compose.koinInject<com.rainccup.wuwatappo.core.data.AssetResolver>()
-    val art = remember(characterId, characterName) {
+    val catalogRevision by resolver.catalogRevision.collectAsState()
+    val art = remember(characterId, characterName, catalogRevision) {
         resolver.characterArt(characterId, characterName)
             ?: (resolver.imageUrlByName(characterName) ?: resolver.fallbackForName(characterName))
                 ?.let { CharacterArt(frames = emptyList(), full = ArtLayer(it)) }
     }
-    val accessory = remember(accessoryId, accessoryName) {
+    val accessory = remember(accessoryId, accessoryName, catalogRevision) {
         resolver.accessoryArt(accessoryId, accessoryName)
             ?: resolver.imageUrlByName(accessoryName)?.let { ArtLayer(it) }
     }
