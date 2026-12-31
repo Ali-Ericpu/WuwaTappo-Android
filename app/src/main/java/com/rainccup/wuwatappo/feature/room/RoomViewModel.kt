@@ -261,9 +261,15 @@ class RoomViewModel(
             socket.leaveRoom()
         }
         state.update {
-            it.copy(me = it.me?.copy(roomNo = ""), room = RoomState(), tapPulses = emptyMap())
+            it.copy(
+                me = it.me?.copy(roomNo = ""),
+                room = RoomState(),
+                tapPulses = emptyMap(),
+                roomOverlayHiddenUsers = emptySet(),
+            )
         }
         viewModelScope.launch {
+            runCatching { settings.clearRoomOverlayMemberState() }
             runCatching { repository.refreshMe() }
         }
     }
@@ -438,12 +444,17 @@ class RoomViewModel(
         leavingRoom = true
         lastLeftRoom = roomNo
         state.update {
-            it.copy(me = it.me?.copy(roomNo = ""), room = RoomState())
+            it.copy(
+                me = it.me?.copy(roomNo = ""),
+                room = RoomState(),
+                roomOverlayHiddenUsers = emptySet(),
+            )
         }
         viewModelScope.launch {
             socket.status.first { it == ClickSocket.Status.Online }
             // 如果等待期间用户已经开了新房间，不要把新房间误退掉。
             if (state.value.room.roomNo.isNotBlank()) return@launch
+            runCatching { settings.clearRoomOverlayMemberState() }
             socket.forceLeave(roomNo)
             delay(500.milliseconds)
             runCatching { repository.refreshMe() }

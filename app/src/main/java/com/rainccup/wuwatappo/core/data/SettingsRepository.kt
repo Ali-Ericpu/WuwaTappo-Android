@@ -258,6 +258,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** 退出房间时清空联机玩家桌宠的隐藏状态与坐标，下次进入房间重新开始。 */
+    suspend fun clearRoomOverlayMemberState() {
+        dataStore.edit { preferences ->
+            preferences.remove(PrefKeys.roomOverlayHiddenUsers)
+            preferences.remove(PrefKeys.roomOverlayPositions)
+        }
+    }
+
     suspend fun setRoomOverlayOnlineOnly(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.roomOverlayOnlineOnly] = enabled }
     }

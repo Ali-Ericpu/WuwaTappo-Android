@@ -237,6 +237,9 @@ class OverlayViewModel(
             socket.members.collect { refreshRoomOverlay() }
         }
         viewModelScope.launch {
+            socket.joinedRoom.collect { refreshRoomOverlay() }
+        }
+        viewModelScope.launch {
             socket.taps.collect { userId ->
                 // 点击只推进该成员的脉冲状态，不重建整份房间状态，也不会触发整屏重组。
                 roomTapPulses.getOrPut(userId) { mutableIntStateOf(0) }.intValue += 1
@@ -447,7 +450,8 @@ class OverlayViewModel(
         val session = sessionRepository.session.value
         val main = state.value
         val me = main.me
-        val active = roomOverlayEnabled && session != null && me != null && me.roomNo.isNotBlank()
+        val active = roomOverlayEnabled && session != null && me != null &&
+            me.roomNo.isNotBlank() && socket.joinedRoom.value == me.roomNo
         // 登录/me 尚未加载完成时保持编辑状态；只有确认退出房间或关闭功能才复位。
         val leaveEdit = session == null || !roomOverlayEnabled || (me != null && me.roomNo.isBlank())
         if (leaveEdit && RoomOverlayEditState.editing.value) {
@@ -457,7 +461,8 @@ class OverlayViewModel(
         val previous = roomOverlayState.value
         val merged = LinkedHashMap<Long, Pair<Float, Float>>()
         merged.putAll(persistedRoomPositions)
-        merged.putAll(previous.positions)
+        // 非房间状态只保留已持久化坐标，退出房间清空持久化后内存里的旧坐标不会残留或回写。
+        if (active) merged.putAll(previous.positions)
         var addedDefaults = false
         if (active && roomPositionsLoaded) {
             members.forEachIndexed { index, member ->
