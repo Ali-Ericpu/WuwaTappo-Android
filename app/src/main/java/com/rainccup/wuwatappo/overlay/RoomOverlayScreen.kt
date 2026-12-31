@@ -58,6 +58,7 @@ fun RoomOverlayScreen(
 ) {
     val colors = MiuixTheme.colorScheme
     val latestPositions by rememberUpdatedState(state.positions)
+    val latestSelfPosition by rememberUpdatedState(state.selfPosition)
     val scale = state.overlayScale.coerceIn(0.3f, 1.5f)
     val petWidth = PET_WIDTH * scale
     val petHeight = PET_HEIGHT * scale
@@ -88,8 +89,16 @@ fun RoomOverlayScreen(
         ) {
         state.members.forEachIndexed { index, member ->
             key(member.userId) {
-            val position = state.positions[member.userId]
-                ?: defaultRoomOverlayPosition(index, state.members.size)
+            val otherIndex = if (member.isSelf) 0 else {
+                state.members.take(index).count { !it.isSelf }
+            }
+            val otherCount = state.members.count { !it.isSelf }.coerceAtLeast(1)
+            val position = if (member.isSelf) {
+                state.selfPosition ?: defaultRoomOverlayPosition(0, state.members.size)
+            } else {
+                state.positions[member.userId]
+                    ?: defaultRoomOverlayPosition(otherIndex, otherCount)
+            }
             val left = (position.first * containerWidth - petWidthPx / 2f)
                 .coerceIn(0f, (containerWidth - petWidthPx).coerceAtLeast(0f))
             val top = (position.second * containerHeight - petHeightPx / 2f)
@@ -106,7 +115,11 @@ fun RoomOverlayScreen(
                                     onDragCancel = onCommit,
                                 ) { change, dragAmount ->
                                     change.consume()
-                                    val current = latestPositions[member.userId] ?: return@detectDragGestures
+                                    val current = if (member.isSelf) {
+                                        latestSelfPosition
+                                    } else {
+                                        latestPositions[member.userId]
+                                    } ?: return@detectDragGestures
                                     val nextX = (current.first + dragAmount.x / containerWidth)
                                         .coerceIn(minCenterX, maxCenterX)
                                     val nextY = (current.second + dragAmount.y / containerHeight)

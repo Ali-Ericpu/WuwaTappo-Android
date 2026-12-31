@@ -13,6 +13,32 @@ data class RoomOverlayMember(
     val tapPulse: MutableIntState = mutableIntStateOf(0),
 )
 
+/** 普通悬浮窗当前的真实几何信息，用于把自身桌宠位置映射到联机全屏悬浮窗。 */
+data class OwnOverlayGeometry(
+    val screenWidth: Int,
+    val screenHeight: Int,
+    val windowWidth: Int,
+    val windowHeight: Int,
+    val positionX: Int,
+    val positionY: Int,
+    val landscape: Boolean,
+) {
+    /** 普通悬浮窗中心在整屏中的归一化坐标。 */
+    fun normalizedCenter(): Pair<Float, Float>? {
+        if (screenWidth <= 0 || screenHeight <= 0) return null
+        val x = (positionX + windowWidth / 2f) / screenWidth
+        val y = (positionY + windowHeight / 2f) / screenHeight
+        return x to y
+    }
+
+    /** 把归一化中心坐标换算回普通悬浮窗左上角的像素坐标。 */
+    fun windowPositionFor(center: Pair<Float, Float>): Pair<Int, Int> {
+        val x = (center.first * screenWidth - windowWidth / 2f).toInt()
+        val y = (center.second * screenHeight - windowHeight / 2f).toInt()
+        return x to y
+    }
+}
+
 /** 全屏联机桌宠悬浮窗的 UI 状态。 */
 data class RoomOverlayUiState(
     val enabled: Boolean = false,
@@ -28,4 +54,6 @@ data class RoomOverlayUiState(
     val members: List<RoomOverlayMember> = emptyList(),
     /** userId -> 归一化中心坐标；持久化在 [com.rainccup.wuwatappo.core.data.SettingsRepository]。 */
     val positions: Map<Long, Pair<Float, Float>> = emptyMap(),
+    /** 自己的桌宠位置（归一化中心坐标），跟随普通悬浮窗位置，不单独持久化。 */
+    val selfPosition: Pair<Float, Float>? = null,
 )

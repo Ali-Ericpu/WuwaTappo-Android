@@ -106,6 +106,9 @@ class OverlayViewModel(
     private var roomOverlayHiddenUsers: Set<Long> = emptySet()
     private var roomPositionsLoaded = false
     private var persistedRoomPositions: Map<Long, Pair<Float, Float>> = emptyMap()
+    private var ownOverlayGeometry: OwnOverlayGeometry? = null
+    private var selfRoomPosition: Pair<Float, Float>? = null
+    private var selfPositionDirty = false
     private val roomTapPulses = mutableMapOf<Long, MutableIntState>()
 
     private var appearanceJob: Job? = null
@@ -459,19 +462,24 @@ class OverlayViewModel(
         }
         val members = if (active) buildRoomOverlayMembers(me, session, main) else emptyList()
         val previous = roomOverlayState.value
+        val selfId = me?.id
+        val shiftedMembers = members.filterNot { it.isSelf }
         val merged = LinkedHashMap<Long, Pair<Float, Float>>()
         merged.putAll(persistedRoomPositions)
         // 非房间状态只保留已持久化坐标，退出房间清空持久化后内存里的旧坐标不会残留或回写。
         if (active) merged.putAll(previous.positions)
+        // 自己的桌宠跟随普通悬浮窗位置，不再使用联机坐标。
+        if (selfId != null) merged.remove(selfId)
         var addedDefaults = false
         if (active && roomPositionsLoaded) {
-            members.forEachIndexed { index, member ->
+            shiftedMembers.forEachIndexed { index, member ->
                 if (merged[member.userId] == null) {
-                    merged[member.userId] = defaultRoomPosition(index, members.size)
+                    merged[member.userId] = defaultRoomPosition(index, shiftedMembers.size)
                     addedDefaults = true
                 }
             }
         }
+        val selfPosition = selfRoomPosition ?: previous.selfPosition
         roomOverlayState.update {
             it.copy(
                 enabled = roomOverlayEnabled,
@@ -483,11 +491,20 @@ class OverlayViewModel(
                 showNicknames = roomOverlayShowNicknames,
                 members = members,
                 positions = merged,
+                selfPosition = selfPosition,
             )
         }
         if (addedDefaults) {
             viewModelScope.launch { settings.saveRoomOverlayPositions(merged) }
         }
+    }
+
+    /** 由 OverlayService 推送普通悬浮窗的当前位置与屏幕几何信息。 */
+    fun updateOwnOverlayGeometry(geometry: OwnOverlayGeometry) {
+        ownOverlayGeometry = geometry
+        val normalized = geometry.normalizedCenter() ?: return
+        selfRoomPosition = normalized
+        refreshRoomOverlay()
     }
 
     private fun buildRoomOverlayMembers(
@@ -539,18 +556,40 @@ class OverlayViewModel(
     fun moveRoomOverlayMember(userId: Long, x: Float, y: Float) {
         val current = roomOverlayState.value
         if (!current.editing || !current.active) return
+        val clamped = x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f)
+        if (userId == state.value.me?.id) {
+            selfRoomPosition = clamped
+            selfPositionDirty = true
+            roomOverlayState.update { it.copy(selfPosition = clamped) }
+            return
+        }
         roomOverlayState.update { state ->
-            state.copy(
-                positions = state.positions + (userId to (x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f)))
-            )
+            state.copy(positions = state.positions + (userId to clamped))
         }
     }
 
-    /** 拖动结束（或取消）后保存所有玩家的位置。 */
+    /** 拖动结束（或取消）后保存所有玩家的位置；自己的位置写回普通悬浮窗位置。 */
     fun commitRoomOverlayPositions() {
-        val positions = roomOverlayState.value.positions
-        if (positions.isEmpty()) return
-        viewModelScope.launch { settings.saveRoomOverlayPositions(positions) }
+        val current = roomOverlayState.value
+        val selfId = state.value.me?.id
+        val geometry = ownOverlayGeometry
+        val selfPosition = current.selfPosition
+        if (selfPositionDirty && selfId != null && geometry != null && selfPosition != null) {
+            selfPositionDirty = false
+            val (x, y) = geometry.windowPositionFor(selfPosition)
+            ownOverlayGeometry = geometry.copy(positionX = x, positionY = y)
+            viewModelScope.launch {
+                if (geometry.landscape) {
+                    settings.setOverlayLandscapePosition(x, y)
+                } else {
+                    settings.setOverlayPosition(x, y)
+                }
+            }
+        }
+        val positions = current.positions
+        if (positions.isNotEmpty()) {
+            viewModelScope.launch { settings.saveRoomOverlayPositions(positions) }
+        }
     }
 
     /**

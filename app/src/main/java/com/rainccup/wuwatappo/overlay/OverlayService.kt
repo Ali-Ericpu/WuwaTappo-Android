@@ -179,6 +179,7 @@ class OverlayService : Service() {
             dimAmount = 0f
         }
         lastScreenFrame = screenFrame()
+        pushOwnOverlayGeometry()
 
         composeView = ComposeView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
@@ -325,6 +326,7 @@ class OverlayService : Service() {
         }
         lastScreenFrame = newFrame
         updateLayout()
+        pushOwnOverlayGeometry(landscape = toLandscape)
         AppLog.i(
             TAG,
             "overlay moved for rotation: ${params.x},${params.y} landscape=$toLandscape",
@@ -389,6 +391,23 @@ class OverlayService : Service() {
             }
         }
         AppLog.d(TAG, "overlay position persisted: $x,$y landscape=$landscape")
+        pushOwnOverlayGeometry(landscape = landscape)
+    }
+
+    private fun pushOwnOverlayGeometry(landscape: Boolean = isLandscape()) {
+        if (!::viewModel.isInitialized || !::params.isInitialized) return
+        val frame = screenFrame()
+        viewModel.updateOwnOverlayGeometry(
+            OwnOverlayGeometry(
+                screenWidth = frame.width,
+                screenHeight = frame.height,
+                windowWidth = params.width,
+                windowHeight = params.height,
+                positionX = params.x,
+                positionY = params.y,
+                landscape = landscape,
+            )
+        )
     }
 
     private fun observeSettings() {
@@ -543,6 +562,7 @@ class OverlayService : Service() {
             params.x = defaultX()
             params.y = dp(DEFAULT_Y_DP)
             updateLayout()
+            pushOwnOverlayGeometry()
             AppLog.i(TAG, "overlay position reset")
         }
     }
@@ -562,6 +582,7 @@ class OverlayService : Service() {
         params.x = x
         params.y = y
         updateLayout()
+        pushOwnOverlayGeometry()
     }
 
     private fun isLandscape(): Boolean =
