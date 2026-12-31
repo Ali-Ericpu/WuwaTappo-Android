@@ -16,8 +16,9 @@ val Context.wuwaDataStore: DataStore<Preferences> by preferencesDataStore(name =
 /**
  * DataStore 的 key 字典。
  *
- * 会话、设置、悬浮窗参数、掉落记录和素材缓存都放在同一个 store 里；按用户区分的
- * 外观 key 通过 [appearanceCharacterId] 等方法动态生成。
+ * 会话、设置、悬浮窗参数和素材缓存都放在同一个 store 里；按用户区分的
+ * 外观 key 通过 [appearanceCharacterId] 等方法动态生成。掉落记录已迁移到独立文件，见
+ * [LootHistoryRepository]。
  */
 object PrefKeys {
     val sessionToken = stringPreferencesKey("session_token")
@@ -75,6 +76,7 @@ object PrefKeys {
     val screenClickListen = booleanPreferencesKey("screen_click_listen")
     val rootInput = booleanPreferencesKey("root_input")
     val emoteChance = floatPreferencesKey("emote_chance")
+    /** 旧版掉落记录 key，仅用于迁移到 `loot_history.json`；迁移完成后删除。 */
     val lootHistory = stringPreferencesKey("loot_history")
     /** 用户选择忽略的版本；仅抑制该版本的启动自动提醒。 */
     val ignoredUpdateVersion = stringPreferencesKey("ignored_update_version")

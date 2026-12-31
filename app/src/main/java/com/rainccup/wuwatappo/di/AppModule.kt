@@ -90,7 +90,7 @@ val appModule = module {
     single { NameRepository(androidContext(), get(), get(), get()) }
     single { AssetResolver(get(), get()) }
     single { ImageExportRepository(androidContext(), get()) }
-    single { LootHistoryRepository(get(), get()) }
+    single { LootHistoryRepository(androidContext(), get(), get()) }
     single {
         ClickSocket(
             client = get(),

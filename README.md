@@ -36,7 +36,7 @@
 - **导航**：`androidx.navigation3`（1.3.0-alpha02）`NavDisplay` + `@Serializable` 类型安全路由
 - **网络**：Retrofit 3 + `converter-kotlinx-serialization`；Socket.IO 帧通过 OkHttp WebSocket 手写解析
 - **依赖注入**：Koin 4（`koin-android` / `koin-androidx-compose`）
-- **持久化**：Preferences DataStore（会话、设置、悬浮窗参数、掉落记录）
+- **持久化**：Preferences DataStore（会话、设置、悬浮窗参数）+ 独立文件（掉落记录）
 - **图片**：Coil 3（OkHttp fetcher，内存/磁盘缓存）
 - **序列化**：kotlinx.serialization（请求/响应 DTO）
 - **架构**：model / network / data / designsystem / feature / navigation，仓库暴露 `StateFlow`，ViewModel 产出 UiState，Compose 单向消费
@@ -106,7 +106,7 @@ Root 监听计数也会触发首页/悬浮窗的点击动画；手动和无障�
 
 ## 掉落记录
 
-开箱成功后，应用和悬浮窗都会写入一条掉落记录（物品名、分类、稀有度、时间），悬浮窗会短暂展示获得的物品卡片，点击卡片可关闭，可在「设置 → 悬浮窗 → 展示开箱奖励」中关闭。记录保存在 DataStore 中，最多保留 100 条，可从背包右上角「掉落记录」查看或清空。应用在后台自动开箱获得的奖励会暂存在内存中，回到前台后以左右轮播弹窗展示；退出账号或进程结束后清空。
+开箱成功后，应用和悬浮窗都会写入一条掉落记录（物品名、分类、稀有度、时间），悬浮窗会短暂展示获得的物品卡片，点击卡片可关闭，可在「设置 → 悬浮窗 → 展示开箱奖励」中关闭。记录独立保存在应用私有目录的 `loot_history.json` 中，不限制条数，可从背包右上角「掉落记录」查看或清空。旧版本保存在 DataStore 中的记录会在首次读取时自动迁移。应用在后台自动开箱获得的奖励会暂存在内存中，回到前台后以左右轮播弹窗展示；退出账号或进程结束后清空。
 
 ## 自动打包
 
