@@ -1,9 +1,13 @@
 package com.rainccup.wuwatappo
 
 import com.rainccup.wuwatappo.core.data.AppearancePicker
+import com.rainccup.wuwatappo.core.data.PickedAsset
+import com.rainccup.wuwatappo.core.data.SettingsRepository
+import com.rainccup.wuwatappo.core.model.Appearance
 import com.rainccup.wuwatappo.core.model.BagItem
 import com.rainccup.wuwatappo.core.model.Preset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,13 +25,18 @@ class AppearancePickerTest {
         assetCode = "1001",
     )
 
-    private fun preset(id: Long, characterId: Long, accessoryId: Long) = Preset(
+    private fun preset(
+        id: Long,
+        characterId: Long,
+        accessoryId: Long,
+        emoteIds: List<Long> = emptyList(),
+    ) = Preset(
         presetId = id,
         characterAssetId = characterId,
         characterName = "role_1201_1001.png",
         accessoryAssetId = accessoryId,
         accessoryName = "accessory_1001.png",
-        emoteIds = emptyList(),
+        emoteIds = emoteIds,
     )
 
     @Test
@@ -72,5 +81,50 @@ class AppearancePickerTest {
     fun `empty source returns null`() {
         assertNull(AppearancePicker.characterFromBag(emptyList()))
         assertNull(AppearancePicker.accessoryFromPresets(emptyList()))
+    }
+
+    @Test
+    fun `preset scope applies character accessory and emotes together`() {
+        val current = Appearance(10, "old.png", 20, "old-accessory.png", listOf(99))
+        val chosen = preset(1, 11, 21, listOf(101, 102))
+        val plan = AppearancePicker.planRandomAppearance(
+            randomCharacter = true,
+            randomAccessory = false,
+            scope = SettingsRepository.SCOPE_PRESETS,
+            current = current,
+            meCharacter = PickedAsset(10, "old.png"),
+            meAccessory = PickedAsset(20, "old-accessory.png"),
+            validBag = listOf(bag(1, "character_skin"), bag(2, "accessory")),
+            presetPool = listOf(chosen),
+            validAccessoryPresets = listOf(chosen),
+            random = Random(1),
+        )
+
+        assertNotNull(plan)
+        assertEquals(11L, plan!!.appearance.characterId)
+        assertEquals(21L, plan.appearance.accessoryId)
+        assertEquals(listOf(101L, 102L), plan.appearance.emoteIds)
+        assertTrue(plan.fullPresetApplied)
+        assertTrue(plan.characterChanged)
+        assertTrue(plan.accessoryChanged)
+    }
+
+    @Test
+    fun `preset scope never falls back to bag character when presets are unavailable`() {
+        val current = Appearance(10, "old.png", 20, "old-accessory.png", listOf(99))
+        val plan = AppearancePicker.planRandomAppearance(
+            randomCharacter = true,
+            randomAccessory = true,
+            scope = SettingsRepository.SCOPE_PRESETS,
+            current = current,
+            meCharacter = PickedAsset(10, "old.png"),
+            meAccessory = PickedAsset(20, "old-accessory.png"),
+            validBag = listOf(bag(1, "character_skin"), bag(2, "accessory")),
+            presetPool = emptyList(),
+            validAccessoryPresets = emptyList(),
+            random = Random(1),
+        )
+
+        assertNull(plan)
     }
 }

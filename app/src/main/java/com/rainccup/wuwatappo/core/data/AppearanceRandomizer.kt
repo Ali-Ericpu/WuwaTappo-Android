@@ -11,12 +11,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 data class PickedAsset(val id: Long, val name: String)
 
+data class RandomAppearancePlan(
+    val appearance: Appearance,
+    val characterChanged: Boolean,
+    val accessoryChanged: Boolean,
+    val fullPresetApplied: Boolean,
+)
+
 object AppearancePicker {
+    private const val MAX_EMOTES = 5
+
     fun characterFromBag(bag: List<BagItem>, random: Random = Random.Default): PickedAsset? =
         bag.filter { it.assetType.startsWith("character") && it.quantity > 0 }
             .randomOrNull(random)
@@ -36,6 +47,87 @@ object AppearancePicker {
         presets.filter { it.accessoryAssetId > 0 }
             .randomOrNull(random)
             ?.let { PickedAsset(it.accessoryAssetId, it.accessoryName) }
+
+    /**
+     * 计算一次随机换装结果。`presetPool` 是可用于整套应用的预设；
+     * 预设范围下角色随机必须整套切换角色/配饰/表情，预设不可用时返回 null，
+     * 绝不回退成只换角色而保留旧配饰与表情。
+     */
+    fun planRandomAppearance(
+        randomCharacter: Boolean,
+        randomAccessory: Boolean,
+        scope: String,
+        current: Appearance?,
+        meCharacter: PickedAsset,
+        meAccessory: PickedAsset,
+        validBag: List<BagItem>,
+        presetPool: List<Preset>,
+        validAccessoryPresets: List<Preset>,
+        random: Random = Random.Default,
+    ): RandomAppearancePlan? {
+        val randomAccessoryAllowed = randomAccessory &&
+            !(randomCharacter && scope == SettingsRepository.SCOPE_PRESETS)
+        var emoteIds = current?.emoteIds.orEmpty()
+        var character = PickedAsset(
+            current?.characterId ?: meCharacter.id,
+            current?.characterName ?: meCharacter.name,
+        )
+        var accessory = PickedAsset(
+            current?.accessoryId ?: meAccessory.id,
+            current?.accessoryName ?: meAccessory.name,
+        )
+        var characterChanged = false
+        var accessoryChanged = false
+        var fullPresetApplied = false
+
+        if (randomCharacter) {
+            if (scope == SettingsRepository.SCOPE_PRESETS) {
+                val preset = presetPool.filter { it.characterAssetId > 0 }.randomOrNull(random)
+                    ?: return null
+                character = PickedAsset(preset.characterAssetId, preset.characterName)
+                accessory = PickedAsset(preset.accessoryAssetId, preset.accessoryName)
+                emoteIds = preset.emoteIds.take(MAX_EMOTES)
+                characterChanged = true
+                accessoryChanged = true
+                fullPresetApplied = true
+            } else {
+                val picked = characterFromBag(validBag, random)
+                if (picked != null) {
+                    character = picked
+                    characterChanged = true
+                }
+            }
+        }
+
+        if (randomAccessoryAllowed) {
+            val picked = when {
+                scope == SettingsRepository.SCOPE_PRESETS ->
+                    accessoryFromPresets(validAccessoryPresets, random)
+                        ?: accessoryFromBag(validBag, random)
+                else ->
+                    accessoryFromBag(validBag, random)
+                        ?: accessoryFromPresets(validAccessoryPresets, random)
+            }
+            if (picked != null) {
+                accessory = picked
+                accessoryChanged = true
+            }
+        }
+        if (!characterChanged && !accessoryChanged) return null
+        if (character.id == 0L) return null
+        return RandomAppearancePlan(
+            appearance = Appearance(
+                characterId = character.id,
+                characterName = character.name,
+                accessoryId = accessory.id,
+                accessoryName = accessory.name,
+                emoteIds = emoteIds,
+            ),
+            characterChanged = characterChanged,
+            accessoryChanged = accessoryChanged,
+            fullPresetApplied = fullPresetApplied,
+        )
+    }
 }
 
 /**
@@ -48,6 +140,7 @@ class AppearanceRandomizer(
     private val resolver: AssetResolver,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val randomizeMutex = Mutex()
 
     init {
         scope.launch {
@@ -59,98 +152,64 @@ class AppearanceRandomizer(
         }
     }
 
-    suspend fun randomizeNow() {
+    suspend fun randomizeNow() = randomizeMutex.withLock {
         val randomCharacter = settings.randomCharacter.first()
         val rawRandomAccessory = settings.randomAccessory.first()
-        if (!randomCharacter && !rawRandomAccessory) return
-        val me = tappo.me.value ?: return
+        if (!randomCharacter && !rawRandomAccessory) return@withLock
+        val me = tappo.me.value ?: return@withLock
         val source = settings.randomScope.first()
-        val randomAccessory = rawRandomAccessory &&
-            !(randomCharacter && source == SettingsRepository.SCOPE_PRESETS)
         val presets = if (source == SettingsRepository.SCOPE_PRESETS) {
-            runCatching { tappo.refreshPresets() }.getOrNull().orEmpty()
+            runCatching { tappo.refreshPresets() }
+                .getOrElse {
+                    Telemetry.failure("appearance.randomize_presets", it)
+                    tappo.presets.value
+                }
         } else {
             emptyList()
         }
         val bag = runCatching { tappo.refreshBag() }.getOrDefault(emptyList())
         val current = appearanceRepository.appearance(me.id).first()
-        var emoteIds = current?.emoteIds ?: emptyList()
         val validBag = bag.filter { resolver.bagImageUrl(it) != null }
-        val validPresets = presets.filter { resolver.presetImageUrl(it) != null }
+        val presetCandidates = presets.filter { it.characterAssetId > 0 }
+        // 图片无法解析时仍以预设数据为准，避免因目录缺图把所有预设过滤掉。
+        val presetPool = presetCandidates
+            .filter { resolver.presetImageUrl(it) != null }
+            .ifEmpty { presetCandidates }
         val validAccessoryPresets = presets.filter {
             resolver.rewardImageUrl(it.accessoryAssetId, it.accessoryName) != null
         }
 
-        var character = PickedAsset(
-            current?.characterId ?: me.characterId ?: 0,
-            current?.characterName ?: me.characterName.orEmpty(),
+        val plan = AppearancePicker.planRandomAppearance(
+            randomCharacter = randomCharacter,
+            randomAccessory = rawRandomAccessory,
+            scope = source,
+            current = current,
+            meCharacter = PickedAsset(
+                me.characterId ?: 0,
+                me.characterName.orEmpty(),
+            ),
+            meAccessory = PickedAsset(
+                me.accessoryId ?: 0,
+                me.accessoryName.orEmpty(),
+            ),
+            validBag = validBag,
+            presetPool = presetPool,
+            validAccessoryPresets = validAccessoryPresets,
         )
-        var accessory = PickedAsset(
-            current?.accessoryId ?: me.accessoryId ?: 0,
-            current?.accessoryName ?: me.accessoryName.orEmpty(),
-        )
-        var characterChanged = false
-        var accessoryChanged = false
-        var fullPresetApplied = false
-
-        // 范围选择“预设”时，随机角色必须整组套用预设，配饰和表情一起切换。
-        if (randomCharacter && source == SettingsRepository.SCOPE_PRESETS) {
-            val preset = validPresets.randomOrNull()
-            if (preset != null) {
-                character = PickedAsset(preset.characterAssetId, preset.characterName)
-                accessory = PickedAsset(preset.accessoryAssetId, preset.accessoryName)
-                emoteIds = preset.emoteIds
-                characterChanged = true
-                accessoryChanged = true
-                fullPresetApplied = true
+        if (plan == null) {
+            if (randomCharacter && source == SettingsRepository.SCOPE_PRESETS && presetPool.isEmpty()) {
+                Telemetry.event("appearance.randomize_skipped", "reason" to "no_presets")
             }
+            return@withLock
         }
-        if (randomCharacter && !fullPresetApplied) {
-            val picked = when {
-                source == SettingsRepository.SCOPE_PRESETS ->
-                    AppearancePicker.characterFromPresets(validPresets)
-                        ?: AppearancePicker.characterFromBag(validBag)
-                else ->
-                    AppearancePicker.characterFromBag(validBag)
-                        ?: AppearancePicker.characterFromPresets(validPresets)
-            }
-            if (picked != null) {
-                character = picked
-                characterChanged = true
-            }
-        }
-
-        if (randomAccessory) {
-            val picked = when {
-                source == SettingsRepository.SCOPE_PRESETS ->
-                    AppearancePicker.accessoryFromPresets(validAccessoryPresets)
-                        ?: AppearancePicker.accessoryFromBag(validBag)
-                else ->
-                    AppearancePicker.accessoryFromBag(validBag)
-                        ?: AppearancePicker.accessoryFromPresets(validAccessoryPresets)
-            }
-            if (picked != null) {
-                accessory = picked
-                accessoryChanged = true
-            }
-        }
-        if (!characterChanged && !accessoryChanged) return
-        if (character.id == 0L) return
-
-        val appearance = Appearance(
-            characterId = character.id,
-            characterName = character.name,
-            accessoryId = accessory.id,
-            accessoryName = accessory.name,
-            emoteIds = emoteIds,
-        )
+        val appearance = plan.appearance
         appearanceRepository.save(me.id, appearance)
         Telemetry.event(
             "appearance.randomized",
             "scope" to source,
-            "characterChanged" to characterChanged,
-            "accessoryChanged" to accessoryChanged,
-            "preset" to fullPresetApplied,
+            "characterChanged" to plan.characterChanged,
+            "accessoryChanged" to plan.accessoryChanged,
+            "preset" to plan.fullPresetApplied,
         )
         runCatching {
             tappo.updateAppearance(
