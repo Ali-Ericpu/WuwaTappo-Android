@@ -118,7 +118,7 @@
     <string name="bag_filter_accessory">配饰</string>
     <string name="bag_filter_emote">表情</string>
     <string name="bag_empty">还没有藏品，去开宝箱吧</string>
-    <string name="bag_save_image">保存图片到相册</string>
+    <string name="bag_save_image">保存到相册</string>
     <string name="bag_saved_image">已保存到相册</string>
     <string name="bag_save_failed">保存失败，请稍后重试</string>
 

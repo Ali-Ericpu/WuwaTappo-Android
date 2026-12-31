@@ -3,7 +3,9 @@ package com.rainccup.wuwatappo.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,18 +67,18 @@ fun ItemDetailDialog(
                 style = MiuixTheme.textStyles.footnote1,
             )
         }
-        TappoDialogActions {
+        TappoDialogActions(modifier = Modifier.height(IntrinsicSize.Min)) {
             TappoSecondaryButton(
                 text = stringResource(R.string.common_close),
                 onClick = onDismiss,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             TappoPrimaryButton(
                 text = saveLabel,
                 onClick = onSave,
                 enabled = !saving,
                 loading = saving,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
