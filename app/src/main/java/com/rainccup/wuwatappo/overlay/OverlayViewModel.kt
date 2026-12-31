@@ -103,6 +103,7 @@ class OverlayViewModel(
     private var roomOverlayEnabled = false
     private var roomOverlayOnlineOnly = true
     private var roomOverlayShowNicknames = true
+    private var roomOverlayHiddenUsers: Set<Long> = emptySet()
     private var roomPositionsLoaded = false
     private var persistedRoomPositions: Map<Long, Pair<Float, Float>> = emptyMap()
     private val roomTapPulses = mutableMapOf<Long, MutableIntState>()
@@ -218,6 +219,12 @@ class OverlayViewModel(
             settings.roomOverlayPositions.collect { positions ->
                 persistedRoomPositions = positions
                 roomPositionsLoaded = true
+                refreshRoomOverlay()
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayHiddenUsers.collect { hidden ->
+                roomOverlayHiddenUsers = hidden
                 refreshRoomOverlay()
             }
         }
@@ -485,18 +492,21 @@ class OverlayViewModel(
     ): List<RoomOverlayMember> {
         val selfId = me.id
         val list = mutableListOf<RoomOverlayMember>()
-        list += RoomOverlayMember(
-            userId = selfId,
-            nickname = me.nickname.ifBlank { session?.player?.playerName.orEmpty() },
-            characterId = main.characterId?.takeIf { it > 0 }
-                ?: me.characterId?.takeIf { it > 0 },
-            accessoryId = main.accessoryId?.takeIf { it > 0 }
-                ?: me.accessoryId?.takeIf { it > 0 },
-            isSelf = true,
-            tapPulse = roomTapPulses.getOrPut(selfId) { mutableIntStateOf(0) },
-        )
+        if (selfId !in roomOverlayHiddenUsers) {
+            list += RoomOverlayMember(
+                userId = selfId,
+                nickname = me.nickname.ifBlank { session?.player?.playerName.orEmpty() },
+                characterId = main.characterId?.takeIf { it > 0 }
+                    ?: me.characterId?.takeIf { it > 0 },
+                accessoryId = main.accessoryId?.takeIf { it > 0 }
+                    ?: me.accessoryId?.takeIf { it > 0 },
+                isSelf = true,
+                tapPulse = roomTapPulses.getOrPut(selfId) { mutableIntStateOf(0) },
+            )
+        }
         socket.members.value.forEach { member ->
             if (member.userId == selfId) return@forEach
+            if (member.userId in roomOverlayHiddenUsers) return@forEach
             if (roomOverlayOnlineOnly && !member.online) return@forEach
             list += RoomOverlayMember(
                 userId = member.userId,

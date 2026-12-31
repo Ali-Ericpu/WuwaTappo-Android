@@ -194,6 +194,8 @@
     <string name="room_overlay_accessibility_title">无障碍服务状态</string>
     <string name="room_overlay_online_only">只显示在线玩家</string>
     <string name="room_overlay_show_nicknames">显示玩家昵称</string>
+    <string name="room_overlay_member_show">在悬浮窗中显示 %1$s 的桌宠</string>
+    <string name="room_overlay_member_hide">在悬浮窗中隐藏 %1$s 的桌宠</string>
     <string name="room_overlay_accessibility_desc">开启后Android 12 及以上可避免系统限制透明度或拦截触摸穿透，并能更可靠地在其他应用全屏时自动隐藏；不会读取屏幕文字或图片</string>
 
     <!-- settings -->

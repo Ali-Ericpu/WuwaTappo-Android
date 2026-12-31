@@ -102,6 +102,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             parseRoomOverlayPositions(preferences[PrefKeys.roomOverlayPositions].orEmpty())
         }
 
+    /** 联机玩家悬浮窗中单独隐藏的玩家 userId 集合。 */
+    val roomOverlayHiddenUsers: Flow<Set<Long>> =
+        dataStore.data.map { preferences ->
+            parseRoomOverlayHiddenUsers(preferences[PrefKeys.roomOverlayHiddenUsers].orEmpty())
+        }
+
     /** 联机玩家悬浮窗只显示在线玩家，默认开启。 */
     val roomOverlayOnlineOnly: Flow<Boolean> =
         dataStore.data.map { it[PrefKeys.roomOverlayOnlineOnly] ?: true }
@@ -236,6 +242,22 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** 单独控制某位玩家是否出现在联机玩家悬浮窗中。 */
+    suspend fun setRoomOverlayUserVisible(userId: Long, visible: Boolean) {
+        if (userId <= 0) return
+        dataStore.edit { preferences ->
+            val current = parseRoomOverlayHiddenUsers(
+                preferences[PrefKeys.roomOverlayHiddenUsers].orEmpty()
+            )
+            val next = if (visible) current - userId else current + userId
+            if (next.isEmpty()) {
+                preferences.remove(PrefKeys.roomOverlayHiddenUsers)
+            } else {
+                preferences[PrefKeys.roomOverlayHiddenUsers] = serializeRoomOverlayHiddenUsers(next)
+            }
+        }
+    }
+
     suspend fun setRoomOverlayOnlineOnly(enabled: Boolean) {
         dataStore.edit { it[PrefKeys.roomOverlayOnlineOnly] = enabled }
     }
@@ -317,8 +339,21 @@ private fun serializeRoomOverlayPositions(
 ): String = positions.entries
     .filter { it.value.first.isFinite() && it.value.second.isFinite() }
     .sortedBy { it.key }
-    .joinToString(";") { (id, position) ->
+    .joinToString(";") { [id, position] ->
         val x = position.first.coerceIn(0f, 1f)
         val y = position.second.coerceIn(0f, 1f)
         "$id:$x,$y"
     }
+
+private fun parseRoomOverlayHiddenUsers(raw: String): Set<Long> {
+    if (raw.isBlank()) return emptySet()
+    return buildSet {
+        raw.split(',').forEach { part ->
+            val id = part.trim().toLongOrNull() ?: return@forEach
+            if (id > 0) add(id)
+        }
+    }
+}
+
+private fun serializeRoomOverlayHiddenUsers(users: Set<Long>): String =
+    users.filter { it > 0 }.sorted().joinToString(",")

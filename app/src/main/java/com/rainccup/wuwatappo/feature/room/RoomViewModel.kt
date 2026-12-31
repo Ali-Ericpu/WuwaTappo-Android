@@ -57,6 +57,8 @@ data class RoomUiState(
     val roomOverlayOnlineOnly: Boolean = true,
     /** 是否显示玩家昵称。 */
     val roomOverlayShowNicknames: Boolean = true,
+    /** 联机玩家悬浮窗中单独隐藏的玩家 userId。 */
+    val roomOverlayHiddenUsers: Set<Long> = emptySet(),
     /** 每个成员的点击脉冲，驱动对应桌宠播放点击动作。 */
     val tapPulses: Map<Long, Int> = emptyMap(),
     val message: UiMessage? = null,
@@ -143,6 +145,11 @@ class RoomViewModel(
         viewModelScope.launch {
             settings.roomOverlayShowNicknames.collect { enabled ->
                 state.update { it.copy(roomOverlayShowNicknames = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.roomOverlayHiddenUsers.collect { hidden ->
+                state.update { it.copy(roomOverlayHiddenUsers = hidden) }
             }
         }
         viewModelScope.launch {
@@ -347,6 +354,22 @@ class RoomViewModel(
         Telemetry.event("room.overlay_show_nicknames", "enabled" to enabled)
         state.update { it.copy(roomOverlayShowNicknames = enabled) }
         viewModelScope.launch { settings.setRoomOverlayShowNicknames(enabled) }
+    }
+
+    /** 单独控制某位玩家的桌宠是否显示在联机玩家悬浮窗中。 */
+    fun setRoomOverlayUserVisible(userId: Long, visible: Boolean) {
+        if (userId <= 0) return
+        Telemetry.event("room.overlay_member_visible", "visible" to visible)
+        state.update { current ->
+            current.copy(
+                roomOverlayHiddenUsers = if (visible) {
+                    current.roomOverlayHiddenUsers - userId
+                } else {
+                    current.roomOverlayHiddenUsers + userId
+                },
+            )
+        }
+        viewModelScope.launch { settings.setRoomOverlayUserVisible(userId, visible) }
     }
 
     fun clearMessage() {

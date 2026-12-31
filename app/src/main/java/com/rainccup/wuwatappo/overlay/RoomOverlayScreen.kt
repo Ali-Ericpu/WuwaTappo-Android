@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,7 @@ fun RoomOverlayScreen(
                 .alpha(contentOpacity),
         ) {
         state.members.forEachIndexed { index, member ->
+            key(member.userId) {
             val position = state.positions[member.userId]
                 ?: defaultRoomOverlayPosition(index, state.members.size)
             val left = (position.first * containerWidth - petWidthPx / 2f)
@@ -162,6 +164,7 @@ fun RoomOverlayScreen(
                             .padding(horizontal = (8 * scale).dp, vertical = (2 * scale).dp),
                     )
                 }
+            }
             }
         }
         }

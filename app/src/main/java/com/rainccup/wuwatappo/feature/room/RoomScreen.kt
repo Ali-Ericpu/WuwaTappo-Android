@@ -1,8 +1,6 @@
 package com.rainccup.wuwatappo.feature.room
 
 import android.Manifest
-import android.R.attr.contentDescription
-import android.R.attr.onClick
 import android.content.ClipData
 import android.content.Intent
 import android.provider.Settings
@@ -10,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,17 +48,18 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImagePainter.State.Empty.painter
 import com.rainccup.wuwatappo.R
 import com.rainccup.wuwatappo.core.designsystem.component.TappoEmptyState
 import com.rainccup.wuwatappo.core.designsystem.component.TappoMessageEffect
@@ -79,15 +79,19 @@ import com.rainccup.wuwatappo.feature.home.CharacterStage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.Remove1
+import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
@@ -361,6 +365,11 @@ fun RoomScreen(viewModel: RoomViewModel) {
                             MemberCard(
                                 member = member,
                                 tapPulse = state.tapPulses[member.userId] ?: 0,
+                                roomOverlayEnabled = state.roomOverlayEnabled,
+                                overlayVisible = member.userId !in state.roomOverlayHiddenUsers,
+                                onOverlayVisibleChange = { visible ->
+                                    viewModel.setRoomOverlayUserVisible(member.userId, visible)
+                                },
                             )
                         }
                     }
@@ -487,9 +496,25 @@ private fun RoomSettingsCard(
 }
 
 @Composable
-private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = Modifier) {
+private fun MemberCard(
+    member: RoomMember,
+    tapPulse: Int,
+    roomOverlayEnabled: Boolean,
+    overlayVisible: Boolean,
+    onOverlayVisibleChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MiuixTheme.colorScheme
     val statusText = stringResource(if (member.online) R.string.room_online else R.string.room_offline)
+    val displayName = member.nickname.ifBlank { stringResource(R.string.room_player) }
+    val overlayToggleDescription = stringResource(
+        if (overlayVisible) {
+            R.string.room_overlay_member_hide
+        } else {
+            R.string.room_overlay_member_show
+        },
+        displayName,
+    )
     Card(
         modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(6.dp),
@@ -522,12 +547,51 @@ private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = M
             }
             Box(
                 Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopStart)
                     .padding(6.dp)
                     .size(9.dp)
                     .squircleBackground(if (member.online) successColor() else colors.outline, 50.dp)
                     .semantics { contentDescription = statusText },
             )
+            if (roomOverlayEnabled) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(28.dp)
+                        .squircleSurface(
+                            if (overlayVisible) {
+                                colors.primary.copy(alpha = 0.16f)
+                            } else {
+                                colors.surfaceContainerHigh
+                            },
+                            50.dp,
+                        )
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onOverlayVisibleChange(!overlayVisible) },
+                        )
+                        .semantics { contentDescription = overlayToggleDescription },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = rememberSymbolPainter(
+                            if (overlayVisible) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide
+                        ),
+                        contentDescription = null,
+                        tint = if (overlayVisible) colors.primary else colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (member.isOwner) {
                 Text(
                     text = stringResource(R.string.room_owner),
@@ -535,19 +599,18 @@ private fun MemberCard(member: RoomMember, tapPulse: Int, modifier: Modifier = M
                     style = MiuixTheme.textStyles.footnote2,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
                         .squircleBackground(colors.primary, 50.dp)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
                 )
             }
+            Text(
+                text = displayName,
+                color = colors.onSurfaceContainer,
+                style = MiuixTheme.textStyles.footnote1,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
-        Text(
-            text = member.nickname.ifBlank { stringResource(R.string.room_player) },
-            color = colors.onSurfaceContainer,
-            style = MiuixTheme.textStyles.footnote1,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp),
-        )
     }
 }

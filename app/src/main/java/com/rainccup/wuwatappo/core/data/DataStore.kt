@@ -69,6 +69,8 @@ object PrefKeys {
     val roomOverlayEnabled = booleanPreferencesKey("room_overlay_enabled")
     /** 联机玩家桌宠位置：userId:x,y;...，x/y 为全屏窗口内的归一化中心坐标。 */
     val roomOverlayPositions = stringPreferencesKey("room_overlay_positions")
+    /** 联机玩家悬浮窗中单独隐藏的玩家 userId，逗号分隔。 */
+    val roomOverlayHiddenUsers = stringPreferencesKey("room_overlay_hidden_users")
     /** 联机玩家悬浮窗是否只显示在线玩家。 */
     val roomOverlayOnlineOnly = booleanPreferencesKey("room_overlay_online_only")
     /** 联机玩家悬浮窗是否显示玩家昵称。 */
