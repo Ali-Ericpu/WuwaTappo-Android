@@ -1,5 +1,16 @@
 package com.rainccup.wuwatappo.feature.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -35,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -357,15 +368,23 @@ internal fun WardrobeDialog(
                                     .fillMaxWidth()
                                     .weight(1f),
                             )
-                            if (tab == TYPE_EMOTE) {
-                                Spacer(Modifier.height(6.dp))
-                                EmoteSlotsSection(
-                                    selectedEmotes = selectedEmotes,
-                                    resolver = resolver,
-                                    onRemove = { id -> selectedEmotes = selectedEmotes - id },
-                                    showRule = false,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                            AnimatedVisibility(
+                                visible = tab == TYPE_EMOTE,
+                                enter = fadeIn(tween(durationMillis = 180)) +
+                                        expandVertically(tween(durationMillis = 220)),
+                                exit = fadeOut(tween(durationMillis = 140)) +
+                                        shrinkVertically(tween(durationMillis = 180)),
+                            ) {
+                                Column {
+                                    Spacer(Modifier.height(6.dp))
+                                    EmoteSlotsSection(
+                                        selectedEmotes = selectedEmotes,
+                                        resolver = resolver,
+                                        onRemove = { id -> selectedEmotes = selectedEmotes - id },
+                                        showRule = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
                         Column(
@@ -475,7 +494,13 @@ internal fun WardrobeDialog(
                                     .fillMaxWidth()
                                     .height(NARROW_PREVIEW_HEIGHT),
                             )
-                            if (tab == TYPE_EMOTE) {
+                            AnimatedVisibility(
+                                visible = tab == TYPE_EMOTE,
+                                enter = fadeIn(tween(durationMillis = 180)) +
+                                        expandVertically(tween(durationMillis = 220)),
+                                exit = fadeOut(tween(durationMillis = 140)) +
+                                        shrinkVertically(tween(durationMillis = 180)),
+                            ) {
                                 EmoteSlotsSection(
                                     selectedEmotes = selectedEmotes,
                                     resolver = resolver,
@@ -826,16 +851,16 @@ private fun ServerEmptyPreset(
         Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.wardrobe_preset_replace),
-            color = if (canSave) colors.primary else colors.onSurfaceVariantSummary,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
+            color = if (canSave) colors.onPrimary else colors.onSurfaceVariantSummary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .squircleSurface(
-                    colors.primary.copy(alpha = if (canSave) 0.16f else 0f),
-                    6.dp,
+                    if (canSave) colors.primary else colors.surfaceContainerHigh,
+                    8.dp,
                 )
                 .clickable(enabled = canSave, onClick = onReplace)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -896,14 +921,14 @@ private fun PresetCard(
             )
             Text(
                 text = stringResource(R.string.wardrobe_preset_replace),
-                color = colors.primary,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Medium,
+                color = colors.onPrimary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .squircleSurface(colors.primary.copy(alpha = 0.16f), 6.dp)
+                    .squircleSurface(colors.primary, 8.dp)
                     .clickable(onClick = onReplace)
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
             )
             if (preset.emoteIds.isNotEmpty()) {
                 Text(
@@ -927,33 +952,52 @@ private fun EmoteSlot(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (emoteId != null) colors.primaryContainer else colors.surfaceVariant,
+        animationSpec = tween(durationMillis = 180),
+        label = "emoteSlotColor",
+    )
     Box(
         modifier
             .aspectRatio(1f)
-            .squircleSurface(
-                if (emoteId != null) colors.primaryContainer else colors.surfaceVariant,
-                10.dp,
-            )
+            .squircleSurface(containerColor, 10.dp)
             .clickable(enabled = emoteId != null, onClick = onClick)
             .padding(3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (emoteId == null) {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
-                contentDescription = null,
-                tint = colors.onSurfaceVariantSummary,
-                modifier = Modifier.size(18.dp),
-            )
-        } else {
-            RemoteImage(
-                url = resolver.rewardImageUrl(emoteId, null),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .squircleClip(7.dp),
-                shape = RectangleShape,
-                showPlaceholder = false,
-            )
+        AnimatedContent(
+            targetState = emoteId,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                (
+                        fadeIn(tween(durationMillis = 180)) +
+                                scaleIn(tween(durationMillis = 180), initialScale = 0.72f)
+                        ) togetherWith (
+                        fadeOut(tween(durationMillis = 140)) +
+                                scaleOut(tween(durationMillis = 140), targetScale = 0.72f)
+                        )
+            },
+            contentAlignment = Alignment.Center,
+            label = "emoteSlotContent",
+        ) { id ->
+            if (id == null) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.scale(0.5f),
+                )
+            } else {
+                RemoteImage(
+                    url = resolver.rewardImageUrl(id, null),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .squircleClip(7.dp),
+                    shape = RectangleShape,
+                    showPlaceholder = false,
+                    showBackground = false,
+                )
+            }
         }
     }
 }
