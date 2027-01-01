@@ -57,7 +57,7 @@ import com.rainccup.wuwatappo.core.designsystem.component.TappoNewItemTag
 import com.rainccup.wuwatappo.core.designsystem.component.TappoPage
 import com.rainccup.wuwatappo.core.designsystem.component.TappoPrimaryButton
 import com.rainccup.wuwatappo.core.designsystem.component.TappoSecondaryButton
-import com.rainccup.wuwatappo.core.designsystem.component.TappoTopBarIconButton
+import com.rainccup.wuwatappo.core.designsystem.component.TappoTopBarTextButton
 import com.rainccup.wuwatappo.core.designsystem.component.TappoValueTag
 import com.rainccup.wuwatappo.core.designsystem.component.rememberTappoBackdrop
 import com.rainccup.wuwatappo.core.designsystem.component.tappoPageContentPadding
@@ -144,16 +144,16 @@ fun BagScreen(
         subtitle = stringResource(R.string.bag_subtitle, state.bag.size),
         backdrop = backdrop,
         actions = {
-            TappoTopBarIconButton(
+            TappoTopBarTextButton(
                 onClick = { showLoot = true },
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Notes),
-                contentDescription = stringResource(R.string.bag_loot_history),
+                text = stringResource(R.string.bag_loot_history),
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            TappoTopBarIconButton(
+            Spacer(modifier = Modifier.width(8.dp))
+            TappoTopBarTextButton(
                 onClick = onOpenSynthesis,
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.VolumeConversion),
-                contentDescription = stringResource(R.string.synthesis_title),
+                text = stringResource(R.string.synthesis_title),
             )
         },
     ) { innerPadding ->

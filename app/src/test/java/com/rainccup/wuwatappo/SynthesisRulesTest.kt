@@ -56,4 +56,16 @@ class SynthesisRulesTest {
         assertEquals(3, filled.size)
         assertEquals(3, SynthesisRules.availableTotal(listOf(item(1, 3), item(2, 2))))
     }
+
+    @Test
+    fun `upgrade synthesis only supports common and uncommon rarities`() {
+        assertEquals(
+            listOf("common", "uncommon"),
+            SynthesisRules.raritiesFor(sameLevel = false),
+        )
+        assertEquals(
+            listOf("common", "uncommon", "rare", "epic"),
+            SynthesisRules.raritiesFor(sameLevel = true),
+        )
+    }
 }

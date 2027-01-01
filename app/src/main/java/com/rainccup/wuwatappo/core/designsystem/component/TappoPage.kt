@@ -5,9 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -23,14 +25,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rainccup.wuwatappo.R
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -229,6 +235,56 @@ fun TappoTopBarIconButton(
                     MiuixTheme.colorScheme.disabledOnSurface
                 },
                 modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+/** 带文字说明的顶栏操作按钮：图标 + 标签的紧凑胶囊按钮。 */
+@Composable
+fun TappoTopBarTextButton(
+    onClick: () -> Unit,
+    painter: Painter,
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    val colors = MiuixTheme.colorScheme
+    val contentColor = if (enabled && !loading) colors.onSurface else colors.disabledOnSurface
+    Button(
+        onClick = { if (enabled && !loading) onClick() },
+        enabled = enabled && !loading,
+        modifier = modifier,
+        cornerRadius = 50.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurface,
+            disabledColor = colors.surfaceContainer,
+            disabledContentColor = colors.disabledOnSurface,
+        ),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                size = 18.dp,
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Icon(
+                painter = painter,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = text,
+                color = contentColor,
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
             )
         }
     }

@@ -6,7 +6,7 @@
 
 - 普通页面统一使用 `TappoPage`：内部是 Miuix `Scaffold` + `GlassTopAppBar`，页面内容使用 `LazyColumn` / `LazyVerticalGrid`，并通过 `tappoPageContentPadding` 把 Scaffold、底部导航保留区和 12.dp 常规留白组合成 `contentPadding`。
 - `tappoPageContentPadding` 必须实时读取 Scaffold 的 `PaddingValues`，不要在 `remember` 中把内边距读成固定值，否则可折叠顶栏展开后正文会压到标题上。
-- 页面宽度 ≥ 600dp 时顶栏保持紧凑标题；窄屏允许展开大标题。顶栏操作统一使用 `TappoTopBarIconButton`：玻璃圆形按钮 + 28.dp Miuix 符号图标。
+- 页面宽度 ≥ 600dp 时顶栏保持紧凑标题；窄屏允许展开大标题。顶栏纯图标操作使用 `TappoTopBarIconButton`：玻璃圆形按钮 + 28.dp Miuix 符号图标；需要文字说明时使用 `TappoTopBarTextButton`（图标 + 标签胶囊按钮）。
 - 每个 `TappoPage` 拥有自己的 backdrop，供玻璃顶栏与分段控件采样。页面根节点通过 `layerBackdrop` 录制底图。
 - 全屏玻璃弹窗与 `GlassDropdownPreference` 使用窗口级 `LocalTappoWindowBackdrop`：由根 Scaffold 内容里的 `appBackdrop` 录制应用背景与当前全部页面（横屏双页都在同一层），且位于根 Scaffold 的弹层之外。不要用单个页面的 `LocalTappoBackdrop` 代替，否则横屏双页时只能采到触发页，出现采样不完整；采样层也不能包含根弹层或遮罩自身。
 - 页面级 `LazyColumn` / `LazyVerticalGrid` 必须使用 `Modifier.tappoPageScroll()` 接入顶栏 nested scroll 与 Miuix `overScrollVertical`，并显式设置 `overscrollEffect = null`。Compose 默认的列表越界效果会干扰 `layerBackdrop` 录制；也不要把 `overScrollVertical` 重新挂回外层 `Box`。

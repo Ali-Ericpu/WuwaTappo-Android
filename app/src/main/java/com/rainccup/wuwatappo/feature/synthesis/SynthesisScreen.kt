@@ -94,8 +94,14 @@ fun SynthesisScreen(
 
     LaunchedEffect(Unit) { viewModel.loadBag() }
 
-    val items = remember(state.bag, type, rarity) {
-        state.bag.filter { it.assetType == type && it.rarity.lowercase() == rarity }
+    val rarityOptions = remember(sameLevel) { SynthesisRules.raritiesFor(sameLevel) }
+    val activeRarity = rarity.takeIf { it in rarityOptions } ?: rarityOptions.first()
+    LaunchedEffect(sameLevel) {
+        if (rarity !in rarityOptions) rarity = rarityOptions.first()
+    }
+
+    val items = remember(state.bag, type, activeRarity) {
+        state.bag.filter { it.assetType == type && it.rarity.lowercase() == activeRarity }
     }
     val need = if (sameLevel) SynthesisRules.SAME_LEVEL_NEED else SynthesisRules.NEED
     val available = remember(items) { SynthesisRules.availableTotal(items) }
@@ -113,7 +119,7 @@ fun SynthesisScreen(
     LaunchedEffect(state.synthesisResult) {
         if (state.synthesisResult != null) selected = emptyList()
     }
-    LaunchedEffect(type, rarity, sameLevel) {
+    LaunchedEffect(type, activeRarity, sameLevel) {
         selected = emptyList()
         hint = null
     }
@@ -186,8 +192,8 @@ fun SynthesisScreen(
                                 )
                                 SynthesisFilterRow(
                                     label = stringResource(R.string.atlas_filter_rarity),
-                                    options = RARITY_OPTIONS,
-                                    selected = rarity,
+                                    options = rarityOptions,
+                                    selected = activeRarity,
                                     optionLabel = { value ->
                                         stringResource(
                                             when (value) {
@@ -526,4 +532,3 @@ private const val TYPE_CHARACTER = "character_skin"
 private const val TYPE_ACCESSORY = "accessory"
 private const val TYPE_EMOTE = "emote"
 private val TYPE_OPTIONS = listOf(TYPE_CHARACTER, TYPE_ACCESSORY, TYPE_EMOTE)
-private val RARITY_OPTIONS = listOf("common", "uncommon", "rare", "epic")

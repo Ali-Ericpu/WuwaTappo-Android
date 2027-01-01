@@ -10,6 +10,15 @@ object SynthesisRules {
     const val NEED = 10
     const val SAME_LEVEL_NEED = 5
 
+    /** 四档稀有度，供同阶合成筛选使用。 */
+    val ALL_RARITIES = listOf("common", "uncommon", "rare", "epic")
+
+    /** 升阶合成对齐桌面端，仅支持普通/优秀两档，不再支持稀有、史诗。 */
+    val UPGRADE_RARITIES = listOf("common", "uncommon")
+
+    fun raritiesFor(sameLevel: Boolean): List<String> =
+        if (sameLevel) ALL_RARITIES else UPGRADE_RARITIES
+
     fun extra(item: BagItem): Int = (item.quantity - 1).coerceAtLeast(0)
 
     fun count(selection: List<Long>, assetId: Long): Int = selection.count { it == assetId }
