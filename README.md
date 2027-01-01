@@ -139,6 +139,7 @@ adb shell am start -n com.rainccup.wuwatappo/.MainActivity --es dsh_tab BAG
 - **导出日志文件**：通过系统文件选择器保存为 txt；
 - **查看运行日志**：应用内查看最近 500 条运行日志与埋点；
 - **清除诊断日志**：随时删除本机日志和上次崩溃记录。
+- **QQ群**：109285763
 
 日志与实现细节见 [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md)。手机号、token、验证码不会写入日志，账号/房间号仅保留脱敏值；所有信息只在用户主动复制、分享或导出时离开本机。
 
