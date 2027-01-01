@@ -84,8 +84,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Export
 import top.yukonga.miuix.kmp.icon.symbol.Hide
-import top.yukonga.miuix.kmp.icon.symbol.Remove1
 import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -186,7 +186,7 @@ fun RoomScreen(viewModel: RoomViewModel) {
                 Spacer(modifier = Modifier.width(4.dp))
                 TappoTopBarIconButton(
                     onClick = viewModel::leaveRoom,
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Remove1),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Export),
                     contentDescription = stringResource(R.string.room_leave),
                 )
             }
