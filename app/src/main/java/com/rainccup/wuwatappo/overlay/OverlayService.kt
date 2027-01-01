@@ -405,6 +405,8 @@ class OverlayService : Service() {
                 windowHeight = params.height,
                 positionX = params.x,
                 positionY = params.y,
+                originX = frame.left,
+                originY = frame.top,
                 landscape = landscape,
             )
         )

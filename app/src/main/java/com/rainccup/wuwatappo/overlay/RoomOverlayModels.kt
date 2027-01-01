@@ -21,20 +21,23 @@ data class OwnOverlayGeometry(
     val windowHeight: Int,
     val positionX: Int,
     val positionY: Int,
+    /** 普通悬浮窗父框架在屏幕中的偏移（通常是状态栏 / 系统栏 insets）。 */
+    val originX: Int = 0,
+    val originY: Int = 0,
     val landscape: Boolean,
 ) {
     /** 普通悬浮窗中心在整屏中的归一化坐标。 */
     fun normalizedCenter(): Pair<Float, Float>? {
         if (screenWidth <= 0 || screenHeight <= 0) return null
-        val x = (positionX + windowWidth / 2f) / screenWidth
-        val y = (positionY + windowHeight / 2f) / screenHeight
+        val x = (originX + positionX + windowWidth / 2f) / screenWidth
+        val y = (originY + positionY + windowHeight / 2f) / screenHeight
         return x to y
     }
 
     /** 把归一化中心坐标换算回普通悬浮窗左上角的像素坐标。 */
     fun windowPositionFor(center: Pair<Float, Float>): Pair<Int, Int> {
-        val x = (center.first * screenWidth - windowWidth / 2f).toInt()
-        val y = (center.second * screenHeight - windowHeight / 2f).toInt()
+        val x = (center.first * screenWidth - originX - windowWidth / 2f).toInt()
+        val y = (center.second * screenHeight - originY - windowHeight / 2f).toInt()
         return x to y
     }
 }
